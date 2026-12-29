@@ -179,10 +179,24 @@ function worldTick(){
  }
  S.world.lastDay=S.day;save();
 }
+const puzzles=[
+ {id:"root-song",place:"Mirewood",title:"The Root-Song",riddle:"Three stones hum when rain touches them. One answers only when the others fall silent. Which do you touch last?",choices:["The stone nearest the stream","The stone beneath the oldest root","The stone that makes no sound"],answer:2,clue:"The forest rewards attention to what is absent.",reward:"Mossbell Fragment"},
+ {id:"forge-measure",place:"Greyhall",title:"The Forge Measure",riddle:"The inscription asks what grows lighter when shared, but heavier when hidden.",choices:["Iron","A secret","A burden"],answer:2,clue:"The old miners valued what a crew could carry together.",reward:"Conclave Hammer"},
+ {id:"salt-vow",place:"Saltmarrow",title:"The Harbour Vow",riddle:"The bell asks what must be returned before a safe passage can be granted.",choices:["A name","A coin","A weapon"],answer:0,clue:"The chapel records speak often of names and remembrance.",reward:"Tideglass Pendant"}
+];
+function puzzlePanel(){
+ S.puzzlesSolved=S.puzzlesSolved||[];
+ const p=puzzles.find(x=>x.place===S.at&&!S.puzzlesSolved.includes(x.id));
+ if(!p)return "";
+ return '<section class="exp-card"><h3>Environmental puzzle: '+safe(p.title)+'</h3><p>'+safe(p.riddle)+'</p>'+p.choices.map((choice,i)=>btn(choice,function(){
+  if(i===p.answer){S.puzzlesSolved.push(p.id);S.codex.push(p.title+": "+p.clue);note("Solved the "+p.title+".");awardGear(p.reward);xp(150);say("The mechanism settles into place. "+p.clue);go()}
+  else{say("The mechanism gives a low, uncertain click. That answer does not seem right.");S.codex.push("Puzzle clue — "+p.title+": "+p.clue);go()}
+ }))+'</section>';
+}
 function worldPanel(){
  worldTick();
  const phases=["Morning","Afternoon","Dusk","Night"],phase=phases[(S.day-1)%4],seasons=["Thaw","Greenrise","High Sun","Falling Leaves"],season=seasons[Math.floor((S.day-1)/7)%4];
- let h='<h2>The living world</h2><section class="exp-card"><h3>Day '+S.day+' · '+phase+' · '+season+'</h3><p>'+safe(S.world.weather)+'</p><p>'+safe(S.world.event||"The day passes without unusual news.")+'</p></section>';
+ let h=puzzlePanel()+'<h2>The living world</h2><section class="exp-card"><h3>Day '+S.day+' · '+phase+' · '+season+'</h3><p>'+safe(S.world.weather)+'</p><p>'+safe(S.world.event||"The day passes without unusual news.")+'</p></section>';
  const locals=LOCAL_PEOPLE[S.at]||[];
  if(locals.length){const local=locals[(S.day-1)%locals.length];const routine=phase==="Morning"?"is opening up for the day":phase==="Afternoon"?"is busy with the day's work":phase==="Dusk"?"is preparing to close up":"has gone quiet for the night";h+='<section class="exp-card"><h3>Local rhythm</h3><p>'+safe(local[0])+' '+routine+'. '+safe(local[1])+'</p></section>'}
  h+='<h3>Faction standing</h3>';
