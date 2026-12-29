@@ -141,7 +141,7 @@ function finishQuest(q,c,success){
  note("Resolved "+q.title+": "+c.result);S.codex.push(c.result);xp(200);say(c.result);go();
 }
 function awardGear(name){
- if(gearDefs[name]){S.gearOwned=S.gearOwned||[];if(!S.gearOwned.includes(name))S.gearOwned.push(name);say("Acquired "+name+".");}
+ if(gearDefs[name]){S.gearOwned=S.gearOwned||[];if((S.items||[]).includes(name)){say("You already own "+name+" as a rare item.");return;}if(!S.gearOwned.includes(name))S.gearOwned.push(name);say("Acquired "+name+".");}
  else give(name);
 }
 const oldAfter=after;
@@ -223,7 +223,7 @@ function workshopPanel(){
  recipes.forEach(r=>{const f=S.factions[r.need]||0,has=Object.keys(r.cost).every(k=>S.materials[k]>=r.cost[k]);h+='<section class="exp-card"><b>'+safe(r.name)+'</b><p>'+safe(r.desc)+'</p><p class="dim">'+Object.entries(r.cost).map(x=>x[0]+": "+x[1]).join(" · ")+' · '+factions.find(x=>x.id===r.need).name+' standing '+f+'</p>'+btn(has&&f>=1?"Craft":"Requires materials and faction standing",function(){if(!has||f<1)return;Object.entries(r.cost).forEach(x=>S.materials[x[0]]-=x[1]);awardGear(r.name);go()})+'</section>'});
  h+='<h3>Owned equipment</h3>';
  S.gearOwned=S.gearOwned||[];
- S.gearOwned.forEach(n=>{const g=gearDefs[n],equipped=S.equipment[g.slot]===n;h+='<section class="exp-card"><b>'+safe(n)+'</b><p>'+safe(g.desc)+'</p>'+btn(equipped?"Unequip":"Equip",function(){if(equipped)S.equipment[g.slot]="";else S.equipment[g.slot]=n;note((equipped?"Unequipped ":"Equipped ")+n+".");go()})+'</section>'});
+ S.gearOwned.forEach(n=>{const g=gearDefs[n];if(!g||!Object.prototype.hasOwnProperty.call(S.equipment,g.slot))return;const equipped=S.equipment[g.slot]===n;h+='<section class="exp-card"><b>'+safe(n)+'</b><p>'+safe(g.desc)+'</p>'+btn(equipped?"Unequip":"Equip",function(){if(equipped)S.equipment[g.slot]="";else S.equipment[g.slot]=n;note((equipped?"Unequipped ":"Equipped ")+n+".");go()})+'</section>'});
  h+='<h3>Currently equipped</h3>'+Object.entries(S.equipment).map(x=>'<p>'+safe(x[0])+': '+safe(x[1]||"None")+'</p>').join('');
  return h;
 }
@@ -248,7 +248,7 @@ function applySettings(){
 }
 gear=function(k){
  let total=oldGear(k);
- if(S&&S.equipment){Object.values(S.equipment).forEach(function(name){const g=gearDefs[name];if(g&&g[k])total+=g[k]})}
+ if(S&&S.equipment){Object.values(S.equipment).forEach(function(name){const g=gearDefs[name];if(g&&g[k]&&!(S.items||[]).includes(name))total+=g[k]})}
  if(k==="ac"&&(S.factions.wardens||0)>=4)total+=1;
  if(k==="chk"&&(S.factions.conclave||0)>=4)total+=1;
  if(k==="spell"&&(S.factions.tidebound||0)>=4)total+=1;
