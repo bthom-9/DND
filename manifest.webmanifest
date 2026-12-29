@@ -1,0 +1,14 @@
+{
+  "name": "The Hollow Crown",
+  "short_name": "Hollow Crown",
+  "description": "A persistent fantasy text adventure.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#14201f",
+  "theme_color": "#14201f",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
