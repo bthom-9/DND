@@ -50,7 +50,7 @@ const gearDefs={
  "Company Signet":{slot:"charm",chk:2,desc:"A recognised merchant seal; +2 to checks."},
  "Mossbell Fragment":{slot:"relic",ac:1,desc:"A fragment that steadies the hand; +1 AC."},
  "Starglass Focus":{slot:"focus",spell:2,desc:"A clear prism; +2 spell damage."},
- "Moonmilk Pendant":{slot:"charm",hp:5,desc:"A cool pendant; +5 maximum HP while equipped."},
+ "Moonmilk Pendant":{slot:"charm",chk:1,desc:"A cool pendant; +1 to ability checks while equipped."},
  "Warden's Brigandine":{slot:"body",ac:2,desc:"Reinforced road armour; +2 AC."},
  "Conclave Hammer":{slot:"weapon",dmg:2,desc:"A balanced forge hammer; +2 weapon damage."},
  "Tidebound Mantle":{slot:"body",ac:1,spell:1,desc:"A salt-resistant mantle; +1 AC and +1 spell damage."},
@@ -101,18 +101,18 @@ function relationshipCard(){
 }
 function startCompanionQuest(p){
  S.companionQuestDone=S.companionQuestDone||{};
- const scenes={
- Brannoc:["Brannoc has been carrying a folded note for days. It bears a name he has not spoken aloud.","He asks you to help deliver it, but will not ask you to forgive the person who receives it."],
- Sefi:["Sefi's jokes stop when a familiar insignia appears on a passing traveller.","There is an old debt behind the smile. Sefi wants to settle it without making another enemy."],
- Ilvara:["Ilvara finds a sapling growing through blackened soil and stays beside it longer than usual.","She wants to know whether the land can recover, and whether she can allow herself to hope."],
- Torvek:["Torvek receives a message sealed with a mark he thought had disappeared.","He asks you to accompany him while he discovers whether the past is asking for help or payment."],
- Nyx:["Nyx recognises a tune played by a street musician and goes unusually quiet.","She wants to find the musician again, but not before deciding what she is willing to reveal."],
- Orrin:["Orrin finds a place on his map that he cannot remember drawing.","He asks you to visit it with him and compare what the map promises with what is actually there."],
- Calla:["Calla hears a melody carried through a crowded room and knows every note.","She asks you to help trace it to its source without interrupting the people who still remember it."],
- Rook:["Rook is handed a small token by someone who refuses to give a name.","He asks you to help decide whether an old obligation still deserves to be honoured."]
+ const tales={
+ Brannoc:["Brannoc has been carrying a folded note for days. It bears a name he has not spoken aloud.","The note asks for a meeting at a roadside shrine. Brannoc admits he is afraid the person will refuse to hear him.","At the shrine, Brannoc reads the note aloud. He does not ask for forgiveness; he asks to be understood."],
+ Sefi:["Sefi recognises an insignia on a passing traveller and stops joking.","The insignia belongs to someone Sefi once cheated to escape a dangerous bargain. Sefi wants to return what was taken.","The meeting is tense. Sefi gives back the keepsake and accepts that trust will take longer than a single apology."],
+ Ilvara:["Ilvara finds a sapling growing through blackened soil and stays beside it longer than usual.","She asks you to help gather seeds from the surviving grove before the next hard frost.","The seeds are planted in a sheltered hollow. Ilvara says the forest may not return as it was, but it can still become something living."]
  };
- const pair=scenes[p]||["Your companion has something personal to settle.","They ask you to accompany them."];
- scene(pair[0]+" "+pair[1],[["Go with them",function(){S.relationships[p]=Math.min(10,(S.relationships[p]||0)+2);S.companionQuestDone[p]=true;S.codex.push("A personal chapter with "+p+": "+pair[1]);note("Completed a personal chapter with "+p+".");xp(250);gainFaction("wardens",1,"Helped a travelling companion.");say(p+" thanks you without making a speech of it.");go()}],["Wait until another day",go]]);
+ const steps=tales[p]||["Your companion has something personal to settle.","They ask you to accompany them and hear the full story.","Together, you help them make a difficult choice."];
+ scene(steps[0],[["Ask them to tell you more",function(){
+  scene(steps[1],[["Offer practical help (WIS DC 12)",function(){
+   const ok=check(4,12,"Understanding the situation");
+   scene(ok?"Your patience helps reveal a way forward. "+steps[2]:"The first approach does not work, but your companion appreciates that you stayed.",[["Stand beside them",function(){S.relationships[p]=Math.min(10,(S.relationships[p]||0)+2);S.companionQuestDone[p]=true;S.codex.push("Personal chapter — "+p+": "+steps[2]);note("Completed a personal chapter with "+p+".");xp(300);gainFaction("wardens",1,"Supported a companion.");say(p+" trusts you more after the journey.");go()}],["Give them time",go]]);
+  }],["Listen without trying to solve it",function(){S.relationships[p]=Math.min(10,(S.relationships[p]||0)+1);scene(steps[2],[["Stay with them until it is done",function(){S.relationships[p]=Math.min(10,(S.relationships[p]||0)+1);S.companionQuestDone[p]=true;S.codex.push("Personal chapter — "+p+": "+steps[2]);note("Completed a personal chapter with "+p+".");xp(250);say(p+" remembers that you listened.");go()}],["Leave the decision to them",go]])}]] );
+ }],["Not now",go]]);
 }
 function questPanel(){
  let h='<h2>Quest journal</h2><p class="dim">Investigations, choices and outcomes. Quest entries persist in your save.</p>';
@@ -230,6 +230,10 @@ function applySettings(){
 gear=function(k){
  let total=oldGear(k);
  if(S&&S.equipment){Object.values(S.equipment).forEach(function(name){const g=gearDefs[name];if(g&&g[k])total+=g[k]})}
+ if(k==="ac"&&(S.factions.wardens||0)>=4)total+=1;
+ if(k==="chk"&&(S.factions.conclave||0)>=4)total+=1;
+ if(k==="spell"&&(S.factions.tidebound||0)>=4)total+=1;
+ if(k==="dmg"&&(S.factions.freefolk||0)>=4)total+=1;
  return total;
 };
 function enhancedStory(){
