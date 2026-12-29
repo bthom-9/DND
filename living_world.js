@@ -32,6 +32,7 @@ function init(){if(!S)return;
  ["trust","talked","arcs","memories"].forEach(k=>{if(!S.npcState[k]||typeof S.npcState[k]!=="object"||Array.isArray(S.npcState[k]))S.npcState[k]={}});
  if(!Array.isArray(S.npcState.rumours))S.npcState.rumours=[];
  if(!Array.isArray(S.npcState.memoryLog))S.npcState.memoryLog=[];
+ if(!S.npcState.memoryLog.length)Object.keys(S.npcState.memories).forEach(id=>{const old=S.npcState.memories[id];if(typeof old==="string"&&old){const p=people.find(x=>x.id===id);S.npcState.memoryLog.push({npc:id,name:p?p.name:id,day:S.day,place:S.at,text:old})}});
  S.hid=Array.isArray(S.hid)?S.hid:[];
 }
 function remember(p,text){const entry={npc:p.id,name:p.name,day:S.day,place:S.at,text:text};S.npcState.memoryLog.push(entry);S.npcState.memoryLog=S.npcState.memoryLog.slice(-100);S.npcState.memories[p.id]="Day "+S.day+" at "+S.at+": "+text;}
