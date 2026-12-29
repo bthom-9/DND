@@ -88,7 +88,7 @@ function panel(){
 const previous=story;
 story=function(){const base=previous();if(!S||S.dead||S.fight||draft.scene||S.over||tab!=="Story")return base;return base+panel();};
 const style=document.createElement("style");
-style.textContent=".chronicle-card{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:13px;margin:14px 0}.chronicle-kicker{font-size:.72em;letter-spacing:.12em;opacity:.7;font-weight:700;margin-bottom:5px}.chronicle-card h3{margin:4px 0 8px}.chronicle-card p{margin:6px 0}";
+style.textContent=".chronicle-card{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--hot);border-radius:10px;padding:13px;margin:14px 0}.chronicle-kicker{font-size:.72em;letter-spacing:.12em;opacity:.7;font-weight:700;margin-bottom:5px}.chronicle-card h3{margin:4px 0 8px}.chronicle-card p{margin:6px 0}";
 document.head.appendChild(style);
 draw();
 })();
