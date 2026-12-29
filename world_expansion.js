@@ -78,7 +78,7 @@ function init(){
  S.lastCompanionDay=S.lastCompanionDay||{};
  S.journalTags=S.journalTags||[];
  S.worldEventsSeen=S.worldEventsSeen||[];
- S.relationships[S.pal]=S.relationships[S.pal]||0;
+ if(S.pal)S.relationships[S.pal]=S.relationships[S.pal]||0;
 }
 function safe(t){return esc(String(t));}
 function gainFaction(id,n,why){
