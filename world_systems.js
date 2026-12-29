@@ -13,10 +13,12 @@ function initSystems(){
  S.time.elapsed=Math.max(0,Math.floor(S.time.elapsed));
  S.time.minute=S.time.elapsed%1440;
  S.day=1+Math.floor(S.time.elapsed/1440);
- S.food=Number.isFinite(S.food)?Math.max(0,S.food):Math.max(0,Number(S.travel&&S.travel.provisions)||6);
- S.water=Number.isFinite(S.water)?Math.max(0,S.water):Math.max(0,Number(S.travel&&S.travel.provisions)||6);
+ const legacyRations=S.travel&&Number.isFinite(Number(S.travel.provisions))?Math.max(0,Number(S.travel.provisions)):6;
+ S.food=Number.isFinite(S.food)?Math.max(0,S.food):legacyRations;
+ S.water=Number.isFinite(S.water)?Math.max(0,S.water):legacyRations;
  S.inventory=Array.isArray(S.inventory)?S.inventory:[];
  S.economyLog=Array.isArray(S.economyLog)?S.economyLog:[];
+ if(!Number.isFinite(S.lastGold))S.lastGold=Number(S.gold)||0;
  S.carryCapacity=Number.isFinite(S.carryCapacity)?S.carryCapacity:Math.max(30,(Number(S.st&&S.st[0])||10)*15);
  if(S.travel)S.travel.provisions=Math.min(S.food,S.water);
 }
@@ -59,6 +61,7 @@ function weight(){
  return Math.round(w*10)/10;
 }
 function addLog(t){S.economyLog.unshift({day:S.day,time:clockLabel(),text:t});S.economyLog=S.economyLog.slice(0,50);if(typeof note==="function")note(t)}
+function recordGold(){const now=Number(S.gold)||0,delta=now-(Number(S.lastGold)||0);if(delta){addLog((delta>0?"Received ":"Spent ")+Math.abs(delta)+" gold.");S.lastGold=now;save()}}
 function addItem(name,qty,unitWeight,type){
  initSystems();const id=String(name).toLowerCase().replace(/[^a-z0-9]+/g,"-");
  let x=S.inventory.find(v=>v.id===id);if(x)x.qty+=qty;else S.inventory.push({id,name,qty,weight:unitWeight,type:type||"gear"});
@@ -72,7 +75,7 @@ function buySupplies(kind){
  const catalog={rations:{name:"Food rations",cost:4,qty:3,weight:1},water:{name:"Waterskin refill",cost:2,qty:3,weight:2},potion:{name:"Healing potion",cost:25,qty:1,weight:.5}};
  const x=catalog[kind];if(!x)return;
  if(S.gold<x.cost){say("Not enough gold.");return}
- S.gold-=x.cost;
+ S.gold-=x.cost;S.lastGold=S.gold;
  if(kind==="rations")S.food+=x.qty;
  else if(kind==="water")S.water+=x.qty;
  else S.potions=(S.potions||0)+1;
@@ -105,9 +108,9 @@ function suppliesPanel(){
  return h;
 }
 const oldGo=go;
-go=function(){initSystems();advanceWorldTime(10,"An action takes time.");oldGo()};
+go=function(){initSystems();recordGold();advanceWorldTime(10,"An action takes time.");oldGo()};
 const oldTurn=turn;
-turn=function(action){advanceWorldTime(1,"A combat round.");oldTurn(action)};
+turn=function(action){const before=Number(S.gold)||0;advanceWorldTime(1,"A combat round.");oldTurn(action);if((Number(S.gold)||0)!==before){recordGold();save()}};
 const oldDraw=draw;
 draw=function(){
  initSystems();oldDraw();
