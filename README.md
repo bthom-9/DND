@@ -1,6 +1,6 @@
 # The Hollow Crown
 
-A mobile-first fantasy adventure with a persistent local save. The original campaign is retained; optional systems add companion relationships, faction standing, branching investigations, discoveries, crafting, equipment, a codex and locally generated ambience.
+A mobile-first fantasy adventure with a persistent local save. The original campaign is retained; optional systems add companion relationships, faction standing, branching investigations, discoveries, crafting, equipment, a codex, interconnected world chronicles and locally generated ambience.
 
 ## Play on iPhone
 
@@ -24,12 +24,12 @@ Saves are stored in Safari's local storage on the device. Open **Save** and copy
 - Discoverable landmarks, field notes and campaign codex.
 - Crafting materials, recipes and equippable bonuses.
 - World events, travel-day progression and ambient settlement descriptions.
-- Optional locally generated ambient audio.
+- Three interconnected, multi-chapter world chronicles linking Greyhall, Saltmarrow and Port Gilden through shared historical clues.\n- Optional locally generated ambient audio.
 - Mobile touch targets, safe-area spacing, larger text and contrast controls.
 
 ## Development
 
 - `hollow-crown2.html`: original adventure and app shell.
-- `world_expansion.js`: additive world and progression systems.
+- `world_expansion.js`: additive world and progression systems.\n- `world_chronicles.js`: three multi-stage narrative arcs and persistent lore discoveries.
 - `sw.js`: offline app-shell cache.
 - `manifest.webmanifest` and `icon.svg`: install metadata and app artwork.
