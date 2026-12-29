@@ -1,23 +1,35 @@
 # The Hollow Crown
 
-A mobile-friendly, browser-based fantasy text adventure. The game is a single HTML file and stores its save locally in your browser.
+A mobile-first fantasy adventure with a persistent local save. The original campaign is retained; optional systems add companion relationships, faction standing, branching investigations, discoveries, crafting, equipment, a codex and locally generated ambience.
 
 ## Play on iPhone
 
-1. Enable GitHub Pages for this repository: **Settings → Pages → Deploy from a branch → main → /(root)**.
-2. Open the published site in Safari. The root page redirects to the game.
-3. In Safari, use **Share → Add to Home Screen** for an app-like icon.
+1. Enable GitHub Pages: **Settings → Pages → Deploy from a branch → main → /(root)**.
+2. Open the published site in Safari: https://bthom-9.github.io/DND/
+3. Use **Share → Add to Home Screen**.
+4. Open the installed icon once while online so the offline cache can be prepared.
 
-You can also open [hollow-crown2.html](./hollow-crown2.html) directly from the repository.
+The game is a browser app, not a native App Store application. iOS may require the first online visit before offline assets are cached.
 
-## Saves
+## Save safety
 
-The game uses browser local storage. In the **Save** tab, copy the save code periodically and keep it somewhere safe. Browser data clearing, private browsing, or switching devices can remove or isolate local saves. Use the restore field in the Save tab to load a backup.
+Saves are stored in Safari's local storage on the device. Open **Save** and copy the complete backup code somewhere safe. Use that code to restore a save after browser data is cleared or when moving to another device. The service worker caches the app shell, not the save data.
 
-## Mobile notes
+## Systems
 
-The interface is designed for narrow screens and touch input. No account, app installation, or server-side game database is required. The published site must be served over HTTPS for the most reliable iPhone experience.
+- Original story, combat, character creation, map, journal and save/restore.
+- Companion trust and optional personal chapters.
+- Four faction reputations with unlocks and consequences.
+- Branching investigations with ability-check, negotiation and combat approaches.
+- Discoverable landmarks, field notes and campaign codex.
+- Crafting materials, recipes and equippable bonuses.
+- World events, travel-day progression and ambient settlement descriptions.
+- Optional locally generated ambient audio.
+- Mobile touch targets, safe-area spacing, larger text and contrast controls.
 
 ## Development
 
-The playable game is maintained in `hollow-crown2.html`. The root `index.html` is a small redirect for GitHub Pages.
+- `hollow-crown2.html`: original adventure and app shell.
+- `world_expansion.js`: additive world and progression systems.
+- `sw.js`: offline app-shell cache.
+- `manifest.webmanifest` and `icon.svg`: install metadata and app artwork.
