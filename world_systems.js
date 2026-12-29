@@ -34,6 +34,8 @@ function advanceWorldTime(minutes,reason){
  if(passed>0){
   for(let i=1;i<=Math.min(passed,14);i++){
    const day=oldDay+i;
+   if(S.food>0)S.food--;else{S.hp=Math.max(1,(S.hp||1)-2);if(typeof say==="function")say("A day without food leaves you weakened. You lose 2 HP.");}
+   if(S.water>0)S.water--;else{S.hp=Math.max(1,(S.hp||1)-3);if(typeof say==="function")say("A day without water leaves you dehydrated. You lose 3 HP.");}
    if(S.world&&Array.isArray(S.world.events)){
     const events=[["Rain","Rain slows the roads; people seek shelter."],["Market","A travelling market arrives."],["Festival","A local festival fills the streets."],["Rumour","A rumour spreads along the trade roads."],["Quiet","The settlement settles into an unusually quiet day."]];
     const e=events[(day-1)%events.length];S.world.weather=e[0];S.world.event=e[1];S.world.events.unshift({day,name:e[0],text:e[1]});S.world.events=S.world.events.slice(0,12);
@@ -92,7 +94,7 @@ function suppliesPanel(){
  h+='<section class="life-panel"><h3>Food and water</h3><p>Food rations: '+S.food+' · Water units: '+S.water+'</p>'+btn("Eat and drink (15 minutes)",useSupplies)+btn("Buy 3 food rations (4 gold)",()=>buySupplies("rations"))+btn("Refill water: 3 units (2 gold)",()=>buySupplies("water"))+'</section>';
  h+='<section class="life-panel"><h3>Money and carrying capacity</h3><p>Gold: '+S.gold+' gp · Each coin contributes 0.02 lb.</p><p>Current load: '+w.toFixed(1)+' lb of '+cap+' lb capacity.</p><p class="dim">Capacity is 15 lb per point of Strength, with a 30 lb minimum. Food, water, potions, treasure, equipment, materials and coins all count.</p></section>';
  h+='<section class="life-panel"><h3>Carried items</h3>';
- if(!S.inventory.length&&!S.items.length&&!S.gearOwned.length)h+='<p>No carried items recorded yet.</p>';
+ if(!S.inventory.length&&!(S.items||[]).length&&!(S.gearOwned||[]).length)h+='<p>No carried items recorded yet.</p>';
  S.inventory.forEach(x=>h+='<p>'+x.qty+' × '+x.name+' · '+(x.weight*x.qty).toFixed(1)+' lb</p>');
  (S.items||[]).forEach(n=>h+='<p>'+n+' · '+(itemWeights[n]??2)+' lb</p>');
  (S.gearOwned||[]).forEach(n=>{if(!(S.items||[]).includes(n))h+='<p>'+n+' · 5 lb (estimated)</p>'});
