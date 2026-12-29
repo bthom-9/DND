@@ -225,8 +225,13 @@ function applyAudio(){
 }
 function applySettings(){
  document.body.style.fontSize=S.settings.largeText?"19px":"17px";
- document.documentElement.style.setProperty("--line",S.settings.contrast?"#7f8f88":"var(--line)");
+ document.documentElement.style.setProperty("--line",S.settings.contrast?"#7f8f88":"#b7c2bb");
 }
+gear=function(k){
+ let total=oldGear(k);
+ if(S&&S.equipment){Object.values(S.equipment).forEach(function(name){const g=gearDefs[name];if(g&&g[k])total+=g[k]})}
+ return total;
+};
 function enhancedStory(){
  let h=oldStory();
  if(!S||S.dead||S.fight||draft.scene||S.over||tab!=="Story")return h;
