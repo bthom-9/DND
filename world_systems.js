@@ -103,8 +103,6 @@ function suppliesPanel(){
 }
 const oldGo=go;
 go=function(){initSystems();advanceWorldTime(10,"An action takes time.");oldGo()};
-const oldRest=rest;
-rest=function(){initSystems();S.hp=S.max;S.used=[0,0,0];S.wind=1;advanceWorldTime(480,"A long rest.");say("You complete a long rest.");go()};
 const oldDraw=draw;
 draw=function(){
  initSystems();oldDraw();
@@ -116,6 +114,9 @@ draw=function(){
  else if(tab==="Story")$("m").innerHTML=resourcesPanel()+$("m").innerHTML;
 };
 initSystems();
+window.advanceWorldTime=advanceWorldTime;
+window.clockLabel=clockLabel;
+window.phaseOfDay=phase;
 const style=document.createElement("style");style.textContent=".overload{color:#b3261e}.life-panel{line-height:1.45}.life-panel h3{margin-top:0}";document.head.appendChild(style);
 draw();
 })();
