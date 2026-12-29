@@ -195,10 +195,10 @@ function puzzlePanel(){
 }
 function worldPanel(){
  worldTick();
- const phases=["Morning","Afternoon","Dusk","Night"],phase=phases[(S.day-1)%4],seasons=["Thaw","Greenrise","High Sun","Falling Leaves"],season=seasons[Math.floor((S.day-1)/7)%4];
- let h=puzzlePanel()+'<h2>The living world</h2><section class="exp-card"><h3>Day '+S.day+' · '+phase+' · '+season+'</h3><p>'+safe(S.world.weather)+'</p><p>'+safe(S.world.event||"The day passes without unusual news.")+'</p></section>';
+ const phase=typeof phaseOfDay==="function"?phaseOfDay():"Morning",seasons=["Thaw","Greenrise","High Sun","Falling Leaves"],season=seasons[Math.floor((S.day-1)/7)%4];
+ let h=puzzlePanel()+'<h2>The living world</h2><section class="exp-card"><h3>Day '+S.day+' · '+(typeof clockLabel==="function"?clockLabel():"08:00")+' · '+phase+' · '+season+'</h3><p>'+safe(S.world.weather)+'</p><p>'+safe(S.world.event||"The day passes without unusual news.")+'</p></section>';
  const locals=LOCAL_PEOPLE[S.at]||[];
- if(locals.length){const local=locals[(S.day-1)%locals.length];const routine=phase==="Morning"?"is opening up for the day":phase==="Afternoon"?"is busy with the day's work":phase==="Dusk"?"is preparing to close up":"has gone quiet for the night";h+='<section class="exp-card"><h3>Local rhythm</h3><p>'+safe(local[0])+' '+routine+'. '+safe(local[1])+'</p></section>'}
+ if(locals.length){const local=locals[(S.day-1)%locals.length];const routine=phase==="Dawn"||phase==="Morning"?"is opening up for the day":phase==="Afternoon"?"is busy with the day's work":phase==="Dusk"||phase==="Evening"?"is preparing to close up":"has gone quiet for the night";h+='<section class="exp-card"><h3>Local rhythm</h3><p>'+safe(local[0])+' '+routine+'. '+safe(local[1])+'</p></section>'}
  h+='<h3>Faction standing</h3>';
  factions.forEach(f=>{const v=S.factions[f.id]||0;h+='<section class="exp-card"><b>'+safe(f.name)+'</b><p>'+safe(f.desc)+'</p><p>'+tier(v)+' · '+v+'/10</p><div class="meter"><span style="width:'+Math.max(0,Math.min(100,(v+5)*100/15))+'%"></span></div><p class="dim">'+safe(v>=4?f.good:v<=-2?f.bad:"Your reputation with this group is still developing.")+'</p></section>'});
  h+='<h3>Recent events</h3>'+S.world.events.slice(0,6).map(e=>'<p><b>Day '+e.day+' — '+safe(e.name)+'</b><br>'+safe(e.text)+'</p>').join('');
