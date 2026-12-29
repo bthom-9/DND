@@ -106,6 +106,8 @@ function suppliesPanel(){
 }
 const oldGo=go;
 go=function(){initSystems();advanceWorldTime(10,"An action takes time.");oldGo()};
+const oldTurn=turn;
+turn=function(action){advanceWorldTime(1,"A combat round.");oldTurn(action)};
 const oldDraw=draw;
 draw=function(){
  initSystems();oldDraw();
