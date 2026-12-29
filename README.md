@@ -24,12 +24,15 @@ Saves are stored in Safari's local storage on the device. Open **Save** and copy
 - Discoverable landmarks, field notes and campaign codex.
 - Crafting materials, recipes and equippable bonuses.
 - World events, travel-day progression and ambient settlement descriptions.
-- Three interconnected, multi-chapter world chronicles linking Greyhall, Saltmarrow and Port Gilden through shared historical clues.\n- Optional locally generated ambient audio.
+- Three interconnected, multi-chapter world chronicles linking Greyhall, Saltmarrow and Port Gilden through shared historical clues.
+- Regional travel routes with journey times, provisions, travel logs and random road encounters.
+- Persistent NPC schedules, relationship trust, rumours and multi-stage personal stories.\n- Optional locally generated ambient audio.
 - Mobile touch targets, safe-area spacing, larger text and contrast controls.
 
 ## Development
 
 - `hollow-crown2.html`: original adventure and app shell.
 - `world_expansion.js`: additive world and progression systems.\n- `world_chronicles.js`: three multi-stage narrative arcs and persistent lore discoveries.
+- `living_world.js`: regional travel, provisions, map routing and persistent NPC simulation.
 - `sw.js`: offline app-shell cache.
 - `manifest.webmanifest` and `icon.svg`: install metadata and app artwork.
