@@ -4,7 +4,7 @@
  */
 (function(){
 "use strict";
-if(!window.S||!window.scene||!window.btn||!window.go)return;
+if(typeof S==="undefined"||typeof scene!=="function"||typeof btn!=="function"||typeof go!=="function")return;
 const chapters=[
  {id:"ledger",place:"Greyhall",title:"The Names in the Ash",stages:[
   {title:"A page that would not burn",text:"A young archive assistant waits beside a cold furnace. She has found a ledger page that survived a fire which consumed the rest of its volume. The names are ordinary: quarry hands, cooks, porters, children. Beside each is a small mark resembling a crown with its points turned inward. The assistant says the page was hidden inside a wall before the fire. She does not know who hid it, only that someone has been asking after it.",choices:[
