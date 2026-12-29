@@ -187,5 +187,73 @@ function loadPack(){try{const t=$('pk').value,p=JSON.parse(t.slice(t.indexOf('{'
 const packUI=()=>`<h3>New chapters</h3><p>Copy this request to Claude:</p><textarea rows="4" readonly onclick="this.select()">${esc(request())}</textarea><p>Paste the chapter you get back:</p><textarea id="pk"></textarea>`+btn('Start chapter',loadPack);
 // clear old results before each new action
 document.addEventListener('click',e=>{if(e.target.closest('main button'))msg=[]},true);
+
+/* ---- living-world immersion expansion ---- */
+const ATMOSPHERE={
+ Emberford:["A cooper hammers a barrel hoop into place. From the river comes the slow knock of a boat against its moorings.","The tavern smells of damp wool, onion broth and woodsmoke. Someone is teaching a child to shuffle cards.","A cart rattles over the bridge. The driver curses the mud, then apologises to the horse."],
+ Mirewood:["Water drips from the leaves though no rain is falling. Somewhere nearby, a bird repeats the same three notes.","The forest floor gives softly beneath your boots. Tiny blue insects gather around a fallen log.","A breeze moves through the canopy, carrying the smell of wet bark and distant cooking fires."],
+ Greyhall:["A chain pulley groans deep below the street. Dust trembles from the stonework with every distant impact.","The air tastes of iron. A smith pauses to listen to the mountain before returning to the anvil.","Miners pass with their lamps hooded, saving oil for the long walk home."],
+ Saltmarrow:["Salt has crusted the chapel steps. A gull watches you from the roof with the patience of a judge.","The tide draws pebbles back down the shore with a sound like quiet applause.","A candle burns in a window despite the daylight. No one seems willing to explain why."],
+ "Ashen Spire":["The wind circles the tower without ever seeming to touch it. Your footsteps sound unusually loud.","A loose strip of dark cloth flutters from a high window, then disappears from view.","The stones are cold even where the afternoon sun reaches them."],
+ Aeralis:["Ropes creak between the towers. Below, clouds drift through the open spaces where streets ought to be.","A street musician plays against the wind. The tune changes whenever a bridge sways.","A tea seller weighs each leaf carefully, as if the smallest measure matters."],
+ "Khaz Morun":["Warm air rolls from the forge vents. Somewhere behind the walls, a hammer strikes a steady working rhythm.","A pair of old miners argue over a map, then share a flask without resolving anything.","The stone beneath your feet carries a faint vibration from the furnaces."],
+ Sylvaneth:["Silver leaves turn in the light though the branches are still. The path smells of rain and crushed mint.","A pair of gardeners tie small ribbons to a young tree. They work in silence.","A bird lands close enough to study you, then vanishes between the branches."],
+ "Port Gilden":["Lanterns sway above the quay. Every third person seems to be carrying a parcel they do not want examined.","A fishmonger sings prices in a voice trained to carry over gulls and rigging.","A masked courier changes direction twice before entering a crowded market."],
+ "Vell Undertide":["Water moves through narrow channels beneath the paving stones. The city seems to breathe with the tide.","Pearl divers mend their gloves beside a warm vent. Their conversation stops as you pass.","A bell sounds somewhere overhead, softened by layers of water."],
+ Glasshollow:["Footsteps ring differently on each street. The buildings catch fragments of voices and return them as faint echoes.","A crystal worker polishes a tiny prism until it throws a rainbow across the wall.","The air is cool and carries a delicate chiming sound."],
+ Moonwell:["Moonlight rests on the rooftops even when clouds cover the sky.","A flower seller closes her stall one blossom at a time, speaking softly to each.","A distant fiddle plays a dance tune that nobody nearby seems to recognise."]
+};
+const LOCAL_PEOPLE={
+ Emberford:[["Mara, the ferrier","She keeps a ledger of every crossing and remembers who paid in kindness rather than coin."],["Tovin, the baker","He starts work before dawn and leaves yesterday’s bread outside for anyone who needs it."]],
+ Mirewood:[["Edda, the herb-gatherer","She knows which plants soothe a fever and which ones merely make a person sleep."],["Pell, the woodcutter","He marks dangerous roots with strips of pale cloth so travellers do not break an ankle."]],
+ Greyhall:[["Dagna, the lampwright","She repairs miners’ lamps and insists every flame deserves a clean glass."],["Hurn, the retired hauler","He measures distances in songs because numbers never helped him underground."]],
+ Saltmarrow:[["Sister Anwen","She tends the chapel candles and writes down the names visitors are afraid to say aloud."],["Rell, the net-mender","He can tell the weather by the sound of rope against a wet post."]],
+ Aeralis:[["Pim, the apprentice","He sketches machines on scraps of wrapping paper and is embarrassed when anyone notices."],["Nera, the tea seller","She remembers how every regular takes their tea, including those who claim not to be regulars."]],
+ "Khaz Morun":[["Varka, the smith","She believes a well-made tool should outlast the hand that made it."],["Brom, the archivist","He labels every shelf twice: once for what is there, and once for what should be there."]],
+ Sylvaneth:[["Lethiel, the gardener","She speaks to seedlings as if they are old friends who have not yet learned to answer."],["Oran, the pathkeeper","He repairs the forest paths and never takes credit for a safe journey."]],
+ "Port Gilden":[["Jessa, the chandlery keeper","She sells rope, lamp oil and advice, though the advice is rarely free."],["Milo, the street fiddler","He changes the ending of every song depending on who is listening."]]
+};
+const COMPANION_MOMENTS={
+ Brannoc:["Brannoc checks the straps on your pack. “A loose buckle is how good people get buried.”","Brannoc hums while he works. When you ask about the tune, he says it is easier to remember than to explain.","Brannoc offers you the warmer place by the fire without making a point of it."],
+ Sefi:["Sefi notices a loose coin near your boot and flips it back to you. “You looked like you were about to lose that.”","Sefi tells a ridiculous story about a narrow escape. The details change every time, but the punchline never does.","Sefi studies the room before sitting down, choosing the chair with the clearest view of the door."],
+ Ilvara:["Ilvara pauses to listen to the wind before answering. “The woods always tell you something. Most people are simply too loud.”","Ilvara sharpens an arrowhead with slow, exact movements. She seems more at ease with the task than with conversation.","Ilvara points out a bird’s track in the dust and asks whether you would have noticed it."],
+ Torvek:["Torvek counts the coins in his purse, then counts them again. “A debt remembered is a debt that can be settled.”","Torvek tells you about a meal he once shared with strangers. He remembers the food less clearly than their names.","Torvek checks the road behind you before settling in. Old habits, he says, are sometimes useful."],
+ Nyx:["Nyx lights a lamp and shields the flame with one hand. “A little light is still a kind of promise.”","Nyx knows a shortcut through the market, but refuses to explain how she learned it.","Nyx laughs at a joke before you finish telling it. She claims she has heard worse."],
+ Orrin:["Orrin redraws the route you travelled today, then adds a tiny landmark he insists was there all along.","Orrin says maps are arguments with the world. “The world usually gets the last word.”","Orrin carefully folds a scrap of paper into a little bird and leaves it on the table."],
+ Calla:["Calla hums a melody that rises and falls like water. She stops when she notices you listening.","Calla asks what sound you miss most when you are far from home.","Calla keeps a smooth stone in her pocket and turns it over when she is thinking."],
+ Rook:["Rook polishes an old buckle although it is already clean. “A uniform is a promise,” he says, then falls quiet.","Rook watches the evening sky as if expecting an order from it.","Rook asks whether you think a person is defined more by what they remember or what they choose."]
+};
+function immersionFix(){S.bonds??={};S.localTalk??={};S.atmosphereSeen??={};}
+function atmosphereUI(){
+ immersionFix();
+ const lines=ATMOSPHERE[S.at]||["The road is quiet. The world continues beyond what you can see."];
+ const idx=(Math.max(1,S.day||1)-1)%lines.length, seen=S.atmosphereSeen[S.at]||[];
+ const line=lines.find((x,i)=>!seen.includes(i))||lines[idx], lineIndex=lines.indexOf(line);
+ if(lineIndex>=0&&!seen.includes(lineIndex)){seen.push(lineIndex);S.atmosphereSeen[S.at]=seen;save()}
+ let h='<section class="immersion-card"><h3>Along the way</h3><p>'+esc(line)+'</p></section>';
+ const people=LOCAL_PEOPLE[S.at];
+ if(people&&people.length){
+  const talked=S.localTalk[S.at]||[], next=people.findIndex((_,i)=>!talked.includes(i));
+  if(next>=0){const person=people[next];h+='<section class="immersion-card"><h3>Someone nearby</h3><p><b>'+esc(person[0])+'</b><br>'+esc(person[1])+'</p>'+
+   btn('Stop and talk',()=>{S.localTalk[S.at]??=[];S.localTalk[S.at].push(next);note('Spoke with '+person[0]+' in '+S.at+'.');say(person[0]+' seems glad someone took the time to listen.');go()})+'</section>'}
+  else h+='<p class="dim">You have spent time with the locals here.</p>';
+ }
+ if(S.pal&&COMPANION_MOMENTS[S.pal]){
+  const moments=COMPANION_MOMENTS[S.pal],bond=S.bonds[S.pal]||0;
+  h+='<section class="immersion-card"><h3>Travelling with '+esc(S.pal)+'</h3><p class="dim">Trust: '+(bond<2?'Growing':bond<5?'Established':'Deep')+'</p>'+
+   btn('Share a quiet moment',()=>{const n=S.bonds[S.pal]||0,line=moments[n%moments.length];S.bonds[S.pal]=n+1;note('Spent time with '+S.pal+': '+line);scene(line,[['Listen and share your own thoughts',()=>{S.bonds[S.pal]=(S.bonds[S.pal]||0)+1;S.rep++;note(S.pal+' trusts you a little more.');say(S.pal+' seems more comfortable travelling with you.');go()}],['Let the moment pass',go]])})+'</section>';
+ }
+ return h;
+}
+const originalStoryForImmersion=story;
+story=function(){
+ const base=originalStoryForImmersion();
+ if(!S||S.dead||S.fight||draft.scene||S.over||tab!=='Story')return base;
+ return base+atmosphereUI();
+};
+const immersionStyle=document.createElement('style');
+immersionStyle.textContent='button{min-height:44px;touch-action:manipulation}nav button{min-height:48px;font-size:14px}.immersion-card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:12px 0}.immersion-card h3{margin:0 0 6px;font-size:1.05em}.immersion-card p{margin:5px 0 10px}@media(max-width:420px){body{font-size:17px;padding-left:10px;padding-right:10px}nav{gap:3px}nav button{padding:8px 1px;font-size:13px}}@media(prefers-reduced-motion:no-preference){button{transition:background-color .12s ease,border-color .12s ease}button:active{transform:scale(.99)}}';
+document.head.appendChild(immersionStyle);
+
 draw();
 </script></body></html>
