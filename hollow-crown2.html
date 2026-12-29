@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Hollow Crown</title>
+<style>
+:root{color-scheme:light;--bg:#e8ece6;--card:#fbfcf8;--ink:#1f2a2b;--dim:#566463;--line:#b7c2bb;--hot:#8a4b08}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#14201f;--card:#1d2d2b;--ink:#e6eadf;--dim:#9fb0aa;--line:#3a504c;--hot:#f0b354}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Georgia,serif;padding:env(safe-area-inset-top) 12px 90px}
+main{max-width:36em;margin:auto}h1,h2,h3{color:var(--hot);line-height:1.2}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px;box-sizing:border-box}
+main button,input,select,textarea{width:100%;margin:4px 0;text-align:left}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;padding:10px 0;font-size:15px}.dim{color:var(--dim);font-size:15px}.log{border-left:3px solid var(--hot);padding-left:10px}
+</style></head><body><main id="m"></main>
+<nav id="n"></nav>
+<script>
+const KEY='hollowcrown',A=['STR','DEX','CON','INT','WIS','CHA'];
+const d=n=>1+Math.floor(Math.random()*n),roll=(c,s)=>{let t=0;while(c--)t+=d(s);return t},pick=a=>a[d(a.length)-1],mod=v=>Math.floor((v-10)/2);
+const RACES={Human:[1,1,1,1,1,1],Elf:[0,2,0,0,0,0],Dwarf:[0,0,2,0,0,0],Halfling:[0,2,0,0,0,0],Dragonborn:[2,0,0,0,0,1],Gnome:[0,0,0,2,0,0],'Half-Elf':[0,1,1,0,0,2],'Half-Orc':[2,0,1,0,0,0],Tiefling:[0,0,0,1,0,2]};
+// hit die, attack stat, damage die, base AC, dex cap, saves, spells, casting stat
+const C={Barbarian:[12,0,12,12,9,[0,2]],Bard:[8,1,8,11,9,[1,5],['Vicious Mockery','Healing Word'],5],Cleric:[8,0,8,16,2,[4,5],['Sacred Flame','Cure Wounds','Guiding Bolt'],4],Druid:[8,4,8,12,2,[3,4],['Produce Flame','Cure Wounds','Healing Word'],4],Fighter:[10,0,8,18,0,[0,2]],Monk:[8,1,6,10,9,[0,1]],Paladin:[10,0,8,18,0,[4,5],['Cure Wounds'],5],Ranger:[10,1,8,14,2,[0,1],['Cure Wounds'],4],Rogue:[8,1,6,11,9,[1,3]],Sorcerer:[6,5,4,10,9,[2,5],['Fire Bolt','Magic Missile','Burning Hands'],5],Warlock:[8,5,4,11,9,[4,5],['Eldritch Blast','Burning Hands'],5],Wizard:[6,3,4,10,9,[3,4],['Fire Bolt','Magic Missile','Burning Hands'],3]};
+const CANTRIP={'Fire Bolt':10,'Eldritch Blast':10,'Produce Flame':8,'Sacred Flame':8,'Vicious Mockery':4};
+const PALS={Brannoc:'dwarf cleric who owes a debt and hums while he heals',Sefi:'halfling rogue with a quick blade and quicker excuses',Ilvara:'elf ranger hunting whatever burned her forest'};
+// name, HP, AC, to hit, dice, sides, bonus, XP
+const FOES={goblin:['Goblin',7,15,4,1,6,2,50],wolf:['Wolf',11,13,4,2,4,2,50],skeleton:['Skeleton',13,13,4,1,6,2,50],bandit:['Bandit',11,12,3,1,6,1,25],orc:['Orc',15,13,5,1,12,3,100],ogre:['Ogre',40,11,6,2,8,4,450],king:['The Hollow King',65,15,6,2,8,3,1100]};
+let S=null,tab='Story',draft={},msg=[];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+const $=id=>document.getElementById(id);
+let acts=[];
+const btn=(t,f)=>`<button onclick="acts[${acts.push(f)-1}]()">${t}</button>`;
+const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const note=t=>{S.journal.push(`Day ${S.day}: ${t}`)};
+const say=t=>msg.push(t);
+const prof=()=>S.lv>4?3:2,sm=i=>mod(S.st[i]);
+const ac=()=>{const c=C[S.cls];let a=c[3]+Math.min(sm(1),c[4]);if(S.cls=='Barbarian')a=10+sm(1)+sm(2);if(S.cls=='Monk')a=10+sm(1)+sm(4);return a+(S.buff||0)+gear('ac')};
+function slots(){const c=S.cls,l=S.lv-1;if(!LIST[c])return[0,0,0];if(c=='Warlock')return[[1,0,0],[2,0,0],[0,2,0],[0,2,0],[0,0,2]][l];if(c=='Paladin'||c=='Ranger')return[[0,0,0],[2,0,0],[3,0,0],[3,0,0],[4,2,0]][l];return[[2,0,0],[3,0,0],[4,2,0],[4,3,0],[4,3,2]][l]}
+function xp(n){S.xp+=n;say(`You gain ${n} XP.`);const need=[300,900,2700,6500];while(S.lv<5&&S.xp>=need[S.lv-1]){S.lv++;const h=Math.max(1,C[S.cls][0]/2+1+sm(2));S.max+=h;S.hp=S.max;S.used=[0,0,0];note(`Reached level ${S.lv}.`);say(`Level ${S.lv}! +${h} HP.`)}}
+function check(i,dc,label){const p=C[S.cls][5].includes(i)?prof():0,r=d(20),t=r+sm(i)+p+gear('chk');say(`${label}: rolled ${r}, total ${t} against DC ${dc}. ${t>=dc?'Success.':'Failure.'}`);return t>=dc}
+function scene(text,list){draft.scene=[text,list];draw()}
+function go(){draft.scene=null;save();draw()}
+function fight(key,win,boss){const f=FOES[key];S.fight={key,n:f[0],hp:f[1],win};S.rage=0;S.buff=0;say(`${f[0]} attacks! Roll initiative.`);if(d(20)+sm(1)<d(20)+1)enemy();draft.scene=null;save();draw()}
+function enemy(){const F=S.fight,f=FOES[F.key],r=d(20);if(r==20||(r>1&&r+f[3]>=ac())){let n=roll(f[4]*(r==20?2:1),f[5])+f[6];if(S.rage)n=Math.floor(n/2);S.hp-=n;say(`${F.n} hits you for ${n}.`)}else say(`${F.n} misses.`);if(S.hp<=0)dying()}
+function dying(){if(S.items.includes('Phoenix Feather')){S.items.splice(S.items.indexOf('Phoenix Feather'),1);S.hp=S.max;say('The Phoenix Feather burns and you rise restored.');return}let ok=0,no=0;S.hp=0;while(ok<3&&no<3){const r=d(20);if(r==20){ok=3}else if(r>=10)ok++;else no+=r==1?2:1}if(no>=3&&S.pal!='Brannoc'){note('Fell in battle.');S.dead=1;S.fight=null;say('You failed your death saves.')}else{S.hp=1;S.fight=null;S.gold=Math.floor(S.gold/2);note('Nearly died and lost half my gold.');say('You wake at 1 HP, far from the fight, your purse lighter.')}}
+function hit(die,bonus,label){const F=S.fight,f=FOES[F.key],r=d(20);if(r==20||(r>1&&r+bonus+prof()>=f[2])){let n=Math.max(1,roll(r==20?2:1,die)+bonus+(S.rage?2:0)+gear('dmg'));if(S.cls=='Rogue'&&(S.pal||r>14))n+=roll(Math.ceil(S.lv/2),6);F.hp-=n;say(`${label}: ${r} on the die, ${n} damage.`)}else say(`${label}: ${r} on the die, a miss.`)}
+function turn(act){const F=S.fight,c=C[S.cls],s=0;
+if(act=='atk'){hit(c[2],sm(c[1]),'You attack');if(S.cls=='Monk')hit(4,sm(1),'Flurry');if(S.lv>4&&['Barbarian','Fighter','Monk','Paladin','Ranger'].includes(S.cls))hit(c[2],sm(c[1]),'Extra attack')}
+else if(act=='rage'){S.rage=1;say('You rage: more damage, incoming damage halved.')}
+else if(act=='wind'){const n=d(10)+S.lv;S.hp=Math.min(S.max,S.hp+n);S.wind=0;say(`Second Wind restores ${n} HP.`)}
+else if(act=='potion'){const n=roll(2,4)+2;S.potions--;S.hp=Math.min(S.max,S.hp+n);say(`The potion restores ${n} HP.`)}
+else if(act=='run'){if(check(1,12,'Escape')){S.fight=null;return go()}}
+else cast(act);
+if(F.hp>0&&S.pal){if(S.pal=='Brannoc'&&S.hp<S.max/2){const n=d(8)+2;S.hp=Math.min(S.max,S.hp+n);say(`Brannoc heals you for ${n}.`)}else hit(6,3,S.pal)}
+if(F.hp<=0){const w=F.win;S.fight=null;say(`${F.n} falls.`);xp(FOES[F.key][7]);const g=roll(3,6);S.gold+=g;say(`You find ${g} gold.`);note(`Defeated ${F.n}.`);if(d(100)>97)loot();after(w)}else enemy();save();draw()}
+function after(w){if(w&&w[1]==':'){const c=w.slice(2);if(w[0]=='c')adv(c);else if(w[0]=='t')tale(+c);else if(w[0]=='p'){S.own=2;say('The stranger yields.')}else if(w[0]=='k')step(+c);else{const q=SECRET[c];q[3]();S.done2.push(c);xp(500);note(`Saved the people of ${c} and received ${q[2]}.`);say(`Reward: ${q[2]}.`)}return}
+if(w=='side'){const q=S.side;S.gold+=25;S.rep++;xp(150);note(`Finished ${q.who}’s task at ${q.place}.`);S.friends.push(q.who);S.side=null}
+else if(w=='king'){S.over=1;const good=S.rep>=3;note(good?'Destroyed the crown. The valley remembers my kindness.':'Took the king’s throne. The valley fears me.')}
+else if(w){S.shards.push(w);note(`Claimed the ${w} shard.`);say(`You hold the ${w} shard (${S.shards.length} of 3).`)}}
+const PLACES={Emberford:'a river town with a crowded tavern',Mirewood:'a drowned forest where goblins drum',Greyhall:'a dwarven mine gone silent',Saltmarrow:'a sea cliff chapel of restless dead','Ashen Spire':'the Hollow King’s tower'};
+function travel(p){S.at=p;S.day++;if(!S.seen.includes(p)){S.seen.push(p);note(`Discovered ${p}.`)}say(`You travel to ${p}.`);if(d(4)==1&&p!='Emberford')return fight(pick(['wolf','bandit']),'');go()}
+function newQuest(){const who=pick(['Marta the miller','Old Fen','Sister Quill','Tobin the ferrier','Widow Ashby','Captain Roe']),thing=pick(['a stolen heirloom','a missing child’s trail','a poisoned well','a lost caravan','a cursed bell']),place=pick(['the Broken Mill','Crow Barrow','the Sunken Road','Lantern Cave','Widow’s Orchard']),foe=pick(['goblin','wolf','skeleton','bandit','orc']);
+scene(`${who} asks for help with ${thing} near ${place}.${S.friends.includes(who)?' “You helped me before. I trust no one else.”':''}`,[['Accept',()=>{S.side={who,thing,place,foe};note(`Promised ${who} I would look into ${thing}.`);go()}],['Refuse',()=>{S.rep--;note(`Turned ${who} away.`);go()}]])}
+function doSide(){const q=S.side;scene(`At ${q.place} you find signs of ${q.thing}. A ${FOES[q.foe][0].toLowerCase()} stands guard.`,[['Fight',()=>fight(q.foe,'side')],['Sneak past (Dexterity)',()=>{if(check(1,13,'Stealth')){after('side');go()}else fight(q.foe,'side')}],['Talk it down (Charisma)',()=>{if(check(5,14,'Persuasion')){S.rep++;S.spared.push(FOES[q.foe][0]);after('side');go()}else fight(q.foe,'side')}]])}
+const SHARD={Mirewood:['moss','The goblin boss Snik clutches a green shard. “Take it and my children starve.”','goblin',5,'Bargain with Snik'],Greyhall:['iron','An ogre sits on a heap of picks, using an iron shard to clean its teeth.','ogre',3,'Trick the ogre with a riddle'],Saltmarrow:['salt','A skeletal abbess guards a white shard and keeps asking for her name.','skeleton',4,'Search the records for her name']};
+function seek(){const [n,t,foe,i,alt]=SHARD[S.at];scene(t,[['Fight for the shard',()=>{S.rep--;note(`Chose force at ${S.at}.`);fight(foe,n)}],[`${alt} (${A[i]} DC 13)`,()=>{if(check(i,13,alt)){S.rep+=2;S.spared.push(S.at=='Mirewood'?'Snik':S.at=='Greyhall'?'the ogre':'the abbess');note(`Won the ${n} shard without bloodshed.`);S.shards.push(n);xp(200);go()}else fight(foe,n)}],['Step back',go]])}
+function story(){const s=draft.scene;if(draft.ask)return quiz()+btn('Save backstory',()=>{S.bg=draft.bg;draft={};note('Remembered where I came from.');go()});if(S.dead)return `<h2>Your tale ends</h2>`+btn('Start a new hero',reset);
+if(S.fight){const F=S.fight,c=C[S.cls];let h=`<h2>${F.n}: ${F.hp} HP</h2>`+btn('Attack with weapon',()=>turn('atk'));spells().forEach(x=>{const lv=SP[x][0];if(!lv||slotFor(x))h+=btn('Cast '+x+(lv?` (level ${slotFor(x)} slot)`:''),()=>turn(x))});if(S.cls=='Barbarian'&&!S.rage)h+=btn('Rage',()=>turn('rage'));if(S.cls=='Fighter'&&S.wind)h+=btn('Second Wind',()=>turn('wind'));if(S.potions)h+=btn(`Drink potion (${S.potions})`,()=>turn('potion'));return h+btn('Flee',()=>turn('run'))}
+if(s)return `<p>${s[0]}</p>`+s[1].map(x=>btn(x[0],x[1])).join('');
+if(S.over&&!S.end)return finale();
+if(S.over)return `<h2>The end</h2>${epilogue()}`+btn('Keep adventuring',()=>{S.over=0;S.done=1;S.at='Emberford';go()});
+let h=`<h2>${S.at}</h2><p>You are in ${PLACES[S.at]}.</p>`;
+if(S.at=='Emberford'){h+=S.spared.length?`<p class="dim">Travelers say ${esc(pick(S.spared))} speaks well of your mercy.</p>`:'';h+=S.side?'':btn('Look for work',newQuest);h+=btn('Rest at the inn (long rest)',()=>{S.hp=S.max;S.used=[0,0,0];S.wind=1;S.day++;say('You wake restored.');go()})+btn(`Buy healing potion, 25 gold (you have ${S.gold})`,()=>{if(S.gold>=25){S.gold-=25;S.potions++}else say('Not enough gold.');go()});Object.keys(PALS).forEach(p=>{if(p!=S.pal)h+=btn(`Recruit ${p}, ${PALS[p]}`,()=>{S.pal=p;note(`${p} joined me.`);go()})})}
+if(SHARD[S.at]&&!S.shards.includes(SHARD[S.at][0]))h+=btn('Search for the crown shard',seek);
+if(S.at=='Ashen Spire'&&!S.done)h+=S.shards.length==3&&S.mem.length==4?btn('Face the Hollow King',()=>fight('king','king')):`<p>The door needs three shards and four city memories. You have ${S.shards.length} and ${S.mem.length}.</p>`;
+if(S.side)h+=btn(`Side quest: go to ${S.side.place}`,doSide);
+h+=cityUI()+tales()+own()+packs();return h+'<h3>Travel</h3>'+near(S.at).map(p=>btn(p,()=>travel(p))).join('')}
+function reset(){if(confirm('Erase this hero and start over?')){S=null;draft={};msg=[];try{localStorage.removeItem(KEY)}catch(e){}draw()}}
+function create(){const r=draft.rolls;let h=`<h1>The Hollow Crown</h1><p>A shattered crown, a waking king, and your choices.</p><input id="nm" placeholder="Hero’s name" value="${esc(draft.nm||'')}" oninput="draft.nm=this.value">`;
+for(const [k,o] of [['race',RACES],['cls',C]]){draft[k]=draft[k]||Object.keys(o)[0];h+=`<select onchange="draft.${k}=this.value">${Object.keys(o).map(x=>`<option ${x==draft[k]?'selected':''}>${x}</option>`).join('')}</select>`}
+h+=quiz();h+=btn('Roll stats (4d6, drop lowest)',()=>{draft.rolls=A.map(()=>{const a=[d(6),d(6),d(6),d(6)].sort();return a[1]+a[2]+a[3]});draft.as=[0,1,2,3,4,5];draw()});
+if(r){h+='<p class="dim">Choose which roll goes to each ability. Picking one swaps them. Race bonuses are added after.</p>'+A.map((a,i)=>`<label>${a}<select onchange="swap(${i},+this.value)">${r.map((v,j)=>`<option value="${j}" ${draft.as[i]==j?'selected':''}>${v}</option>`).join('')}</select></label>`).join('')+btn('Begin adventure',()=>{const st=A.map((_,i)=>r[draft.as[i]]+RACES[draft.race][i]),c=C[draft.cls],hp=c[0]+mod(st[2]);S={name:draft.nm||'Wanderer',race:draft.race,cls:draft.cls,st,lv:1,xp:0,hp,max:hp,gold:30,potions:2,wind:1,day:1,at:'Emberford',seen:['Emberford'],journal:[],shards:[],spared:[],friends:[],rep:0,pal:'',bg:draft.bg};S.used=[0,0,0];note(`${S.name}, ${S.race} ${S.cls}, arrived in Emberford to stop the Hollow King.`);draft={};go()})}
+return h+'<h3>Load a save code</h3><textarea id="im"></textarea>'+btn('Load save',load)}
+function swap(i,j){const k=draft.as.indexOf(j);draft.as[k]=draft.as[i];draft.as[i]=j;draw()}
+function load(){try{const x=JSON.parse($('im').value);if(!x.st||!x.journal)throw 0;S=x;draft={};tab='Story';go()}catch(e){alert('That is not a complete save code. Copy the whole text and try again.')}}
+function draw(){acts=[];let h;if(S)fix();
+if(!S)h=create();else if(tab=='Story')h=`<p class="dim">${esc(S.name)}: ${S.hp}/${S.max} HP, level ${S.lv}${S.pal?', with '+S.pal:''}</p>`+(msg.length?`<div class="log">${msg.map(x=>`<p>${x}</p>`).join('')}</div>`:'')+story();
+else if(tab=='Hero')h=`<h2>${esc(S.name)}</h2><p>${S.race} ${S.cls}, level ${S.lv}<br>HP ${S.hp}/${S.max}, AC ${ac()}, proficiency +${prof()}<br>XP ${S.xp}, gold ${S.gold}, potions ${S.potions}<br>Companion: ${S.pal||'none'}</p>`+A.map((a,i)=>`<p>${a} ${S.st[i]} (${sm(i)>=0?'+':''}${sm(i)})${C[S.cls][5].includes(i)?', proficient':''}</p>`).join('')+`<h3>Spells</h3><p>${spells().join(', ')||'None'}<br>Slots left (levels 1, 2, 3): ${slots().map((n,i)=>n-S.used[i]).join(', ')}</p><h3>Rare items</h3><p>${S.items.map(n=>n+': '+ITEMS[n][2]).join('<br>')||'None yet'}</p>`;
+else if(tab=='Map')h=mapView();
+else if(tab=='Journal')h=`<h2>Journal</h2><p class="dim">Shards ${S.shards.length}/3. ${S.side?`Open task: ${S.side.thing} at ${S.side.place}.`:''}</p>`+S.journal.slice().reverse().map(x=>`<p>${esc(x)}</p>`).join('')+chronicle()+'<textarea id="jn" placeholder="Your own note"></textarea>'+btn('Add note',()=>{if($('jn').value)note($('jn').value);save();draw()});
+else h=`<h2>Save</h2><p>Copy this code into your notes app as a backup.</p><textarea rows="6" readonly onclick="this.select()">${esc(JSON.stringify(S))}</textarea><h3>Restore</h3><textarea id="im"></textarea>`+btn('Load save',load)+btn('New hero',reset)+packUI()+'<p class="dim">Includes material from the System Reference Documents 5.1 and 5.2 by Wizards of the Coast LLC, licensed under CC BY 4.0. Rules are simplified.</p>';
+$('m').innerHTML=h;$('n').innerHTML=S?['Story','Hero','Map','Journal','Save'].map(t=>`<button onclick="tab='${t}';msg=[];draw();scrollTo(0,0)">${t}</button>`).join(''):''}
+// ---- expansion ----
+Object.assign(PLACES,{'Aeralis':'the floating city of white sails and chained bridges, warmed by a light no one may look upon','Khaz Morun':'the mountain capital, where rivers of molten gold light halls carved with ten thousand kings','Sylvaneth':'the elven city woven through silver trees that remember every word','Port Gilden':'a glittering harbor of masks, lantern barges and honorable thieves','Vell Undertide':'a hidden city of pearl domes beneath the tide','Glasshollow':'a hidden city grown from singing crystal','Moonwell':'a hidden city that stands only in moonlight'});
+Object.assign(FOES,{wraith:['Wraith',30,13,5,2,8,2,450],golem:['Guardian golem',45,14,5,2,8,3,700]});
+const XY={Emberford:[170,230],Mirewood:[70,280],Greyhall:[285,190],Saltmarrow:[60,150],'Ashen Spire':[180,35],'Aeralis':[290,70],'Khaz Morun':[310,280],'Sylvaneth':[65,60],'Port Gilden':[180,335],'Vell Undertide':[45,360],'Glasshollow':[320,365],'Moonwell':[175,125]};
+const ROADS=[['Emberford','Mirewood'],['Emberford','Greyhall'],['Emberford','Saltmarrow'],['Emberford','Port Gilden'],['Greyhall','Khaz Morun'],['Saltmarrow','Sylvaneth'],['Port Gilden','Aeralis'],['Sylvaneth','Ashen Spire'],['Mirewood','Vell Undertide'],['Khaz Morun','Glasshollow'],['Emberford','Moonwell']];
+const HIDDEN=['Vell Undertide','Glasshollow','Moonwell'];
+const shown=p=>!HIDDEN.includes(p)||S.hid.includes(p);
+const near=p=>ROADS.filter(r=>r.includes(p)).map(r=>r[0]==p?r[1]:r[0]).filter(shown);
+function fix(){S.used??=[0,0,0];S.mem??=[];S.ch??={};S.hid??=[];S.done2??=[];S.items??=[];S.tales??=[]}
+// each city: two chapters [story, ability, DC, clever choice, foe], then the memory it reveals
+const CITY={'Aeralis':[['A chain holding the city has snapped. The Sky Regent blames a young engineer, Pim.',3,13,'Study the broken chain and clear Pim','bandit'],['Beneath the palace, Pim shows you a sealed door that is warm to the touch.',1,14,'Pick the ancient seal','golem'],'Memory of Light: the city does not float by magic of its own. Something living holds it up, and it is weeping.'],
+'Khaz Morun':[['Queen Dagna’s forges have gone cold, and two clans are ready for war.',5,13,'Make peace between the clans','orc'],['In the oldest vault, the first king’s hammer rests beside a sealed ledger.',3,14,'Decipher the ledger','golem'],'Memory of Iron: the dwarves forged the crown as a lock, on the orders of King Aurel.'],
+'Sylvaneth':[['The silver trees are forgetting. Keeper Aelwen asks you to walk the dreaming path.',4,13,'Listen to the oldest tree','wolf'],['A shadow wearing your face waits at the root of memory.',4,14,'Answer it with the truth','wraith'],'Memory of Leaves: Aurel did not fall to greed. He gave up his own name so that a secret would sleep.'],
+'Port Gilden':[['The masked Guildmaster Vesper offers a map to the past, if you win it at cards.',5,13,'Out-bluff Vesper','bandit'],['The map lies on a sunken treasure barge guarded by the dead.',1,13,'Slip past the drowned crew','skeleton'],'Memory of Salt: four city founders swore an oath together. Every city still profits from it.']};
+const SECRET={'Vell Undertide':['The pearl queen’s heir is trapped in a drowned bell.','wraith','a Tide Charm (+25 max HP)',()=>{S.max+=25;S.hp+=25}],'Glasshollow':['The crystal choir has one voice stolen.','golem','three healing potions',()=>S.potions+=3],'Moonwell':['A ghostly festival cannot end until its host is freed.','wraith','500 gold',()=>S.gold+=500]};
+function adv(c){S.ch[c]=(S.ch[c]||0)+1;xp(250);if(S.ch[c]==2){S.mem.push(CITY[c][2]);note(CITY[c][2]);say(CITY[c][2])}else note(`Finished a chapter in ${c}.`)}
+function cityUI(){const c=S.at;let h='';
+if(CITY[c]&&(S.ch[c]||0)<2){const n=S.ch[c]||0;h+=btn(`Chapter ${n+1} of ${c}`,()=>{const [t,i,dc,alt,foe]=CITY[c][n];scene(t,[[`${alt} (${A[i]} DC ${dc})`,()=>{if(check(i,dc,alt)){S.rep++;adv(c);go()}else fight(foe,'c:'+c)}],['Draw steel',()=>fight(foe,'c:'+c)],['Not yet',go]])})}
+if(CITY[c]&&!S.side)h+=btn('Look for work',newQuest)+btn('Rest at an inn (long rest)',rest);
+if(SECRET[c]&&!S.done2.includes(c)){const [t,foe,prize]=SECRET[c];h+=btn('Hidden quest',()=>scene(t,[['Help them',()=>fight(foe,'s:'+c)],['Not yet',go]]))}
+if(HIDDEN.some(p=>!S.hid.includes(p)))h+=btn('Explore for rumors (Wisdom DC 14)',()=>{S.day++;if(check(4,14,'Exploring')){const p=pick(HIDDEN.filter(p=>!S.hid.includes(p)));S.hid.push(p);note(`Learned the way to ${p}.`);say(`A new road appears on your map: ${p}.`)}else if(d(2)==1)return fight(pick(['wolf','bandit','orc']),'');go()});return h}
+function rest(){S.hp=S.max;S.used=[0,0,0];S.wind=1;S.day++;say('You wake restored.');go()}
+function mapView(){let s='<h2>Map of the realm</h2><p class="dim">Tap a gold-ringed place to travel there.</p><svg viewBox="0 0 370 400" width="100%">';
+ROADS.filter(r=>r.every(shown)).forEach(r=>s+=`<line x1="${XY[r[0]][0]}" y1="${XY[r[0]][1]}" x2="${XY[r[1]][0]}" y2="${XY[r[1]][1]}" stroke="var(--line)" stroke-width="3" stroke-dasharray="6 4"/>`);
+Object.keys(PLACES).filter(shown).forEach(p=>{const [x,y]=XY[p],ok=near(S.at).includes(p)&&!S.fight;const i=ok?acts.push(()=>{msg=[];tab='Story';draft.scene=null;travel(p)})-1:-1;s+=`<g ${ok?`onclick="acts[${i}]()"`:''}><circle cx="${x}" cy="${y}" r="${CITY[p]?14:10}" fill="${p==S.at?'var(--hot)':'var(--card)'}" stroke="${ok?'var(--hot)':'var(--line)'}" stroke-width="4"/><text x="${x}" y="${y+29}" text-anchor="middle" font-size="13" fill="var(--ink)">${p}</text></g>`});
+return s+`</svg><p><b>${S.at}</b>: ${PLACES[S.at]}.</p>`}
+// spells: level, kind, dice, sides
+const SP={'Fire Bolt':[0,'hit',1,10],'Eldritch Blast':[0,'hit',1,10],'Ray of Frost':[0,'hit',1,8],'Produce Flame':[0,'hit',1,8],'Sacred Flame':[0,'save',1,8],'Vicious Mockery':[0,'save',1,4],'Poison Spray':[0,'save',1,12],
+'Magic Missile':[1,'auto',3,4],'Burning Hands':[1,'save',3,6],'Thunderwave':[1,'save',2,8],'Guiding Bolt':[1,'hit',4,6],'Inflict Wounds':[1,'hit',3,10],'Cure Wounds':[1,'heal',1,8],'Healing Word':[1,'heal',1,4],'Shield of Faith':[1,'buff',2],
+'Scorching Ray':[2,'hit',6,6],'Shatter':[2,'save',3,8],'Moonbeam':[2,'save',2,10],'Prayer of Healing':[2,'heal',2,8],
+'Fireball':[3,'save',8,6],'Lightning Bolt':[3,'save',8,6],'Call Lightning':[3,'save',3,10],'Spirit Guardians':[3,'save',3,8],'Vampiric Touch':[3,'hit',3,6]};
+const LIST={Bard:'Vicious Mockery,Healing Word,Cure Wounds,Thunderwave,Shatter',Cleric:'Sacred Flame,Cure Wounds,Healing Word,Guiding Bolt,Inflict Wounds,Shield of Faith,Prayer of Healing,Spirit Guardians',Druid:'Produce Flame,Poison Spray,Cure Wounds,Healing Word,Thunderwave,Moonbeam,Call Lightning',Paladin:'Cure Wounds,Shield of Faith',Ranger:'Cure Wounds',Sorcerer:'Fire Bolt,Ray of Frost,Magic Missile,Burning Hands,Thunderwave,Scorching Ray,Shatter,Fireball,Lightning Bolt',Warlock:'Eldritch Blast,Poison Spray,Burning Hands,Shatter,Vampiric Touch',Wizard:'Fire Bolt,Ray of Frost,Magic Missile,Burning Hands,Thunderwave,Scorching Ray,Shatter,Fireball,Lightning Bolt'};
+const spells=()=>LIST[S.cls]?LIST[S.cls].split(','):[];
+function slotFor(n){const t=slots();for(let l=SP[n][0];l<=3;l++)if(t[l-1]>S.used[l-1])return l;return 0}
+function cast(n){const [lv,k,c,sd]=SP[n],F=S.fight,m=sm(C[S.cls][7]);let dice=c;if(lv){const l=slotFor(n);S.used[l-1]++}else if(S.lv>4)dice=2;
+if(k=='heal'){const h=Math.max(1,roll(dice,sd)+m);S.hp=Math.min(S.max,S.hp+h);say(`${n} heals ${h}.`)}
+else if(k=='buff'){S.buff=2;say(`${n}: +2 AC this fight.`)}
+else{let v=roll(dice,sd)+(k=='auto'?3:0)+gear('spell');if(k=='hit'){const r=d(20);if(r==1||(r<20&&r+m+prof()<FOES[F.key][2]))v=0;else if(r==20)v+=roll(dice,sd)}
+if(k=='save'&&d(20)+2>=8+prof()+m)v=lv?Math.floor(v/2):0;F.hp-=v;say(v?`${n} deals ${v} damage.`:`${n} fails to harm ${F.n}.`);if(n=='Vampiric Touch')S.hp=Math.min(S.max,S.hp+Math.floor(v/2))}}
+// ---- races, companions, side stories, rare items ----
+// bonuses in order STR DEX CON INT WIS CHA
+Object.assign(RACES,{Goliath:[2,0,1,0,0,0],Orc:[2,0,1,0,0,0],Starborn:[0,0,0,0,1,2],Tidekin:[0,2,0,0,1,0],Glassborn:[0,0,1,2,0,0],Mossfolk:[0,0,1,0,2,0]});
+Object.assign(PALS,{Torvek:'goliath exile who counts every debt, especially his own',Nyx:'tiefling lamplighter who knows every back door in Port Gilden',Orrin:'gnome mapmaker whose maps redraw themselves',Calla:'tidekin singer looking for a sister lost below the waves',Rook:'glassborn knight who remembers serving Aurel, but not why he left'});
+// name: [what it boosts, amount, description]
+const ITEMS={'Dawnshard Blade':['dmg',4,'+4 weapon damage'],'Oathbreaker Arrowhead':['dmg',3,'+3 weapon damage'],'Aurel’s Signet':['chk',2,'+2 to ability checks'],'Vesper’s Lucky Jack':['chk',1,'+1 to ability checks'],'Tidewoven Cloak':['ac',2,'+2 AC'],'Scale of the Sleeping Wyrm':['ac',3,'+3 AC'],'Starglass Focus':['spell',5,'+5 to spell damage'],'Heart of the First Forge':['hp',20,'+20 max HP'],'Moonmilk Pendant':['hp',15,'+15 max HP'],'Phoenix Feather':['life',1,'saves you from death once']};
+const gear=k=>(S.items||[]).reduce((t,n)=>t+(ITEMS[n]&&ITEMS[n][0]==k?ITEMS[n][1]:0),0);
+function give(n){if(!n||S.items.includes(n)){S.gold+=200;say('You receive 200 gold.');return}S.items.push(n);if(ITEMS[n][0]=='hp'){S.max+=ITEMS[n][1];S.hp+=ITEMS[n][1]}note(`Found a legendary treasure: ${n}.`);say(`Legendary treasure: ${n} (${ITEMS[n][2]})!`)}
+function loot(){const left=Object.keys(ITEMS).filter(n=>!S.items.includes(n));if(left.length)give(pick(left))}
+// [place, title, opening, twist, ability, DC, clever choice, foe, what you learn, item, tales needed first]
+const TALES=[
+['Emberford','The Baker’s Night Visitor','Loaves vanish nightly and the baker finds silver ash on the sill.','The thief is a starving star-moth, drawn east toward Aeralis.',4,12,'Calm the creature','wolf','Night creatures have begun flying toward the sky city.'],
+['Emberford','Grandfather’s War','An old soldier asks you to find the banner he abandoned.','The banner bears a king’s crest that every record has scraped away.',3,13,'Restore the crest','skeleton','Someone worked hard to erase King Aurel’s deeds.'],
+['Mirewood','Snik’s Lullaby','Goblin children cannot sleep; the drums beneath them will not stop.','The drumming is an old warding rite, half forgotten.',5,13,'Relearn the rhythm with the elders','orc','The goblins once stood guard with the first king.'],
+['Mirewood','The Drowned Bellringer','A bell tolls from under the black water.','Its ringer refuses to rest until someone hears his warning.',4,13,'Hear him out','wraith','“The light below is waking,” says the bellringer.','Moonmilk Pendant'],
+['Greyhall','The Last Cart','A miner’s daughter wants her mother’s cart brought up.','Inside are unsent letters, and a goblin who has been guarding them.',5,12,'Trade for the letters','goblin','The deep mines were sealed by royal order, not by collapse.'],
+['Saltmarrow','Candles for the Nameless','A chapel keeper asks you to relight a hundred graves.','One flame burns gold and whispers an oath.',3,13,'Record the oath','skeleton','Four voices swore it. A fifth refused.'],
+['Aeralis','The Kite Runners','Children flying messages between towers have gone missing.','They found a stair leading down into warm light.',1,13,'Follow the kites','golem','The city’s guardians protect the stair from its own citizens.'],
+['Aeralis','A Regent’s Insomnia','The Sky Regent dreams of a voice asking to go home.','Her own ancestor’s diary lies under her bed.',5,14,'Urge her to read it','wraith','The founders knew what they chained could speak.','Starglass Focus'],
+['Khaz Morun','The Anvil That Weeps','A smith’s anvil drips molten tears.','Its metal was cut from the same pour as the crown.',0,14,'Strike the true note','golem','The crown was one of two works. The other was a key.','Heart of the First Forge'],
+['Sylvaneth','The Unwritten Leaf','One silver tree grows a blank leaf.','It will only take a memory you give freely.',4,14,'Offer a memory','wraith','The trees were asked to forget, and they grieved.'],
+['Port Gilden','The Honest Thief','A pickpocket wants help returning everything she stole.','One purse holds a royal seal, and men want it back.',5,13,'Talk your way past them','bandit','Some families are still paid to keep the secret.','Vesper’s Lucky Jack'],
+['Port Gilden','Masks at Midnight','An invitation arrives for a ball with no host.','Each guest wears the face of a founder.',3,14,'Unmask the pattern','bandit','The oath is renewed every generation.'],
+['Vell Undertide','The Pearl Archive','A librarian offers one forbidden pearl.','It holds Aurel’s voice, and a guardian rises to silence it.',3,14,'Hide the pearl','golem','Aurel wrote: “If I forget myself, remind me.”','Tidewoven Cloak'],
+['Glasshollow','The Song of the Fifth','A crystal choir asks who will sing the missing part.','The missing singer was the founder who refused the oath.',5,15,'Sing the fifth part','wraith','The fifth founder built the hidden cities as refuges.','Phoenix Feather'],
+['Moonwell','The Wyrm’s Bargain','A sleeping dragon speaks without opening its eyes.','It offers a gift for one truthful answer.',4,15,'Answer truthfully','ogre','Even dragons will not fly near a caged star.','Scale of the Sleeping Wyrm',8],
+['Ashen Spire','The King’s Garden','Behind the tower, one garden is still carefully tended.','His old gardener waits with a blade wrapped in linen.',4,15,'Ask about the man, not the king','golem','He planted a flower for every city, even after they betrayed him.','Dawnshard Blade',10]];
+function tales(){let h='';TALES.forEach((t,i)=>{const [p,name,a,b,ab,dc,alt,foe,,,need]=t;if(p!=S.at||S.tales.includes(i))return;if(S.tales.length<(need||0)){h+=`<p class="dim">A rare tale waits here. Finish ${need} side stories first.</p>`;return}
+h+=btn('Side story: '+name,()=>scene(a,[['Investigate',()=>scene(b,[[`${alt} (${A[ab]} DC ${dc})`,()=>{if(check(ab,dc,alt)){S.rep++;tale(i);go()}else fight(foe,'t:'+i)}],['Fight',()=>fight(foe,'t:'+i)],['Not yet',go]])],['Not yet',go]]))});
+if(S.dug!=S.day)h+=btn('Search for treasure (once a day)',()=>{S.dug=S.day;const r=d(20);if(r==20&&d(2)==1)loot();else{const g=r>9?roll(2,10):0;S.gold+=g;say(`You rolled ${r} and found ${g?g+' gold':'nothing'}.`)}go()});return h}
+function tale(i){const t=TALES[i];S.tales.push(i);note(`Finished “${t[1]}”. ${t[8]}`);say(t[8]);xp(200);if(t[9])give(t[9]);else{S.gold+=60;say('You receive 60 gold.')}}
+const chronicle=()=>`<h3>Chronicle (${S.tales.length} of ${TALES.length} side stories)</h3>`+(S.tales.map(i=>`<p><b>${TALES[i][1]}</b><br>${TALES[i][8]}</p>`).join('')||'<p class="dim">Lore you uncover will gather here.</p>');
+// ---- backstory, endings, chapter packs ----
+const Q={home:['Where did you grow up?',['a farm village','the streets of a port','a mountain clan','a forest circle','a noble house']],lost:['What did you lose?',['a sibling','a mentor','your good name','your home','your memory']],why:['Why do you adventure?',['justice','redemption','curiosity','fortune','a promise']],flaw:['What is your weakness?',['a quick temper','too much trust','pride','greed','old fear']]};
+function quiz(){draft.bg??={who:''};return '<h3>Your backstory</h3>'+Object.entries(Q).map(([k,[q,o]])=>{draft.bg[k]??=o[0];return `<label>${q}<select onchange="draft.bg.${k}=this.value">${o.map(x=>`<option ${x==draft.bg[k]?'selected':''}>${x}</option>`).join('')}</select></label>`}).join('')+`<input placeholder="Name someone who matters to you" value="${esc(draft.bg.who)}" oninput="draft.bg.who=this.value">`}
+const WHERE={'a sibling':'Port Gilden','a mentor':'Sylvaneth','your good name':'Aeralis','your home':'Khaz Morun','your memory':'Saltmarrow'};
+const HOOK={justice:'Someone powerful must answer for it.',redemption:'You still believe part of it was your fault.',curiosity:'The story you were told never made sense.',fortune:'There is also said to be a great reward.','a promise':'You swore you would see it through.'};
+function own(){const b=S.bg;if(!b)return S.at=='Emberford'?btn('Tell your backstory',()=>{draft.bg={who:''};draft.ask=1;draw()}):'';
+const who=esc(b.who||'the one you miss'),n=S.own||0,goal=WHERE[b.lost];
+if(n==0&&S.at=='Emberford')return btn('Personal quest: a letter arrives',()=>scene(`A letter finds you, who came from ${b.home}. It concerns ${b.lost} and names ${who}. ${HOOK[b.why]} The trail leads to ${goal}.`,[['Follow the trail',()=>{S.own=1;note(`A letter about ${who} sent me toward ${goal}.`);go()}],['Burn it',()=>{S.own=3;S.fate='You never answered the letter, and some nights you wonder.';note(S.fate);go()}]]));
+if(n==1&&S.at==goal)return btn('Personal quest: confront the past',()=>scene(`A stranger holds the truth about ${who}. They know your weakness is ${b.flaw}, and they use it.`,[['Master yourself (Wisdom DC 13)',()=>{if(check(4,13,'Resolve')){S.own=2;go()}else fight('bandit','p:')}],['Attack',()=>fight('orc','p:')],['Step back',go]]));
+if(n==2)return btn('Personal quest: decide',()=>scene(`The one behind it all kneels before you. What happened to ${who} is finally clear: it was tied to the founders’ oath.`,[['Forgive',()=>decide(`You forgave, and ${who} became a name you speak with peace.`,2)],['Bring them to justice',()=>decide(`You saw justice done in ${who}’s name.`,1)],['Take revenge',()=>decide(`You took revenge. It did not bring back what you lost.`,-2)]]));
+return ''}
+function decide(t,r){S.own=3;S.fate=t;S.rep+=r;note(t);say(t);xp(400);go()}
+function finale(){const end=t=>()=>{S.end=t;note(t);go()};
+const list=[['Free the star and rebuild',end('You free the Dawnheart. Aeralis settles onto the sea, and four peoples begin again.')],['Reforge the crown',end('You seal the star once more. The cities shine, and only you hear it at night.')]];
+if(S.tales.length>=8&&S.rep>=5)list.push(['Ask the star to stay by choice',end('For the first time, someone asks. The Dawnheart stays as a friend, unchained, and Aurel remembers his name.')]);
+if(S.rep<0)list.push(['Take the star’s power',end('You drink the light and become the thing that four cities fear.')]);
+return '<h2>The truth</h2><p>The king’s mask falls. He is Aurel. Under Aeralis lies the Dawnheart, a young star the four cities chained to make themselves great. The crown was its lock. Aurel broke it to free the star, and the oath turned him hollow.</p>'+list.map(x=>btn(x[0],x[1])).join('')}
+function epilogue(){return [S.end,S.fate,S.pal?`${S.pal} stays at your side.`:'You walk home alone.',S.rep>=8?'Songs are sung about your mercy.':S.rep<0?'Doors close when you pass.':'Some bless you and some do not.',S.spared.length>2?'Those you spared come to help rebuild.':'',S.tales.length==TALES.length?'No secret in the realm is hidden from you.':''].filter(x=>x).map(x=>`<p>${x}</p>`).join('')}
+// chapter packs: new adventures pasted in as text
+function packs(){const p=S.pack;if(!p)return'';const sc=p.scenes[S.step];if(!sc)return'';const at=PLACES[sc.place]?sc.place:'Emberford';if(S.at!=at)return `<p class="dim">${esc(p.title)} continues in ${at}.</p>`;
+return btn('Chapter: '+esc(p.title),()=>scene(esc(sc.text),sc.choices.map((c,i)=>[esc(c.label),()=>{const ab=A.indexOf(c.ability);if(ab>=0&&check(ab,c.dc||13,c.ability))return step(i);if(FOES[c.foe])return fight(c.foe,'k:'+i);if(ab>=0){say('That did not work. Try another way.');return go()}step(i)}]).concat([['Not yet',go]])))}
+function step(i){const c=S.pack.scenes[S.step].choices[i];if(c.result){say(esc(c.result));note(c.result)}S.rep+=c.rep||0;S.step=Number.isInteger(c.next)?c.next:S.step+1;xp(150);if(!S.pack.scenes[S.step]){note(`Completed the chapter “${S.pack.title}”.`);say('Chapter complete.');S.pack=null}go()}
+const request=()=>`Write a new chapter for my game The Hollow Crown. Reply with JSON only, in this shape: {"title":"","scenes":[{"place":"Emberford","text":"","choices":[{"label":"","ability":"CHA","dc":13,"foe":"orc","result":"","rep":1,"next":1}]}]}. ability, foe, rep and next are optional. next is a scene number counting from 0, used to branch; an unused number ends the chapter. Places: ${Object.keys(PLACES)}. Foes: ${Object.keys(FOES).filter(f=>f!='king')}. My hero: ${JSON.stringify({name:S.name,race:S.race,cls:S.cls,level:S.lv,backstory:S.bg,companion:S.pal,items:S.items,history:S.journal.slice(-15)})}`;
+function loadPack(){try{const t=$('pk').value,p=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));if(!p.title||!p.scenes.every(x=>x.text&&x.choices.length))throw 0;S.pack=p;S.step=0;tab='Story';note(`Began the chapter “${p.title}”.`);go()}catch(e){alert('That chapter text is incomplete. Copy all of it and try again.')}}
+const packUI=()=>`<h3>New chapters</h3><p>Copy this request to Claude:</p><textarea rows="4" readonly onclick="this.select()">${esc(request())}</textarea><p>Paste the chapter you get back:</p><textarea id="pk"></textarea>`+btn('Start chapter',loadPack);
+// clear old results before each new action
+document.addEventListener('click',e=>{if(e.target.closest('main button'))msg=[]},true);
+draw();
+</script></body></html>
