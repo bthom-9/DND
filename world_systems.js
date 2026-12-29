@@ -44,6 +44,7 @@ function advanceWorldTime(minutes,reason){
   if(typeof note==="function")note("Time passes: "+passed+" day(s). "+(reason||""));
  }
  if(S.travel)S.travel.provisions=Math.min(S.food,S.water);
+ if(S.world)S.world.lastDay=S.day;
  if(typeof save==="function")save();
 }
 const foodWeight=1,waterWeight=2;
