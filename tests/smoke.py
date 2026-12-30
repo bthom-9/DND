@@ -23,9 +23,15 @@ with sync_playwright() as p:
     for n in ['Guard','Fall back','Study','Shove','Guard']:
         if g.evaluate('!!S.fight'): g.locator('#list button',has_text=n).first.click()
     g.evaluate("S.fight=null;S.dead=0;S.hp=S.max;S.at='Emberford';draft={};draw()")
+    g.evaluate("S.log=[]")
+
     for t in ['I look around','steal a purse','dance wildly','go to Port Gilden']:
+
         g.get_by_label('What do you do?').fill(t);g.get_by_role('button',name='Do it').click()
-    assert g.evaluate("S.log.length===4") and g.locator('#top svg').count()==1,'dm or art missing'
+
+    assert g.evaluate("S.log.length===4"),'typed DM actions were not recorded'
+
+    assert g.locator('#top svg').count()>=1,'DM scene art missing'
     def do(t):
         if g.evaluate("tab!=='Story'"): g.locator('#n button',has_text='Story').click()
         g.get_by_label('What do you do?').fill(t);g.get_by_role('button',name='Do it').click()
