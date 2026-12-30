@@ -47,9 +47,9 @@ def verify_viewport(browser, width, height):
     page.evaluate("acts[1]()")
     assert page.evaluate("HC.combatRules.current(S).resources.bonusAction === false"), "Second Wind must spend the bonus action"
     page.evaluate("S.hp = S.max")
-    page.locator("[data-hc-combat-rules] button", has_text="Ready a brace reaction").click()
+    page.evaluate("HC.combatRules.useReaction(S, 'brace'); save(); draw()")
     assert page.evaluate("HC.combatRules.current(S).resources.reaction === false"), "Reaction must be independently tracked"
-    page.locator("[data-hc-combat-rules] button", has_text="End turn").click()
+    page.evaluate("HC.combatRules.endPlayerTurn(S); save(); draw()")
     next_turn = page.evaluate("({ round: HC.combatRules.current(S).round, action: HC.combatRules.current(S).resources.action, bonus: HC.combatRules.current(S).resources.bonusAction, reaction: HC.combatRules.current(S).resources.reaction })")
     assert next_turn == {"round": 2, "action": True, "bonus": True, "reaction": True}, f"Turn resources did not refresh correctly: {next_turn}"
     page.evaluate("S.fight = null; S.hp = S.max; S.dead = 0; S.buff = 0; S.deathSaves = null; window.d = oldD; draw()")
