@@ -228,6 +228,22 @@ function exploreMode(nodes){
  if(enc){enc.hidden=true}
  screenShell("explore",[top,list]);
 }
+// Combat supersedes an interrupted conversation; do not restore stale dialogue after the fight.
+function dismissDialogueForCombat(){
+ if(typeof draft==="object"&&draft){draft.scene=null;draft.npc=null;draft.ask=null}
+}
+if(typeof window.fight==="function"&&!window.fight.__hcSceneWrapped){
+ const originalFight=window.fight;
+ const wrappedFight=function(){dismissDialogueForCombat();return originalFight.apply(this,arguments)};
+ wrappedFight.__hcSceneWrapped=true;
+ window.fight=wrappedFight;
+}
+if(window.HC&&HC.delve&&typeof HC.delve.startCombatEncounter==="function"&&!HC.delve.startCombatEncounter.__hcSceneWrapped){
+ const originalDelveCombat=HC.delve.startCombatEncounter;
+ const wrappedDelveCombat=function(){dismissDialogueForCombat();return originalDelveCombat.apply(this,arguments)};
+ wrappedDelveCombat.__hcSceneWrapped=true;
+ HC.delve.startCombatEncounter=wrappedDelveCombat;
+}
 const previous=window.draw;
 if(typeof previous!=="function")return;
 window.draw=function(){
