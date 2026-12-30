@@ -13,6 +13,8 @@ def run_viewport(browser, width, height):
     page.goto(URL, wait_until="load")
     page.locator("#m button", has_text="Roll stats").first.click()
     page.locator("#m button", has_text="Begin adventure").first.click()
+    # Bypass the one-time introduction scene; this test targets the in-world modes.
+    page.evaluate("S.intro = 1; draft = {}; tab = 'Story'; draw()")
 
     assert page.locator("[data-hc-mode='explore']").is_visible()
     assert page.locator("#list", has_text="Where do you want to go?").is_visible()
