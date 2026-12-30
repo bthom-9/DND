@@ -1,0 +1,44 @@
+"""Browser regression for responsive scene, dungeon, and map presentation."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+URL = (Path(__file__).resolve().parent.parent / "hollow-crown2.html").as_uri()
+
+
+def verify_viewport(browser, width, height):
+    errors = []
+    page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1)
+    page.add_init_script("localStorage.clear()")
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(URL, wait_until="load")
+
+    page.locator("#m button", has_text="Roll stats").first.click()
+    page.locator("#m button", has_text="Begin adventure").first.click()
+    page.locator("#scene-layout").wait_for()
+    assert page.locator("#top").is_visible(), "Narrative panel is not visible"
+    assert page.locator("#list").is_visible(), "Action panel is not visible"
+
+    page.evaluate("scene('A test encounter begins.', [['Take the left passage', () => {}], ['Hold position', () => {}]])")
+    assert page.locator("#top").get_by_text("A test encounter begins.").is_visible()
+    assert page.locator("#list button", has_text="Take the left passage").is_visible()
+    assert page.locator("#list button", has_text="Hold position").is_visible()
+
+    page.evaluate("HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke' }); save(); draw()")
+    assert page.locator("#encounter [data-hc-delve]").is_visible(), "Dungeon panel is not in the encounter area"
+    assert page.locator("#encounter [data-hc-delve-map]").is_visible(), "Dungeon map is missing"
+
+    page.locator("#n button", has_text="Map").click()
+    page.locator(".pix canvas").wait_for()
+    assert page.locator(".pix canvas").is_visible(), "World map canvas is not visible"
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "Horizontal overflow detected"
+    assert not errors, errors
+    page.close()
+
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch()
+    verify_viewport(browser, 390, 844)
+    verify_viewport(browser, 1440, 900)
+    browser.close()
+
+print("PASS: responsive mobile/desktop scene, dialogue choices, dungeon map, and world map")
