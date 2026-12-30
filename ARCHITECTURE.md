@@ -10,12 +10,12 @@ This document maps the entire game into **8 large feature pillars**, their subca
 Owns the runtime backbone, offline reliability, and spoiler-free content loading.
 - **Event bus & state schema** (`core_engine.js`): `HC.bus`, action-cost time engine, consequence flags ledger, unified inventory weights.
 - **Save integrity & migration** (`core_engine.js`, `phase4_polish.js`): Legacy v1 → v2 migration, `repair()`, checksummed save bundles, backup/restore.
-- **Offline PWA & caching** (`sw.js`, `manifest.webmanifest`, `index.html`): Service worker versioning (currently `hollow-crown-v40`), asset caching, offline fallback.
+- **Offline PWA & caching** (`sw.js`, `manifest.webmanifest`, `index.html`): Service worker versioning (currently `hollow-crown-v45`), asset caching, offline fallback.
 - **Sealed content vault & contributor rules** (`content_engine.js`, `content/pack_vault.js`, `CONTRIBUTING_LLMS.md`): Base64-sealed pack loader, auto-registration of hidden regions, NPCs, companions, quests, twists, and delve blueprints.
 
 ## 2. Combat, Tactics & Dungeon Delving
 Owns every risk/reward fight, tactical action, and subterranean expedition.
-- **Core turn-based combat** (`economy.js`, `phase3_gameplay.js`): Attack/damage loop, AI archetypes, round economy, status conditions, mercy/spare flags.
+- **Core turn-based combat** (`combat_rules.js`, `economy.js`, `phase3_gameplay.js`): Shared location-independent initiative, turn order, action/bonus-action/reaction economy, spell-slot and spell resolution, item actions, conditions, concentration checks, death saves, AI archetypes, and mercy/spare flags.
 - **Tactical action bar** (`aaa_live_bridge.js`): Live **Guard / Shove / Feint** buttons and unlocked class milestone triggers inside `S.fight`.
 - **Dungeon delve engine** (`dungeon_delve.js`): Seeded branching DAG maps, 4 biomes, SVG fog-of-war map, **Light / Noise / Unbanked Haul** tension, safe extraction & flee penalties.
 - **Delver’s multitool & puzzles** (`dungeon_delve.js`): Torch, Lockpick, Crowbar, Chalk, Rope with stat-backed checks, tool combos, and 4 bespoke puzzle archetypes (*Sunken Flagstones*, *Brass Glyph Dial*, *Counterweight Valves*, *Sooted Mirrors*).
