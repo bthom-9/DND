@@ -34,15 +34,18 @@ function advanceWorldTime(minutes,reason){
  initSystems();const oldDay=S.day;S.time.elapsed+=Math.max(0,Math.floor(minutes));S.time.minute=S.time.elapsed%1440;S.day=1+Math.floor(S.time.elapsed/1440);
  const passed=S.day-oldDay;
  if(passed>0){
-  for(let i=1;i<=Math.min(passed,14);i++){
+  let hungry=0,thirsty=0;
+  for(let i=1;i<=passed;i++){
    const day=oldDay+i;
-   if(S.food>0)S.food--;else{S.hp=Math.max(1,(S.hp||1)-2);if(typeof say==="function")say("A day without food leaves you weakened. You lose 2 HP.");}
-   if(S.water>0)S.water--;else{S.hp=Math.max(1,(S.hp||1)-3);if(typeof say==="function")say("A day without water leaves you dehydrated. You lose 3 HP.");}
+   if(S.food>0)S.food--;else{S.hp=Math.max(1,(S.hp||1)-2);hungry++;}
+   if(S.water>0)S.water--;else{S.hp=Math.max(1,(S.hp||1)-3);thirsty++;}
    if(S.world&&Array.isArray(S.world.events)){
     const events=[["Rain","Rain slows the roads; people seek shelter."],["Market","A travelling market arrives."],["Festival","A local festival fills the streets."],["Rumour","A rumour spreads along the trade roads."],["Quiet","The settlement settles into an unusually quiet day."]];
     const e=events[(day-1)%events.length];S.world.weather=e[0];S.world.event=e[1];S.world.events.unshift({day,name:e[0],text:e[1]});S.world.events=S.world.events.slice(0,12);
    }
   }
+  if(hungry&&typeof say==="function")say("Days without food: "+hungry+". You feel weak.");
+  if(thirsty&&typeof say==="function")say("Days without water: "+thirsty+". You are dehydrated.");
   if(typeof note==="function")note("Time passes: "+passed+" day(s). "+(reason||""));
  }
  if(S.travel)S.travel.provisions=Math.min(S.food,S.water);
@@ -108,7 +111,7 @@ function suppliesPanel(){
  return h;
 }
 const oldGo=go;
-go=function(){initSystems();recordGold();advanceWorldTime(10,"An action takes time.");oldGo()};
+go=function(){initSystems();recordGold();advanceWorldTime(window.nextCost??5,"");window.nextCost=undefined;oldGo()};
 const oldTurn=turn;
 turn=function(action){const before=Number(S.gold)||0;advanceWorldTime(1,"A combat round.");oldTurn(action);if((Number(S.gold)||0)!==before){recordGold();save()}};
 const oldDraw=draw;

@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="apple-touch-icon" href="./icon.png">
 <style>
 :root{color-scheme:light;--bg:#e8ece6;--card:#fbfcf8;--ink:#1f2a2b;--dim:#566463;--line:#b7c2bb;--hot:#8a4b08}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#14201f;--card:#1d2d2b;--ink:#e6eadf;--dim:#9fb0aa;--line:#3a504c;--hot:#f0b354}}
@@ -142,7 +142,7 @@ Object.assign(RACES,{Goliath:[2,0,1,0,0,0],Orc:[2,0,1,0,0,0],Starborn:[0,0,0,0,1
 Object.assign(PALS,{Torvek:'goliath exile who counts every debt, especially his own',Nyx:'tiefling lamplighter who knows every back door in Port Gilden',Orrin:'gnome mapmaker whose maps redraw themselves',Calla:'tidekin singer looking for a sister lost below the waves',Rook:'glassborn knight who remembers serving Aurel, but not why he left'});
 // name: [what it boosts, amount, description]
 const ITEMS={'Dawnshard Blade':['dmg',4,'+4 weapon damage'],'Oathbreaker Arrowhead':['dmg',3,'+3 weapon damage'],'Aurel’s Signet':['chk',2,'+2 to ability checks'],'Vesper’s Lucky Jack':['chk',1,'+1 to ability checks'],'Tidewoven Cloak':['ac',2,'+2 AC'],'Scale of the Sleeping Wyrm':['ac',3,'+3 AC'],'Starglass Focus':['spell',5,'+5 to spell damage'],'Heart of the First Forge':['hp',20,'+20 max HP'],'Moonmilk Pendant':['hp',15,'+15 max HP'],'Phoenix Feather':['life',1,'saves you from death once']};
-const gear=k=>(S.items||[]).reduce((t,n)=>t+(ITEMS[n]&&ITEMS[n][0]==k?ITEMS[n][1]:0),0);
+function gear(k){return (S.items||[]).reduce((t,n)=>t+(ITEMS[n]&&ITEMS[n][0]==k?ITEMS[n][1]:0),0)}
 function give(n){if(!n||S.items.includes(n)){S.gold+=200;say('You receive 200 gold.');return}S.items.push(n);if(ITEMS[n][0]=='hp'){S.max+=ITEMS[n][1];S.hp+=ITEMS[n][1]}note(`Found a legendary treasure: ${n}.`);say(`Legendary treasure: ${n} (${ITEMS[n][2]})!`)}
 function loot(){const left=Object.keys(ITEMS).filter(n=>!S.items.includes(n));if(left.length)give(pick(left))}
 // [place, title, opening, twist, ability, DC, clever choice, foe, what you learn, item, tales needed first]
@@ -269,6 +269,8 @@ draw();
 <script src="./world_chronicles.js"></script>
 <script src="./living_world.js"></script>
 <script src="./world_systems.js"></script>
+<script src="./economy.js"></script>
+<script src="./ui.js"></script>
 </body></html>
 
 <style>.dice-panel{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:12px 0}.dice-panel svg{width:86px;max-width:26%;flex:none;fill:var(--hot);stroke:var(--bg);stroke-width:2}.dice-panel svg text{fill:#fff;stroke:none;font:bold 15px Georgia,serif;text-anchor:middle}.dice-panel div{display:flex;flex-direction:column;gap:2px}.dice-panel strong{color:var(--hot)}.dice-panel span{font-size:1.05em}.dice-panel small{color:var(--dim)}</style>
