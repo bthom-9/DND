@@ -269,6 +269,21 @@
       }
     }
 
+    function isEntranceDiscovered(s, place) {
+      if (!s) return false;
+      const key = String(place || s.at || "");
+      return Array.isArray(s.discoveredDelves) && s.discoveredDelves.includes(key);
+    }
+
+    function discoverEntrance(s, place) {
+      if (!s) return { ok: false, error: "No active character." };
+      const key = String(place || s.at || "");
+      if (!key) return { ok: false, error: "No location is selected." };
+      s.discoveredDelves = Array.isArray(s.discoveredDelves) ? s.discoveredDelves : [];
+      if (!s.discoveredDelves.includes(key)) s.discoveredDelves.push(key);
+      return { ok: true, place: key, alreadyKnown: s.discoveredDelves.filter((x) => x === key).length > 1 };
+    }
+
     function start(s, opts) {
       const core = ensureCore(s);
       // An active delve is the player's sole current location; never silently replace it.
@@ -749,7 +764,8 @@
       const delve = s && s.core && s.core.delve;
       if (!delve || !delve.active) {
         if (s && s.fight) return "";
-        return `<div data-hc-delve-cta="1" style="margin:8px 0"><button type="button" onclick="if(window.HC&&HC.delve){HC.delve.start(S,{place:S.at});if(typeof save==='function')save();if(typeof draw==='function')draw();}">Enter nearby dungeon</button></div>`;
+        if (!isEntranceDiscovered(s, s && s.at)) return "";
+        return `<div data-hc-delve-cta="1" style="margin:8px 0"><button type="button" onclick="if(window.HC&&HC.delve){HC.delve.start(S,{place:S.at});if(typeof save==='function')save();if(typeof draw==='function')draw();}">Enter discovered dungeon</button></div>`;
       }
 
       const room = getNode(delve, delve.currentId);
@@ -952,6 +968,8 @@
       attemptPuzzleStep,
       checkBossPhase,
       registerBlueprint,
+      isEntranceDiscovered,
+      discoverEntrance,
       start,
       moveTo,
       useTool,
