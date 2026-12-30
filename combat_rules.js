@@ -108,7 +108,7 @@
     }
     const rules = {
       __sharedRules:true, BONUS_ACTIONS, SAVE_ABILITIES, CONCENTRATION_SPELLS, abilityMod:mod,
-      start, current:active, canUse, consume, useReaction, applyCondition, tickConditions, endTurn,
+      start, current:active, canUse, consume, useReaction, applyCondition, removeCondition, tickConditions, endTurn,
       beginHeroTurn(s) {
         const c=active(s); if (!c) return false;
         c.currentActor="hero"; resetResources(c); tickConditions(s,"hero");
