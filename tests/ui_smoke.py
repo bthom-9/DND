@@ -20,6 +20,7 @@ def verify_viewport(browser, width, height):
 
     page.evaluate("draft.scene = ['A test encounter begins.', [['Take the left passage', () => {}], ['Hold position', () => {}]]]; draw()")
     assert "A test encounter begins." in page.locator("#top").inner_text(), "Dialogue text missing from narrative panel"
+    assert page.locator("#choices").count() == 0, "Legacy split wrapper must not override the scene grid"
     assert page.locator("#list button", has_text="Take the left passage").is_visible()
     assert page.locator("#list button", has_text="Hold position").is_visible()
 
