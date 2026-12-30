@@ -35,7 +35,7 @@ def verify_viewport(browser, width, height):
         S.st = [16, 16, 14, 10, 10, 10]; S.hp = 10; S.max = 20;
         S.potions = 1; S.wind = 1; S.used = [0, 0, 0, 0, 0];
         S.party = []; S.pal = ''; S.deathSaves = null;
-        fight('wolf', '');
+        fight('wolf', ''); S.fight.hp = 100;
     """)
     assert page.locator("[data-hc-combat-rules]").is_visible(), "Shared combat rules panel is missing"
     page.evaluate("tab = 'Hero'; draw()")
