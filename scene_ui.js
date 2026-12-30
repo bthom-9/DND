@@ -58,8 +58,18 @@ function locationBannerLabel(){
  return subarea?place+" — "+subarea:place;
 }
 function syncLocationBanner(){
+ if(!S)return;
+ if(isDelving()){
+  const top=document.querySelector("#top");
+  if(top){
+   [...top.querySelectorAll("h2,p")].forEach(el=>{
+    const value=el.textContent.trim();
+    if(value===String(S.at||"")||/^You are in\\b/i.test(value))el.remove();
+   });
+  }
+ }
  const title=document.querySelector("#bar b");
- if(!title||!S)return;
+ if(!title)return;
  const armor=typeof ac==="function"?ac():"—";
  title.textContent=locationBannerLabel()+" · "+S.hp+"/"+S.max+" HP · AC "+armor+" · "+S.gold+" gp";
 }
