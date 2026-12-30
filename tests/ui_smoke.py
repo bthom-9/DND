@@ -126,7 +126,9 @@ def verify_viewport(browser, width, height):
     assert aliases["withdraw"] == {"action": False, "disengaged": True}, f"Withdraw did not consume Disengage action: {aliases}"
 
     page.evaluate("draft = {}; HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); save(); draw()")
-    assert 'Flooded Sanctum' in page.locator('#bar b').inner_text(), "HUD does not show the active dungeon as the sole current location"
+    dungeon_banner = page.locator('#bar b').inner_text()
+    assert dungeon_banner.startswith('Flooded Sanctum —'), f"Top banner must show dungeon and current room, not the town: {dungeon_banner}"
+    assert 'Emberford' not in dungeon_banner, f"Surface town must disappear from the top banner while underground: {dungeon_banner}"
     assert page.evaluate("!HC.delve.currentLocationLabel(S).includes(S.at)"), "Surface location is incorrectly shown as the current location while underground"
     dungeon_mode_state = page.evaluate("""({
       tab, active: !!(S.core && S.core.delve && S.core.delve.active),
