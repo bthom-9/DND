@@ -42,9 +42,9 @@ def verify_viewport(browser, width, height):
     assert page.locator("[data-hc-combat-rules]").is_visible(), "Combat must remain the active scene when other tabs are requested"
     combat = page.evaluate("({ order: HC.combatRules.current(S).order.map(x => x.id), round: HC.combatRules.current(S).round })")
     assert combat["order"][0] == "hero", f"Initiative order was not established: {combat}"
-    page.evaluate("acts[0]()")
+    page.evaluate("turn('atk')")
     assert page.evaluate("HC.combatRules.current(S).resources.action === false && HC.combatRules.current(S).resources.bonusAction === true"), "Weapon attack must spend only the action"
-    page.evaluate("acts[1]()")
+    page.evaluate("turn('wind')")
     assert page.evaluate("HC.combatRules.current(S).resources.bonusAction === false"), "Second Wind must spend the bonus action"
     page.evaluate("S.hp = S.max")
     page.evaluate("HC.combatRules.useReaction(S, 'brace'); save(); draw()")
