@@ -70,6 +70,7 @@
     const travel = {
       PACE_MODES,
       plan(s, dest, paceId) {
+        if (s && s.core && s.core.delve && s.core.delve.active) return null;
         const from = s && s.at ? s.at : "Emberford";
         const graph = HC.world && HC.world.GRAPH ? HC.world.GRAPH : {};
         const edges = graph[from] || [];
@@ -111,6 +112,7 @@
         };
       },
       execute(s, dest, paceId, hooks) {
+        if (s && s.core && s.core.delve && s.core.delve.active) return null;
         const plan = this.plan(s, dest, paceId);
         if (!plan) return null;
         const timeHooks = Object.assign({}, hooks || {}, { onDay(day, state) {
