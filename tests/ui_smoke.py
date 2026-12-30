@@ -44,6 +44,7 @@ def verify_viewport(browser, width, height):
     assert page.evaluate("HC.combatRules.current(S).resources.action === false && HC.combatRules.current(S).resources.bonusAction === true"), "Weapon attack must spend only the action"
     page.locator("#list button", has_text="Second Wind").click()
     assert page.evaluate("HC.combatRules.current(S).resources.bonusAction === false"), "Second Wind must spend the bonus action"
+    page.evaluate("S.hp = S.max")
     page.locator("[data-hc-combat-rules] button", has_text="Ready a brace reaction").click()
     assert page.evaluate("HC.combatRules.current(S).resources.reaction === false"), "Reaction must be independently tracked"
     page.locator("[data-hc-combat-rules] button", has_text="End turn").click()
