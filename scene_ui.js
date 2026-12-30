@@ -139,7 +139,8 @@ function exploreMode(nodes){
  buttons.forEach(b=>{const key=category(b.textContent);buckets[key].push(b)});
  const cta=enc&&enc.querySelector("[data-hc-delve-cta]");
  const delving=isDelving();
- if(delving){
+ const hasDelvePanel=!!(enc&&enc.querySelector("[data-hc-delve]"));
+ if(delving||hasDelvePanel){
   const roomActions=buttons;
   list.replaceChildren(make("h3","hc-screen-title","Explore this area"));
   roomActions.forEach(b=>list.appendChild(b));
