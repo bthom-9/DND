@@ -167,7 +167,7 @@ def verify_viewport(browser, width, height):
         const location = combat && S.fight.combat.location.type;
         S.fight = null;
         Object.assign(room, original);
-        draft.scene = null; draft.npc = null;
+        draft = {};
         draw();
         return { combat, location };
       })()
