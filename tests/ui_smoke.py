@@ -155,11 +155,14 @@ def verify_viewport(browser, width, height):
         S.fight = null;
         const delve = S.core.delve;
         const room = HC.delve.getNode(delve, delve.currentId);
+        const original = { kind: room.kind, foeName: room.foeName, cleared: room.cleared, locked: room.locked };
         room.kind = 'skirmish'; room.foeName = 'Test Delve Foe'; room.cleared = false; room.locked = false;
         const result = HC.delve.resolveRoom(S, { launchFight: true });
         const combat = !!(result.combatStarted && S.fight && S.fight.combat);
         const location = combat && S.fight.combat.location.type;
-        S.fight = null; draw();
+        S.fight = null;
+        Object.assign(room, original);
+        draw();
         return { combat, location };
       })()
     """)
