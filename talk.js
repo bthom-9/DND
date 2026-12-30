@@ -54,7 +54,7 @@ let i=0,c=0,wait=0;const all=()=>{clearInterval(timer);nodes.forEach(([n,t])=>n.
 timer=setInterval(()=>{if(wait-->0)return;const x=nodes[i];if(!x)return clearInterval(timer);x[0].data=x[1].slice(0,++c);if(/[.!?]/.test(x[1][c-1]))wait=9;if(c>=x[1].length){i++;c=0}},24)}
 // typed talk: conversation topics win inside a scene, and "talk to ..." opens one
 const act=window.doAction;
-window.doAction=(t,text)=>{if(draft.scene&&!S.fight)return false;
+window.doAction=(t,text)=>{if(draft.scene&&!S.fight){const explicitSkill=/(persuasion|persuad|convinc|negotiat|bargain|intimidat|deceiv|bluff|threaten|lie to)/.test(t);if(!explicitSkill)return false;}
 if(!S.fight&&P[S.at]&&/\b(talk|speak|chat|greet)/.test(t)){msg=[`<i>You: ${esc(text)}</i>`];converse();return true}
 return act(t,text)};
 const prev=draw;
