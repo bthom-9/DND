@@ -270,4 +270,36 @@ test("v4 bespoke rune_dial puzzle, checkBossPhase, and clearedDelves memory", ()
   assert.strictEqual(s.core.clearedDelves["Emberford"], 7);
   assert(s.discoveries.some((x) => x.includes("sanctum clue")));
 });
+test("Combat glue applies crafted weapon bonuses and routes delve victories safely", () => {
+  const html = fs.readFileSync(path.join(ROOT, "hollow-crown2.html"), "utf8");
+  const economy = fs.readFileSync(path.join(ROOT, "economy.js"), "utf8");
+  const party = fs.readFileSync(path.join(ROOT, "party.js"), "utf8");
+  const actions = fs.readFileSync(path.join(ROOT, "actions.js"), "utf8");
+  const hitLine = html.split("\n").find((line) => line.startsWith("function hit("));
+  const turnLine = html.split("\n").find((line) => line.startsWith("if(F.hp<=0){"));
+  assert(hitLine && hitLine.includes("HC.stats.weaponBonus(S)") && hitLine.includes("usesWeapon"));
+  assert(html.includes("hit(c[2],sm(c[1]),'You attack',true)"));
+  assert(actions.includes("hit(C[S.cls][2],sm(C[S.cls][1]),'Readied attack',true)"));
+  assert(party.includes("hit(6,3,c.name)"), "Companion strikes must not inherit the active player weapon bonus.");
+  assert(hitLine.includes("Number(F.ac)||12"), "Delve fights need an AC fallback when no legacy FOES record exists.");
+  assert(turnLine && turnLine.includes("startsWith('delve:')") && turnLine.includes("typeof win==='function'"));
+  assert(economy.includes("HC.delve.checkBossPhase(S)"));
+  assert(economy.includes("String(F.win||'').startsWith('delve:')"));
+  assert(party.includes("String(F.win||'').startsWith('delve:')"));
+});
+
+test("Delve boss phase transition ignores ordinary skirmish enemies", () => {
+  const HC = makeHC();
+  const s = { at: "Emberford", day: 7, hp: 30, max: 30, gold: 0, xp: 0, discoveries: [], journal: [] };
+  HC.delve.start(s, { seed: "phase-guard", biome: "sanctum", tiers: 3 });
+
+  s.fight = { key: "delve_foe", hp: 8, max: 18 };
+  assert.strictEqual(HC.delve.checkBossPhase(s), null);
+  assert.strictEqual(s.fight.delvePhase2, undefined);
+
+  s.fight = { key: "boss", hp: 20, max: 42 };
+  assert(HC.delve.checkBossPhase(s));
+  assert.strictEqual(s.fight.delvePhase2, true);
+});
+
 console.log(`\nAll ${passed} Dungeon Delve v3 test(s) passed.`);

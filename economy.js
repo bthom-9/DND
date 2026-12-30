@@ -36,13 +36,18 @@ travel=function(p){if(laden()&&typeof advanceWorldTime=='function'){advanceWorld
 // tactics
 const BIG=['ogre','golem','king'],oldEnemy=enemy;
 function win(msg){const F=S.fight,w=F.win;S.fight=null;say(msg);if(typeof w==='string'&&w.startsWith('delve:')&&window.HC&&HC.delve){HC.delve.completeCombatVictory(S,w);note(msg);if(HC.bus)HC.bus.emit('combat:ended',{key:F.key,name:F.n,win:w,msg});return;}if(FOES[F.key])xp(FOES[F.key][7]);note(msg);if(window.HC&&HC.bus)HC.bus.emit('combat:ended',{key:F.key,name:F.n,win:w,msg});after(w)}
-enemy=function(){const F=S.fight;if(!F)return;F.round=(F.round||0)+1;F.prone=0;const guard=F.guard;F.guard=0;if(window.HC&&HC.bus)HC.bus.emit('combat:round',{key:F.key,round:F.round,hp:F.hp});
+enemy=function(){
+const F=S.fight;if(!F)return;F.round=(F.round||0)+1;F.prone=0;const guard=F.guard;F.guard=0;
+if(F.key==='boss'&&window.HC&&HC.delve&&typeof HC.delve.checkBossPhase==='function'){const phase=HC.delve.checkBossPhase(S);if(phase&&phase.msg)say(phase.msg)}
+if(window.HC&&HC.bus)HC.bus.emit('combat:round',{key:F.key,round:F.round,hp:F.hp});
 if(F.key=='goblin'&&F.hp<3)return win('The goblin throws down its blade and flees.');
-if(F.key=='king'&&!F.phase&&F.hp<33){F.phase=1;F.hp+=12;say('The crown blazes. The king enters his second phase!')}
+if(F.key=='king'&&!F.phase&&F.hp<33){F.phase=1;F.hp+=12;say('The crown blazes. The king enters its second phase!')}
 if(F.far){F.far=0;return say(`${F.n} spends its turn closing the distance.`)}
 const heavy=BIG.includes(F.key)&&F.round%3==0;if(heavy&&!guard){const n=roll(3,8);S.hp-=n;say(`${F.n}’s crushing blow lands for ${n}.`);if(S.hp<=0)dying();return}
+if(!FOES[F.key]&&String(F.win||'').startsWith('delve:')){if(guard)S.buff=(S.buff||0)+4;const r=d(20),atk=Number(F.atk)||0;if(r==20||(r>1&&r+atk>=ac())){let n=roll(r==20?2:1,6)+atk;if(S.rage)n=Math.floor(n/2);S.hp-=n;say(`${F.n} hits you for ${n}.`)}else say(`${F.n} misses.`);if(guard)S.buff-=4;if(S.hp<=0)dying();return}
 if(guard)S.buff=(S.buff||0)+4;oldEnemy();if(guard)S.buff-=4;
-if(S.fight&&BIG.includes(F.key)&&F.round%3==2)say(`${F.n} draws back for a heavy blow. Guard now!`)};
+if(S.fight&&BIG.includes(F.key)&&F.round%3==2)say(`${F.n} draws back for a heavy blow. Guard now!`)
+};
 function tactic(a){const F=S.fight;
 if(a=='guard'){F.guard=1;say('You raise your guard: +4 AC.')}
 if(a=='back'){F.far=1;say('You fall back, gaining distance.')}

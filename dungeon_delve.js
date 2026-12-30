@@ -904,7 +904,7 @@
     }
 
     function checkBossPhase(s) {
-      if (!s || !s.fight || !s.core || !s.core.delve || !s.core.delve.active) return null;
+      if (!s || !s.fight || s.fight.key !== "boss" || !s.core || !s.core.delve || !s.core.delve.active) return null;
       const F = s.fight;
       if (F.delvePhase2 || F.hp > Math.floor((F.max || 1) / 2)) return null;
       const delve = s.core.delve;

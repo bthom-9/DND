@@ -26,7 +26,7 @@ if(c.ok>=3&&!c.loyal&&c.asked!=S.day)h+=btn(`${c.name} has something to ask`,()=
 h+=btn(`Part ways with ${c.name}`,()=>{if(confirm('Part ways?')){S.party=S.party.filter(x=>x!=c);S.met[c.name]={stage:1,day:S.day};lead();save();draw()}})});return h}
 const oldGear=gear;gear=function(k){return oldGear(k)+(k=='dmg'&&S.party?.some(c=>c.loyal)?2:0)};
 // the second and third companions strike before the enemy answers
-const oldEnemy=enemy;enemy=function(){const F=S.fight;if(F){(S.party||[]).slice(1).forEach(c=>{if(F.hp>0)hit(6,3,c.name)});if(F.hp<=0){S.fight=null;say(`${F.n} falls.`);xp(FOES[F.key][7]);note(`Defeated ${F.n}.`);after(F.win);return}}oldEnemy()};
+const oldEnemy=enemy;enemy=function(){const F=S.fight;if(F){(S.party||[]).slice(1).forEach(c=>{if(F.hp>0)hit(6,3,c.name)});if(F.hp<=0){if(String(F.win||'').startsWith('delve:')&&window.HC&&HC.delve&&typeof win==='function'){win(`${F.n} falls.`);return}S.fight=null;say(`${F.n} falls.`);xp(FOES[F.key][7]);note(`Defeated ${F.n}.`);after(F.win);return}}oldEnemy()};
 // approval follows what you do
 function judge(){const delta=Math.sign(S.rep-(S.lastRep??S.rep));S.lastRep=S.rep;if(!delta)return;
 S.party=S.party.filter(c=>{c.ok+=C8[c.name][5]?delta:(delta<0?1:0);if(c.ok>-3)return true;note(`${c.name} left, unable to stand by my choices.`);say(`${c.name} leaves the party.`);S.met[c.name]={stage:1,day:S.day+5};return false});lead()}
