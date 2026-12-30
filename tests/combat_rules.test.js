@@ -1,0 +1,118 @@
+"use strict";
+const assert = require("assert");
+const attachCombatRules = require("../combat_rules.js");
+
+let emitted = [];
+const HC = { bus: { emit: (name,payload) => emitted.push({name,payload}) } };
+const rules = attachCombatRules(HC, {});
+
+function makeState(at, underground) {
+  return {
+    name: "Test Hero",
+    at: at,
+    st: [10,14,10,10,10,10],
+    hp: 20,
+    max: 20,
+    core: { delve: { active: !!underground } },
+    fight: { key: "wolf", n: "Wolf", hp: 11, maxHp: 11 }
+  };
+}
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed++;
+  console.log("  PASS:", name);
+}
+
+console.log("Running shared combat rules tests...");
+
+test("Initiative is rolled for both sides and uses Dexterity modifiers", () => {
+  const s = makeState("Emberford", false);
+  const rolls = [10,12];
+  const c = rules.start(s, { enemyKey: "wolf", roll: () => rolls.shift() });
+  assert.strictEqual(c.order[0].id, "enemy");
+  assert.strictEqual(c.order[0].initiative, 14);
+  assert.strictEqual(c.order[1].initiative, 12);
+  assert.strictEqual(c.round, 1);
+  assert.strictEqual(c.currentActor, "enemy");
+});
+
+test("The same combat state works on the surface and underground", () => {
+  const surface = makeState("Emberford", false);
+  const dungeon = makeState("Mirewood", true);
+  rules.start(surface, { roll: () => 10 });
+  rules.start(dungeon, { roll: () => 10 });
+  assert.deepStrictEqual(surface.fight.combat.location, { type: "surface", place: "Emberford" });
+  assert.deepStrictEqual(dungeon.fight.combat.location, { type: "dungeon", place: "Dungeon" });
+  assert.strictEqual(surface.fight.combat.order.length, dungeon.fight.combat.order.length);
+});
+
+test("Action, bonus action, and reaction are independent once-per-turn resources", () => {
+  const s = makeState("Emberford", false);
+  rules.start(s, { roll: () => 20 });
+  s.fight.combat.currentActor = "hero";
+  assert.strictEqual(rules.consume(s, "action"), true);
+  assert.strictEqual(rules.consume(s, "action"), false);
+  assert.strictEqual(rules.consume(s, "bonusAction"), true);
+  assert.strictEqual(rules.useReaction(s, "brace"), true);
+  assert.strictEqual(rules.useReaction(s, "brace"), false);
+  assert.strictEqual(s.fight.combat.reactionQueued, "brace");
+});
+
+test("Ending the turn runs the enemy callback and resets resources for the next round", () => {
+  const s = makeState("Emberford", false);
+  const rolls = [20,1]; // hero wins initiative
+  rules.start(s, { roll: () => rolls.shift() });
+  assert.strictEqual(s.fight.combat.currentActor, "hero");
+  rules.consume(s, "action");
+  let enemyTurns = 0;
+  assert.strictEqual(rules.endTurn(s, () => { enemyTurns++; }), true);
+  assert.strictEqual(enemyTurns, 1);
+  assert.strictEqual(s.fight.combat.round, 2);
+  assert.strictEqual(s.fight.combat.currentActor, "hero");
+  assert.strictEqual(s.fight.combat.resources.action, true);
+  assert.strictEqual(s.fight.combat.resources.bonusAction, true);
+  assert.strictEqual(s.fight.combat.resources.reaction, true);
+});
+
+test("Movement and object interaction have independent per-turn limits", () => {
+  const s = makeState("Emberford", false);
+  rules.start(s, { roll: () => 20 });
+  s.fight.combat.currentActor = "hero";
+  assert.strictEqual(rules.move(s, 20), true);
+  assert.strictEqual(s.fight.combat.resources.movement, 10);
+  assert.strictEqual(rules.move(s, 15), false);
+  assert.strictEqual(rules.interact(s), true);
+  assert.strictEqual(rules.interact(s), false);
+  assert.strictEqual(rules.canUse(s, "action"), true);
+});
+
+test("Conditions persist for their duration and expire cleanly", () => {
+  const s = makeState("Emberford", false);
+  rules.start(s, { roll: () => 10 });
+  assert.strictEqual(rules.applyCondition(s, "enemy", "grappled", 2), true);
+  assert.deepStrictEqual(rules.tickConditions(s, "enemy"), []);
+  assert.strictEqual(rules.removeCondition(s, "enemy", "grappled"), true);
+  assert.strictEqual(rules.applyCondition(s, "enemy", "grappled", 2), true);
+  assert.deepStrictEqual(rules.tickConditions(s, "enemy"), []);
+  assert.deepStrictEqual(rules.tickConditions(s, "enemy"), ["grappled"]);
+  assert.strictEqual(rules.removeCondition(s, "enemy", "grappled"), false);
+});
+
+test("Attack and saving-throw helpers enforce natural 1 and natural 20 rules", () => {
+  const s = makeState("Emberford", false);
+  rules.start(s, { roll: () => 10 });
+  const critical = rules.attack(s, "enemy", { roll: () => 20, attackBonus: 0, ac: 30, damage: 5 });
+  assert.strictEqual(critical.hit, true);
+  assert.strictEqual(critical.critical, true);
+  assert.strictEqual(s.fight.hp, 6);
+  const failure = rules.savingThrow(s, 0, 20, { roll: () => 1, proficiency: 0 });
+  assert.strictEqual(failure.success, false);
+  const naturalTwentyStillNeedsTheDC = rules.savingThrow(s, 0, 30, { roll: () => 20 });
+  assert.strictEqual(naturalTwentyStillNeedsTheDC.success, false);
+  const success = rules.savingThrow(s, 0, 10, { roll: () => 10, proficiency: 0 });
+  assert.strictEqual(success.success, true);
+});
+
+console.log("\nAll " + passed + " shared combat rules test(s) passed.");

@@ -59,6 +59,20 @@ test("script load order and UI hooks in hollow-crown2.html, economy.js, talk.js"
   assert(talk.includes("HC.live.syncTwists(S)"));
 });
 
+test("shared combat rules load after gameplay wiring and expose a location-neutral turn economy", () => {
+  const html = fs.readFileSync(path.join(ROOT, "hollow-crown2.html"), "utf8");
+  const app = html.indexOf('./app.js');
+  const rules = html.indexOf('./combat_rules.js');
+  assert(app > -1 && rules > app, "combat_rules.js must load after the legacy gameplay functions");
+  assert(html.includes("window.HC_COMBAT_DATA = { FOES, SP, LIST, C, d, roll, say, save, prof, sm, check }"), "combat data must be exposed to the shared rules module");
+  const engine = fs.readFileSync(path.join(ROOT, "combat_rules.js"), "utf8");
+  ["initiative", "bonusAction", "reaction", "endPlayerTurn", "rollDeathSave", "combat:started"].forEach((term) => {
+    assert(engine.includes(term), "shared combat rules are missing " + term);
+  });
+  const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+  assert(sw.includes('"./combat_rules.js"'), "service worker must cache the shared combat rules module");
+});
+
 test("combat routes crafted weapon bonuses, delve boss phases, and delve victories", () => {
   const html = fs.readFileSync(path.join(ROOT, "hollow-crown2.html"), "utf8");
   const eco = fs.readFileSync(path.join(ROOT, "economy.js"), "utf8");
@@ -67,7 +81,7 @@ test("combat routes crafted weapon bonuses, delve boss phases, and delve victori
   assert(eco.includes("HC.combat.resolveVictory=win"), "delve-aware win handler must be exposed to the base combat loop");
   assert(html.includes("HC.combat.resolveVictory"));
   const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-  assert(sw.includes("hollow-crown-v44"), "changed PWA assets must invalidate the previous service-worker cache");
+  assert(sw.includes("hollow-crown-v45"), "changed PWA assets must invalidate the previous service-worker cache");
   assert(eco.includes("if(a=='feint')"), "Feint button must have a working tactic handler");
   assert(eco.includes("const foe=FOES[F.key];if(F.key!='king'&&foe&&F.hp<foe[1]/2)"), "delve enemy keys must not dereference missing ordinary foes");
 });

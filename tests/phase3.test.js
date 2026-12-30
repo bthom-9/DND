@@ -170,6 +170,8 @@ test("Tactical combat engine manages round economy, conditions, AI archetypes, a
   assert.strictEqual(HC.flags.has(s, "spared:bridge-bandit"), true);
 });
 
+require("./combat_rules.test.js");
+
 if (!process.exitCode) {
   console.log(`\nAll ${passed} Phase 3 test(s) passed.`);
 }

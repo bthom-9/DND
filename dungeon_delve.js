@@ -527,7 +527,7 @@
       return { ok: true, tool, success, outcome, remaining: delve.tools[tool], light: delve.light, noise: delve.noise };
     }
 
-    function startCombatEncounter(s, room) {
+    function startCombatEncounter(s, room, options) {
       if (!s || !room || !room.foeName) return null;
       const isBoss = room.kind === "boss";
       s.fight = {
@@ -540,6 +540,15 @@
         win: `delve:${room.id}`,
         darknessPenalty: Boolean(s.core && s.core.delve && s.core.delve.inDarkness)
       };
+      // Dungeon encounters enter the same initiative/action-economy lifecycle
+      // as every other encounter; the dungeon only supplies encounter context.
+      if (HC.combatRules && typeof HC.combatRules.beginEncounter === "function") {
+        HC.combatRules.beginEncounter(s,Object.assign({},options||{},{
+          enemyKey:s.fight.key,
+          enemyDex:isBoss?1:2,
+          enemyStats:[room.foeName,s.fight.hp,s.fight.ac,s.fight.atk,1,6,0,isBoss?220:65]
+        }));
+      }
       return s.fight;
     }
 

@@ -8,7 +8,7 @@ URL = (Path(__file__).resolve().parent.parent / "hollow-crown2.html").as_uri()
 def verify_viewport(browser, width, height):
     errors = []
     page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1)
-    page.add_init_script("localStorage.clear()")
+    page.add_init_script("localStorage.clear(); localStorage.setItem('hc_dice', 'off')")
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(URL, wait_until="load")
 
@@ -25,9 +25,153 @@ def verify_viewport(browser, width, height):
     assert page.locator("#list button", has_text="Take the left passage").is_visible()
     assert page.locator("#list button", has_text="Hold position").is_visible()
 
+    # Shared combat rules: initiative, independent action/bonus/reaction resources, and explicit turn end.
+    page.evaluate("""
+        window.__oldCombatD = window.d;
+        window.__combatRolls = [20, 1, 10, 1, 1];
+        window.d = (n) => n === 20 ? (window.__combatRolls.shift() || 10) : 1;
+        draft.scene = null; draft.ask = null; tab = 'Story';
+        S.fight = null; S.dead = 0; S.cls = 'Fighter'; S.lv = 5;
+        S.st = [16, 16, 14, 10, 10, 10]; S.hp = 10; S.max = 20;
+        S.potions = 1; S.wind = 1; S.used = [0, 0, 0, 0, 0];
+        S.party = []; S.pal = ''; S.deathSaves = null;
+        fight('wolf', ''); S.fight.hp = 100;
+    """)
+    assert page.locator("[data-hc-combat-rules]").is_visible(), "Shared combat rules panel is missing"
+    page.evaluate("tab = 'Hero'; draw()")
+    assert page.locator("[data-hc-combat-rules]").is_visible(), "Combat must remain the active scene when other tabs are requested"
+    combat = page.evaluate("({ order: HC.combatRules.current(S).order.map(x => x.id), round: HC.combatRules.current(S).round })")
+    assert combat["order"][0] == "hero", f"Initiative order was not established: {combat}"
+    page.evaluate("turn('atk')")
+    assert page.evaluate("HC.combatRules.current(S).resources.action === false && HC.combatRules.current(S).resources.bonusAction === true"), "Weapon attack must spend only the action"
+    page.evaluate("turn('potion')")
+    assert page.evaluate("S.potions === 1 && HC.combatRules.current(S).resources.action === false"), "An item cannot bypass an already spent action"
+    page.evaluate("turn('wind')")
+    assert page.evaluate("HC.combatRules.current(S).resources.bonusAction === false"), "Second Wind must spend the bonus action"
+    page.evaluate("S.hp = S.max")
+    page.evaluate("HC.combatRules.useReaction(S, 'brace'); save(); draw()")
+    assert page.evaluate("HC.combatRules.current(S).resources.reaction === false"), "Reaction must be independently tracked"
+    page.evaluate("HC.combatRules.endPlayerTurn(S); save(); draw()")
+    next_turn = page.evaluate("({ round: HC.combatRules.current(S).round, action: HC.combatRules.current(S).resources.action, bonus: HC.combatRules.current(S).resources.bonusAction, reaction: HC.combatRules.current(S).resources.reaction })")
+    assert next_turn == {"round": 2, "action": True, "bonus": True, "reaction": True}, f"Turn resources did not refresh correctly: {next_turn}"
+    page.evaluate("turn('potion')")
+    assert page.evaluate("S.potions === 0 && HC.combatRules.current(S).resources.action === false"), "Using a potion must consume the action"
+    spell_economy = page.evaluate("""
+      (() => {
+        const old = window.d; window.d = () => 20;
+        S.fight = null; S.cls = 'Wizard'; S.lv = 5; S.st = [10, 14, 10, 16, 10, 10];
+        S.used = [0, 0, 0, 0, 0]; S.hp = S.max; S.deathSaves = null;
+        fight('wolf', ''); S.fight.hp = 100;
+        turn('Fireball');
+        const actionResult = { action: HC.combatRules.current(S).resources.action, level3SlotsUsed: S.used[2] };
+        turn('Shield');
+        const reactionResult = { reaction: HC.combatRules.current(S).resources.reaction, level1SlotsUsed: S.used[0], queued: HC.combatRules.current(S).reactionQueued };
+        if (Array.isArray(S.items)) S.items = S.items.filter(x => x !== "Phoenix Feather");
+        S.hp = 0; S.deathSaves = { successes: 0, failures: 0, stable: false };
+        HC.combatRules.rollDeathSave(S);
+        const deathResult = { hp: S.hp, deathSaves: S.deathSaves };
+        S.fight = null; window.d = old; draw();
+        return { actionResult, reactionResult, deathResult };
+      })()
+    """)
+    assert spell_economy["actionResult"] == {"action": False, "level3SlotsUsed": 1}, f"Spell action/slot accounting failed: {spell_economy}"
+    assert spell_economy["reactionResult"] == {"reaction": False, "level1SlotsUsed": 1, "queued": "shield"}, f"Shield reaction/slot accounting failed: {spell_economy}"
+    assert spell_economy["deathResult"] == {"hp": 1, "deathSaves": None}, f"Natural 20 death save did not restore 1 HP: {spell_economy}"
+    aliases = page.evaluate("""(() => {
+      const old = window.d;
+      const rolls = [20, 20, 20, 20, 20];
+      window.d = (n) => n === 20 ? (rolls.shift() || 20) : 1;
+      S.fight = null; S.cls = 'Wizard'; S.pal = '';
+      fight('wolf', ''); S.fight.hp = 100;
+      doAction('sprint', 'sprint');
+      const sprint = { action: HC.combatRules.current(S).resources.action, movement: HC.combatRules.current(S).resources.movement };
+      doAction('withdraw', 'withdraw');
+      const withdraw = { action: HC.combatRules.current(S).resources.action, disengaged: !!S.fight.disengaged };
+      S.fight = null; window.d = old; draw();
+      return { sprint, withdraw };
+    })()""")
+    assert aliases["sprint"] == {"action": False, "movement": 60}, f"Sprint alias bypassed or mischarged the action economy: {aliases}"
+    assert aliases["withdraw"] == {"action": False, "disengaged": False}, f"Withdraw alias bypassed the spent action: {aliases}"
+    page.evaluate("S.fight = null; S.hp = S.max; S.dead = 0; S.buff = 0; S.deathSaves = null; window.d = window.__oldCombatD; delete window.__oldCombatD; draw()")
+
+    companion = page.evaluate("""
+      (() => {
+        const old = window.d;
+        window.d = () => 1;
+        S.fight = null; S.cls = 'Fighter'; S.lv = 5; S.st = [16, 16, 14, 10, 10, 10];
+        S.hp = 5; S.max = 20; S.pal = 'Brannoc'; S.used = [0, 0, 0, 0, 0];
+        fight('wolf', ''); S.fight.hp = 100; turn('atk');
+        const result = { hp: S.hp, companion: S.pal, action: HC.combatRules.current(S).resources.action };
+        S.fight = null; S.pal = ''; S.hp = S.max; window.d = old; draw();
+        return result;
+      })()
+    """)
+    assert companion["hp"] > 5 and companion["companion"] == "Brannoc" and companion["action"] is False, f"Companion combat support was lost: {companion}"
+
+    aliases = page.evaluate("""
+      (() => {
+        const old = window.d; window.d = () => 1;
+        S.fight = null; S.hp = S.max; S.pal = ''; S.st = [16, 16, 14, 10, 10, 10];
+        fight('wolf', ''); S.fight.hp = 100;
+        doAction('sprint', 'sprint');
+        const sprint = { action: HC.combatRules.current(S).resources.action, movement: HC.combatRules.current(S).resources.movement };
+        HC.combatRules.endPlayerTurn(S);
+        doAction('withdraw', 'withdraw');
+        const withdraw = { action: HC.combatRules.current(S).resources.action, disengaged: !!S.fight.disengaged };
+        S.fight = null; window.d = old; draw();
+        return { sprint, withdraw };
+      })()
+    """)
+    assert aliases["sprint"] == {"action": False, "movement": 60}, f"Sprint did not consume Dash action: {aliases}"
+    assert aliases["withdraw"] == {"action": False, "disengaged": True}, f"Withdraw did not consume Disengage action: {aliases}"
+
     page.evaluate("HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); save(); draw()")
     assert 'Flooded Sanctum' in page.locator('#bar b').inner_text(), "HUD does not show the active dungeon as the sole current location"
     assert page.evaluate("!HC.delve.currentLocationLabel(S).includes(S.at)"), "Surface location is incorrectly shown as the current location while underground"
+    underground_combat = page.evaluate("""(() => {
+        const old = window.d, oldRandom = Math.random, oldBuff = S.buff;
+        const initiativeRolls = [1, 20];
+        Math.random = () => 0.5;
+        S.st[1] = 18; S.buff = -10;
+        const hpBefore = S.hp;
+        HC.delve.startCombatEncounter(
+          S,
+          { kind: 'boss', foeName: 'Test delve foe', id: 'ui-test-room' },
+          { roll: () => initiativeRolls.shift() || 20 }
+        );
+        const c = HC.combatRules.current(S);
+        const result = {
+          initialized: !!c,
+          location: c && c.location.type,
+          actor: c && c.currentActor,
+          resources: c && c.resources,
+          enemyDamageResolved: S.hp < hpBefore
+        };
+        S.fight = null;
+        S.buff = oldBuff; window.d = old; Math.random = oldRandom;
+        draw();
+        return result;
+      })()""")
+    assert underground_combat["initialized"] and underground_combat["location"] == "dungeon", f"Dungeon encounters must initialize shared combat state: {underground_combat}"
+    assert underground_combat["actor"] == "hero" and underground_combat["resources"]["action"], f"Dungeon initiative did not hand off to the shared hero turn: {underground_combat}"
+    assert underground_combat["enemyDamageResolved"], f"Enemy-first dungeon initiative did not resolve through the shared engine: {underground_combat}"
+    dungeon_entry = page.evaluate("""
+      (() => {
+        S.fight = null;
+        const delve = S.core.delve;
+        const room = HC.delve.getNode(delve, delve.currentId);
+        const original = { kind: room.kind, foeName: room.foeName, cleared: room.cleared, locked: room.locked };
+        room.kind = 'skirmish'; room.foeName = 'Test Delve Foe'; room.cleared = false; room.locked = false;
+        const result = HC.delve.resolveRoom(S, { launchFight: true });
+        const combat = !!(result.combatStarted && S.fight && S.fight.combat);
+        const location = combat && S.fight.combat.location.type;
+        S.fight = null;
+        Object.assign(room, original);
+        draw();
+        return { combat, location };
+      })()
+    """)
+    assert dungeon_entry == {"combat": True, "location": "dungeon"}, f"Direct dungeon encounter bypassed shared combat: {dungeon_entry}"
     assert page.locator("#encounter [data-hc-delve]").is_visible(), "Dungeon panel is not in the encounter area"
     assert page.locator("#encounter [data-hc-delve-map]").is_visible(), "Dungeon map is missing"
     page.get_by_role("button", name="Open menu").click()
@@ -38,7 +182,19 @@ def verify_viewport(browser, width, height):
     page.locator("#side button", has_text="Map").click()
     assert page.locator("[data-hc-delve-map]").is_visible(), "Map tab should show the active dungeon, not the surface map"
     assert page.locator(".pix canvas").count() == 0, "Surface world map must not present the entrance as the current location while underground"
-    page.evaluate("HC.delve.extract(S); save(); tab = 'Map'; draw()")
+    extraction = page.evaluate("""
+      (() => {
+        S.fight = null;
+        const delve = S.core.delve;
+        const entrance = HC.delve.getNode(delve, delve.currentId);
+        // Keep this fixture at the extraction point after the combat-specific mutations.
+        entrance.kind = 'entrance'; entrance.cleared = true; entrance.locked = false;
+        const result = HC.delve.extract(S);
+        save(); tab = 'Map'; draw();
+        return result;
+      })()
+    """)
+    assert extraction["ok"], f"Surface extraction failed after dungeon combat: {extraction}"
     page.locator(".pix canvas").wait_for()
     assert page.locator(".pix canvas").is_visible(), "World map canvas should return after extraction"
     assert "Emberford" in page.locator("#bar b").inner_text(), "HUD should return to the surface location after extraction"
