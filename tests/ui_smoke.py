@@ -128,6 +128,12 @@ def verify_viewport(browser, width, height):
     page.evaluate("HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); save(); draw()")
     assert 'Flooded Sanctum' in page.locator('#bar b').inner_text(), "HUD does not show the active dungeon as the sole current location"
     assert page.evaluate("!HC.delve.currentLocationLabel(S).includes(S.at)"), "Surface location is incorrectly shown as the current location while underground"
+    assert page.locator("[data-hc-mode='explore']").is_visible(), "Active dungeon should remain in Explore mode"
+    assert page.locator("#m [data-hc-delve]").is_visible(), "Active dungeon panel is missing from Explore"
+    assert page.locator("#m [data-hc-delve-map]").is_visible(), "Dungeon map is missing from Explore"
+    page.get_by_role("button", name="Open menu").click()
+    assert page.locator("#side button", has_text="Town").count() == 0, "Town navigation must be unavailable while underground"
+    page.locator("#side button", has_text="Close").click()
     underground_combat = page.evaluate("""(() => {
         const old = window.d, oldRandom = Math.random, oldBuff = S.buff;
         const initiativeRolls = [1, 20];
@@ -173,16 +179,7 @@ def verify_viewport(browser, width, height):
       })()
     """)
     assert dungeon_entry == {"combat": True, "location": "dungeon"}, f"Direct dungeon encounter bypassed shared combat: {dungeon_entry}"
-    dungeon_ui_state = page.evaluate("""({
-      active: !!(S.core && S.core.delve && S.core.delve.active),
-      mode: window.HC_SCENE_UI && window.HC_SCENE_UI.mode,
-      rendererHasPanel: HC.delve.renderPanelHtml(S).includes('data-hc-delve='),
-      panelInMain: !!document.querySelector('#m [data-hc-delve]'),
-      panelInEncounter: !!document.querySelector('#encounter [data-hc-delve]'),
-      mapInMain: !!document.querySelector('#m [data-hc-delve-map]')
-    })""")
-    assert dungeon_ui_state["panelInMain"], f"Dungeon panel missing from Explore screen: {dungeon_ui_state}"
-    assert page.locator("#m [data-hc-delve-map]").is_visible(), f"Dungeon map is missing: {dungeon_ui_state}"
+    page.evaluate("tab = 'Map'; draw()")
     page.get_by_role("button", name="Open menu").click()
     assert page.locator("#side button", has_text="Town").count() == 0, "Town navigation must be unavailable while underground"
     page.locator("#side button", has_text="Close").click()
