@@ -118,9 +118,20 @@ test("Checksummed save bundle detects tampering and auto-migrates legacy raw v1 
   // Tamper with payload
   const tampered = JSON.parse(JSON.stringify(bundle));
   tampered.data.gold = 99999;
-  const badRes = HC.backup.verifyAndParseBundle(JSON.stringify(tampered));
+  const badRes = HC.backup.verifyAndParseBundle(tampered);
   assert.strictEqual(badRes.ok, false);
   assert.strictEqual(badRes.checksumValid, false);
+  assert.strictEqual(badRes.save, null);
+  assert.strictEqual(badRes.migrated, false);
+  assert.strictEqual(tampered.data.gold, 99999, "Rejected bundle payload must not be migrated or mutated.");
+
+  // Bundles without a checksum are not trusted.
+  const missingChecksum = JSON.parse(JSON.stringify(bundle));
+  delete missingChecksum.checksum;
+  const missingRes = HC.backup.verifyAndParseBundle(missingChecksum);
+  assert.strictEqual(missingRes.ok, false);
+  assert.strictEqual(missingRes.checksumValid, false);
+  assert.strictEqual(missingRes.save, null);
 
   // Legacy raw v1 save auto-migrates cleanly
   const rawV1 = JSON.stringify({ st: [10, 10, 10, 10, 10, 10], journal: [], day: 2, gold: 10 });
