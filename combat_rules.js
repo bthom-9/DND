@@ -53,8 +53,9 @@
           const detail=underground && HC.delve && HC.delve.currentLocationLabel ? HC.delve.currentLocationLabel(s) : null;
           const resolved=HC.location && typeof HC.location.current==="function"
             ? HC.location.current(s,detail)
-            : {type:underground?"dungeon":"surface",area:s.at||null,label:detail||s.at||null};
-          return {type:resolved.type,area:resolved.area,subarea:resolved.subarea||null,place:resolved.label};
+            : {type:underground?"dungeon":"surface",label:underground?"Dungeon":(s.at||null)};
+          // Keep the established combat-location contract stable for existing consumers.
+          return {type:resolved.type,place:resolved.label};
         })(),
         concentration:null, conditions:{hero:{},enemy:{}},
         startedAt:Number(s.time && s.time.elapsed) || 0
