@@ -53,6 +53,11 @@ test("script load order and UI hooks in hollow-crown2.html, economy.js, talk.js"
   const sceneUi = html.indexOf("./scene_ui.js");
   assert(sceneUi > combatRules, "scene_ui.js must load after combat_rules.js");
   const sceneSource = fs.readFileSync(path.join(ROOT, "scene_ui.js"), "utf8");
+  assert(sceneSource.includes("HC.location.current(S,detail).label"), "scene banner must use the canonical location resolver");
+  const coreSource = fs.readFileSync(path.join(ROOT, "core_engine.js"), "utf8");
+  assert(coreSource.includes("const location = {") && coreSource.includes("location,\\n    save"), "core engine must export the canonical location resolver");
+  const combatSource = fs.readFileSync(path.join(ROOT, "combat_rules.js"), "utf8");
+  assert(combatSource.includes("HC.location.current(s,detail)"), "combat context must use the same location resolver");
   ["explore", "dialogue", "combat", "Where do you want to go?", "hc-dialogue-portrait"].forEach((term) => assert(sceneSource.includes(term), "scene UI is missing " + term));
   const swScene = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
   assert(swScene.includes('"./scene_ui.js"'), "service worker must cache the exclusive scene UI");
