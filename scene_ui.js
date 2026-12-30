@@ -11,6 +11,12 @@ css.textContent=`
 .hc-mode-screen>#top{background:linear-gradient(145deg,#202d25f2,#17221df2);border:1px solid #52604d;border-top:3px solid var(--hot);border-radius:14px;padding:clamp(14px,3vw,24px);box-shadow:var(--shadow)}
 .hc-mode-screen>#list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;background:#1a241e;border:1px solid var(--line);border-radius:14px;padding:14px;align-content:start}
 .hc-mode-screen>#list button{width:100%;min-height:50px;margin:0;text-align:left;border-radius:10px}
+.hc-dm-composer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch;background:#111b17;border:1px solid #59654f;border-radius:12px;padding:10px;width:100%;box-sizing:border-box}
+.hc-dm-composer input{min-width:0;margin:0;min-height:48px;background:var(--card);border-radius:8px}
+.hc-dm-composer button{width:auto;min-width:76px;margin:0;text-align:center;min-height:48px;border-radius:8px}
+.hc-dm-composer:focus-within{border-color:var(--hot);box-shadow:0 0 0 2px #e6bd7033}
+.hc-mode-screen>.hc-dm-composer{grid-column:1/-1}
+@media(max-width:420px){.hc-dm-composer{grid-template-columns:minmax(0,1fr)}.hc-dm-composer button{width:100%}}
 .hc-mode-screen .hc-screen-title{margin:0 0 8px;color:#e6bd70}
 .hc-mode-screen .hc-screen-subtitle{color:var(--dim);font-size:.92rem;margin:0 0 12px}
 .hc-area-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -99,10 +105,11 @@ function screenShell(mode,nodes){
 function panelNodes(){
  const m=$("m");
  const top=m.querySelector("#top"),list=m.querySelector("#list"),enc=m.querySelector("#encounter"),support=m.querySelector("#support");
- return {top,list,enc,support};
+ const composer=m.querySelector("#top form.hc-dm-composer")||m.querySelector("form.hc-dm-composer");
+ return {top,list,enc,support,composer};
 }
 function dialogueMode(nodes){
- const {top,list}=nodes;if(!top||!list)return;
+ const {top,list,composer}=nodes;if(!top||!list)return;
  if(typeof top.onclick==="function")top.click();
  const source=Array.isArray(draft.scene)?draft.scene:[String(draft.scene||""),[]];
  const line=String(source[0]||"");
@@ -120,10 +127,10 @@ function dialogueMode(nodes){
   const b=make("button","",String(choice[0]||"Continue"));b.type="button";
   b.addEventListener("click",()=>choice[1]());list.appendChild(b);
  });
- screenShell("dialogue",[top,list]);
+ screenShell("dialogue",[top,list,composer]);
 }
 function combatMode(nodes){
- const {top,list,enc,support}=nodes;if(!top||!list)return;
+ const {top,list,enc,support,composer}=nodes;if(!top||!list)return;
  const F=S.fight||{},enemy=String(F.n||F.key||"Opponent"),foeData=window.HC_COMBAT_DATA&&window.HC_COMBAT_DATA.FOES&&window.HC_COMBAT_DATA.FOES[F.key],maxEnemy=Math.max(1,Number(F.top)||(foeData&&Number(foeData[1]))||Number(F.hp)||1),enemyHp=Math.max(0,Number(F.hp)||0);
  const head=make("div","hc-combat-head");
  const h=make("h2","",enemy);const hp=make("div","hc-combat-hp",enemyHp+" / "+maxEnemy+" HP");head.append(h,hp);
@@ -149,13 +156,13 @@ function combatMode(nodes){
  buckets.forEach((items,i)=>{if(!items.length)return;const section=make("section","hc-combat-group");section.appendChild(make("h3","",groups[i][0]));const row=make("div");items.forEach(b=>row.appendChild(b));section.appendChild(row);list.appendChild(section)});
  if(enc&&enc.children.length)enc.hidden=false;else if(enc)enc.hidden=true;
  if(support&&support.children.length)support.hidden=false;else if(support)support.hidden=true;
- screenShell("combat",[top,enc,list,support]);
+ screenShell("combat",[top,enc,list,support,composer]);
 }
 function areaButton(parent,key,label,description){
  const b=make("button","hc-area-card");const strong=make("strong","",label),small=make("small","",description);b.append(strong,small);b.addEventListener("click",()=>{selectedArea=key;draw()});parent.appendChild(b);
 }
 function exploreMode(nodes){
- const {top,list,enc}=nodes;if(!top||!list)return;
+ const {top,list,enc,composer}=nodes;if(!top||!list)return;
  const delving=isDelving();
  if(areaPlace!==S.at||wasDelving!==delving){areaPlace=S.at;selectedArea=null}
  wasDelving=delving;
@@ -184,7 +191,7 @@ function exploreMode(nodes){
   const roomActions=buttons.filter(b=>!delvePanel||!delvePanel.contains(b));
   list.replaceChildren(make("h3","hc-screen-title","Explore this area"));
   roomActions.forEach(b=>list.appendChild(b));
-  screenShell("explore",[top,encounter,list]);
+  screenShell("explore",[top,encounter,list,composer]);
   return;
  }
  if(!selectedArea){
@@ -206,7 +213,7 @@ function exploreMode(nodes){
   if(cta)areaButton(grid,"entrance","Discovered entrance","An entrance you have already found");
   list.appendChild(grid);
   if(enc){enc.hidden=true}
-  screenShell("explore",[top,list]);
+  screenShell("explore",[top,list,composer]);
   return;
  }
  const names={inn:isTown()?"Inn & tavern":"Camp",market:"Market",square:isTown()?"Town square":"Nearby people",outskirts:isTown()?"Outskirts":"Surroundings",gate:isTown()?"Town gate":"Trail",entrance:"Dungeon entrance"};
