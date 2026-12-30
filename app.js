@@ -2,7 +2,7 @@
 (()=>{
 const css=document.createElement('style');css.textContent=`
 body{padding:env(safe-area-inset-top) 12px 0;height:100dvh;overflow:hidden;box-sizing:border-box}#n,#sheet{display:none!important}
-#bar{display:flex;align-items:center;gap:10px;height:52px;max-width:36em;margin:auto}#bar button{min-height:44px}#bar b{color:var(--hot);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar{display:flex;align-items:center;gap:10px;height:52px;width:min(100%,1240px);max-width:1240px;margin:auto;padding:0 2px;box-sizing:border-box}#bar button{min-height:44px}#bar b{color:var(--hot);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #m{height:calc(100dvh - 52px - env(safe-area-inset-top));overflow:auto;padding-bottom:calc(16px + env(safe-area-inset-bottom));box-sizing:border-box}
 #m.split{display:flex;flex-direction:column;overflow:hidden;padding:0}#m.split #top{flex:0 1 auto;max-height:60%;overflow:auto;margin:0 0 8px}
 #m.split #choices{flex:1;min-height:30%;overflow:auto;padding-bottom:calc(16px + env(safe-area-inset-bottom));border-top:2px solid var(--line)}
