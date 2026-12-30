@@ -1,0 +1,55 @@
+name: Hollow Crown Regression
+
+on:
+  push:
+    branches:
+      - main
+      - "audit/**"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run required Node regression suite
+        run: |
+          node tests/phase1.test.js && node tests/phase2.test.js && node tests/phase3.test.js && node tests/phase4.test.js && node tests/art_names.test.js && node tests/phase5_6.test.js && node tests/phase7_8.test.js && node tests/validate_content.js && node tests/aaa_v2.test.js && node tests/live_bridge.test.js && node tests/dungeon_delve.test.js && node tests/systems_v1.test.js && node tests/stat_integration.test.js && node tests/trade_economy.test.js
+
+      - name: Install Playwright
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Run iPhone-sized browser smoke test
+        run: python tests/smoke.py
+
+      - name: Build and verify ZIP archive
+        run: |
+          git archive --format=zip --prefix=hollow-crown/ HEAD -o hollow-crown.zip
+          unzip -tq hollow-crown.zip
+
+      - name: Upload verified ZIP archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: hollow-crown-source
+          path: hollow-crown.zip
+          if-no-files-found: error
