@@ -48,9 +48,14 @@
       const c = {
         version:1, round:1, turnNumber:0, order:order, currentActor:order[0].id,
         resources:null, reactionQueued:null,
-        location:(s.core && s.core.delve && s.core.delve.active)
-          ? {type:"dungeon",place:HC.delve && HC.delve.currentLocationLabel ? HC.delve.currentLocationLabel(s) : "Dungeon"}
-          : {type:"surface",place:s.at || null},
+        location:(function(){
+          const underground=!!(s.core && s.core.delve && s.core.delve.active);
+          const detail=underground && HC.delve && HC.delve.currentLocationLabel ? HC.delve.currentLocationLabel(s) : null;
+          const resolved=HC.location && typeof HC.location.current==="function"
+            ? HC.location.current(s,detail)
+            : {type:underground?"dungeon":"surface",area:s.at||null,label:detail||s.at||null};
+          return {type:resolved.type,area:resolved.area,subarea:resolved.subarea||null,place:resolved.label};
+        })(),
         concentration:null, conditions:{hero:{},enemy:{}},
         startedAt:Number(s.time && s.time.elapsed) || 0
       };
