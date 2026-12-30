@@ -86,7 +86,9 @@ def run_viewport(browser, width, height):
         assert page.locator(".hc-area-grid").count() == 0
         assert page.locator("[data-hc-mode='combat']").count() == 0
     else:
-        assert page.locator("#list", has_text="Where do you want to go?").is_visible()
+        assert page.locator("[data-hc-mode='explore']").is_visible()
+        assert page.locator("#list").is_visible()
+        assert page.locator("#list button", has_text="Back to areas").count() or page.locator("#list", has_text="Where do you want to go?").count()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "Horizontal overflow"
     assert not errors, errors
     page.close()
