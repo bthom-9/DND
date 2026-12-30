@@ -177,7 +177,19 @@ def verify_viewport(browser, width, height):
     page.locator("#side button", has_text="Map").click()
     assert page.locator("[data-hc-delve-map]").is_visible(), "Map tab should show the active dungeon, not the surface map"
     assert page.locator(".pix canvas").count() == 0, "Surface world map must not present the entrance as the current location while underground"
-    page.evaluate("HC.delve.extract(S); save(); tab = 'Map'; draw()")
+    extraction = page.evaluate("""
+      (() => {
+        S.fight = null;
+        const delve = S.core.delve;
+        const entrance = HC.delve.getNode(delve, delve.currentId);
+        // Keep this fixture at the extraction point after the combat-specific mutations.
+        entrance.kind = 'entrance'; entrance.cleared = true; entrance.locked = false;
+        const result = HC.delve.extract(S);
+        save(); tab = 'Map'; draw();
+        return result;
+      })()
+    """)
+    assert extraction["ok"], f"Surface extraction failed after dungeon combat: {extraction}"
     page.locator(".pix canvas").wait_for()
     assert page.locator(".pix canvas").is_visible(), "World map canvas should return after extraction"
     assert "Emberford" in page.locator("#bar b").inner_text(), "HUD should return to the surface location after extraction"
