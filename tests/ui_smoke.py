@@ -33,8 +33,12 @@ def verify_viewport(browser, width, height):
 
     page.get_by_role("button", name="Open menu").click()
     page.locator("#side button", has_text="Map").click()
+    assert page.locator("[data-hc-delve-map]").is_visible(), "Map tab should show the active dungeon, not the surface map"
+    assert page.locator(".pix canvas").count() == 0, "Surface world map must not present the entrance as the current location while underground"
+    page.evaluate("HC.delve.extract(S); save(); tab = 'Map'; draw()")
     page.locator(".pix canvas").wait_for()
-    assert page.locator(".pix canvas").is_visible(), "World map canvas is not visible"
+    assert page.locator(".pix canvas").is_visible(), "World map canvas should return after extraction"
+    assert "Emberford" in page.locator("#bar b").inner_text(), "HUD should return to the surface location after extraction"
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "Horizontal overflow detected"
     assert not errors, errors
     page.close()
