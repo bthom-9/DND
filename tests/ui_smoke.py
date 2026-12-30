@@ -5,6 +5,16 @@ from playwright.sync_api import sync_playwright
 URL = (Path(__file__).resolve().parent.parent / "hollow-crown2.html").as_uri()
 
 
+def dismiss_dialogue(page):
+    for _ in range(6):
+        if not page.locator("[data-hc-mode='dialogue']").count():
+            return
+        choices = page.locator("#list button")
+        if not choices.count():
+            return
+        choices.last.click()
+
+
 def verify_viewport(browser, width, height):
     errors = []
     page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1)
@@ -126,6 +136,14 @@ def verify_viewport(browser, width, height):
     assert aliases["withdraw"] == {"action": False, "disengaged": True}, f"Withdraw did not consume Disengage action: {aliases}"
 
     page.evaluate("draft = {}; HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); save(); draw()")
+    dismiss_dialogue(page)
+    # Force the scene adapter to recreate the composer if the legacy renderer omitted it.
+    page.evaluate("document.querySelector('#m .hc-dm-composer')?.remove(); draw()")
+    assert page.locator("[data-hc-mode='explore'] .hc-dm-composer").is_visible(), "Free-text DM composer must remain available while exploring a dungeon"
+    page.locator("[data-hc-mode='explore'] .hc-dm-composer input").fill("I use arcana to inspect the runes")
+    page.locator("[data-hc-mode='explore'] .hc-dm-composer button[type='submit']").click()
+    assert page.evaluate("!!S.tried && Object.keys(S.tried).some(k => k.includes('|Arcana|'))"), "Typed dungeon exploration action did not reach the offline DM skill resolver"
+    assert page.locator("[data-hc-mode='explore'] .hc-dm-composer").is_visible(), "Dungeon DM composer disappeared after a typed action"
     dungeon_banner = page.locator('#bar b').inner_text()
     assert dungeon_banner.startswith('Flooded Sanctum —'), f"Top banner must show dungeon and current room, not the town: {dungeon_banner}"
     assert 'Emberford' not in dungeon_banner, f"Surface town must disappear from the top banner while underground: {dungeon_banner}"
