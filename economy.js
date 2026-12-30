@@ -11,6 +11,8 @@ const price=(id,at)=>{const g=GOODS[id];let p=g[1]*(g[6].includes(at)?1:1.4);if(
 const open_=at=>{const f=FOLK[at];if(!f)return false;if(window.HC&&HC.schedules&&HC.schedules.getStatus(S,f[0]))return HC.schedules.isShopOpen(S,f[0]);const h=Math.floor((S.time?S.time.minute:600)/60);return h>=f[1]&&h<f[2]};
 function act(f,m){return()=>{f();if(m)say(m);save();draw()}}
 function packPanel(){let h=`<h2>Pack</h2><p>${carried().toFixed(1)} of ${capacity()} lb${laden()?'. Overloaded: −2 to checks and slower travel':''}. Gold ${S.gold}.</p>`;
+if(S.fight)return h+'<p class="dim">Combat is active. Equipment changes, storage, and shopping are unavailable; use combat actions for consumables.</p>';
+
 for(const [k,n] of Object.entries(S.inv)){if(!n)continue;const g=GOODS[k];h+=`<h3>${g[0]} ×${n}</h3>`;if(g[3])h+=btn(S.worn[g[3]]==k?'Unequip':`Equip (+${g[5]} ${g[4]})`,act(()=>{if(S.worn[g[3]]==k)delete S.worn[g[3]];else S.worn[g[3]]=k}));if(S.at=='Emberford')h+=btn('Store in your chest',act(()=>{move(S.inv,S.chest,k)}))}
 if(S.at=='Emberford')for(const [k,n] of Object.entries(S.chest))if(n)h+=btn(`Take ${GOODS[k][0]} from chest (${n})`,act(()=>move(S.chest,S.inv,k)));return h}
 function move(a,b,k){a[k]--;b[k]=(b[k]||0)+1;const s=GOODS[k][3];if(s&&!S.inv[k]&&S.worn[s]==k)delete S.worn[s]}
