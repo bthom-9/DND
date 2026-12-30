@@ -16,7 +16,13 @@ def run_viewport(browser, width, height):
     # Bypass the one-time introduction scene; this test targets the in-world modes.
     page.evaluate("S.intro = 1; draft = {}; tab = 'Story'; draw()")
 
-    assert page.locator("[data-hc-mode='explore']").is_visible()
+    initial_mode = page.evaluate("""({
+      tab, intro: S.intro, at: S.at, scene: Array.isArray(draft.scene),
+      npc: !!draft.npc, ask: !!draft.ask,
+      mode: window.HC_SCENE_UI && window.HC_SCENE_UI.mode,
+      screen: document.querySelector('[data-hc-mode]')?.getAttribute('data-hc-mode')
+    })""")
+    assert page.locator("[data-hc-mode='explore']").is_visible(), f"Initial in-world screen should be Explore: {initial_mode}"
     assert page.locator("#list", has_text="Where do you want to go?").is_visible()
     assert page.locator("#list button", has_text="Inn & tavern").is_visible()
     assert page.locator("#list button", has_text="Market").is_visible()
