@@ -10,6 +10,7 @@
   "use strict";
   const ENEMY_DEX = { goblin:2, wolf:2, skeleton:0, bandit:1, orc:1, ogre:-1, golem:-1, king:2 };
   const BONUS_ACTIONS = new Set(["rage", "wind", "Healing Word"]);
+  const REACTION_SPELLS = new Set(["Shield"]);
   const SAVE_ABILITIES = {
     "Burning Hands":1, "Thunderwave":2, "Sacred Flame":1, "Vicious Mockery":5,
     "Poison Spray":2, "Shatter":2, "Moonbeam":2, "Fireball":1,
@@ -138,7 +139,7 @@
       if (!executingEnemy || !env.S || !env.S.fight) return;
       const s=env.S,c=active(s),F=s.fight;
       if (!c) return typeof legacyEnemy==="function" ? legacyEnemy() : undefined;
-      const queued=c.reactionQueued, before=Number(s.hp)||0, boost=queued==="brace"?2:0;
+      const queued=c.reactionQueued, before=Number(s.hp)||0, boost=queued==="shield"?5:(queued==="brace"?2:0);
       if (boost) s.buff=(Number(s.buff)||0)+boost;
       const round=c.round; F.round=round-1;
       try { if (typeof legacyEnemy==="function") legacyEnemy(); }
@@ -146,7 +147,7 @@
         if (boost) s.buff=Math.max(0,(Number(s.buff)||0)-boost);
         if (s.fight && s.fight.combat) s.fight.round=round;
       }
-      if (s.fight && queued) { c.reactionQueued=null; say("Your readied reaction is spent."); }
+      if (s.fight && queued) { c.reactionQueued=null; say(queued==="shield"?"Shield reaction resolves.":"Your readied reaction is spent."); }
       if (s.fight) tickConditions(s,"enemy");
       if (s.fight && c.concentration && Number(s.hp)<before) {
         const damage=before-Number(s.hp), dc=Math.max(10,Math.floor(damage/2));
@@ -204,6 +205,21 @@
       return typeof legacyDying==="function" ? legacyDying() : undefined;
     };
 
+    rules.castReactionSpell=function(s,name) {
+      const c=active(s), sp=data.SP && data.SP[name];
+      if (!c || !sp || !REACTION_SPELLS.has(name)) return false;
+      const known=data.LIST && data.LIST[s.cls] && data.LIST[s.cls].split(",").includes(name);
+      if (!known) { say("That reaction spell is not known to this character."); return false; }
+      const slot=env.slotFor(name);
+      if (!slot) { say("No spell slot remains for "+name+"."); return false; }
+      if (!consume(s,"reaction")) { say("Your reaction has already been used this round."); return false; }
+      s.used=Array.isArray(s.used)?s.used:[0,0,0,0,0];
+      s.used[slot-1]=(s.used[slot-1]||0)+1;
+      c.reactionQueued="shield";
+      emit("combat:spell_cast",{name:name,level:sp[0],slotLevel:slot,kind:"reaction"});
+      say("You cast Shield. +5 AC against the next attack.");
+      return true;
+    };
     const legacyTurn=env.turn;
     const legacyHit=env.hit;
     if (typeof legacyHit==="function") env.hit=function() {
@@ -218,6 +234,7 @@
       const s=env.S,F=s && s.fight;
       if (!F || !active(s)) return typeof legacyTurn==="function" ? legacyTurn(action) : undefined;
       if (Number(s.hp)<=0 || (s.deathSaves && s.deathSaves.stable)) { say("You are unconscious and cannot take actions."); return false; }
+      if (REACTION_SPELLS.has(action)) return rules.castReactionSpell(s,action);
       const resource=BONUS_ACTIONS.has(action)?"bonusAction":"action";
       if (action==="potion" && !(Number(s.potions)>0)) { say("You have no potions."); return false; }
       if (action==="wind" && !(s.cls==="Fighter" && s.wind)) { say("Second Wind is not available."); return false; }
