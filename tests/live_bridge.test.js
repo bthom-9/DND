@@ -161,4 +161,16 @@ test("combatBarHtml, journalBoardsHtml, and settingsPanelHtml render cleanly", (
   assert(sp.includes("Hardcore"));
 });
 
+test("responsive scene layout keeps dungeon and contextual actions visible", () => {
+  const ui = fs.readFileSync(path.join(ROOT, "ui.js"), "utf8");
+  const delve = fs.readFileSync(path.join(ROOT, "dungeon_delve.js"), "utf8");
+  const maps = fs.readFileSync(path.join(ROOT, "maps.js"), "utf8");
+  const faces = fs.readFileSync(path.join(ROOT, "faces.js"), "utf8");
+  assert(ui.includes("hc-scene-grid"), "Story UI must use the responsive scene grid");
+  assert(ui.includes("data-hc-delve") && ui.includes("grid.append(encounter)"), "Dungeon and combat panels must remain visible in the encounter area");
+  assert(ui.includes("grid.append(actions)"), "Current scene choices must be rendered in the visible action panel");
+  assert(delve.includes("data-hc-delve-map") && delve.includes("KNOWN PASSAGES"), "Dungeon map must expose the upgraded accessible map surface");
+  assert(maps.includes("function polishPixelScene") && (maps.match(/polishPixelScene/g) || []).length >= 3, "World and local maps must receive the pixel finishing pass");
+  assert(faces.includes("Final pixel-cluster pass"), "Portraits must include the refined pixel-material pass");
+});
 console.log(`\nAll ${passed} Live Bridge test(s) passed.`);
