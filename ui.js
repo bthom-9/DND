@@ -29,7 +29,7 @@ input,select,textarea{width:100%;min-height:44px}label{display:block;color:var(-
 #list{grid-area:actions;background:#1a241e;border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-content:start}
 #list:empty{display:none}#list .hc-panel-title{grid-column:1/-1;margin:0 0 2px}
 #list button{width:100%;margin:0;text-align:left;min-height:54px;border-radius:10px;background:linear-gradient(135deg,#2a382c,#202a23);border-color:#56634f}
-#list button:hover{border-color:var(--hot);background:linear-gradient(135deg,#384832,#26342a)}
+#list button:hover{border-color:var(--hot);background:linear-gradient(135deg,#384832,#26342a)}\n#top [data-hc-scene-dialogue]{font-size:1.08rem;line-height:1.65;color:#f1e9d5}
 #support{grid-area:support;display:grid;gap:12px}
 #support>section,#support>.life-panel,#support>.exp-card{background:#1a241e;border:1px solid var(--line);border-radius:12px;padding:12px}
 #encounter:empty{display:none}
@@ -116,6 +116,22 @@ function arrange(){
   else if(el.matches('section,.life-panel,.exp-card,[data-hc-boards]'))support.appendChild(el);
   else top.appendChild(el);
  });
+ // Dialogue and choices are explicitly projected into their dedicated panels.
+ // This guards against legacy render wrappers that otherwise leave the scene text detached.
+ if(Array.isArray(draft.scene)){
+  const dialogue=String(draft.scene[0]||"");
+  if(dialogue&&!top.textContent.includes(dialogue)){
+   const p=document.createElement('p');p.dataset.hcSceneDialogue='1';p.textContent=dialogue;top.appendChild(p);
+  }
+  const options=Array.isArray(draft.scene[1])?draft.scene[1]:[];
+  options.forEach((choice)=>{
+   const label=String(choice&&choice[0]||"").trim();
+   if(!label||[...actions.querySelectorAll('button')].some(b=>b.textContent.trim()===label))return;
+   const b=document.createElement('button');b.type='button';b.textContent=label;
+   if(typeof choice[1]==='function')b.onclick=choice[1];
+   actions.appendChild(b);
+  });
+ }
  if(actions.children.length){
   const heading=document.createElement('h3');heading.className='hc-panel-title';heading.textContent=draft.scene?'Choose an approach':(S.fight?'Combat actions':'Available actions');actions.prepend(heading);
  }
