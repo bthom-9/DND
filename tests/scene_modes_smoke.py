@@ -75,6 +75,7 @@ def run_viewport(browser, width, height):
     page.evaluate("delete S.tried[S.at + '|Persuasion|' + S.day]")
     page.locator(".hc-dm-composer input").fill("I try to persuade them to trust me")
     page.locator(".hc-dm-composer button[type='submit']").click()
+    print("DIALOGUE_ACTION_DIAG", page.evaluate("""({ typedLogged: (S.log || []).includes("I try to persuade them to trust me"), triedCount: Object.keys(S.tried || {}).filter(k => k.includes("|Persuasion|")).length, hasResolver: typeof window.doAction === "function", hasComposer: !!document.querySelector("[data-hc-mode=dialogue] .hc-dm-composer"), mode: window.HC_SCENE_UI && window.HC_SCENE_UI.mode })"""))
     assert page.evaluate("!!S.tried && Object.keys(S.tried).some(k => k.includes('|Persuasion|'))"), "Typed dialogue action did not reach the offline DM skill resolver"
     assert page.locator(".hc-dm-composer").is_visible(), "DM composer disappeared during dialogue"
     assert page.locator(".hc-dialogue-portrait").is_visible()
