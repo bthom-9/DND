@@ -119,6 +119,12 @@ test("NPC schedules react to time of day and Storm weather", () => {
   s.time.minute = 23 * 60; // 23:00 Night
   assert.strictEqual(HC.schedules.isShopOpen(s, "rosa"), false);
   assert.strictEqual(HC.schedules.isShopOpen(s, "lio"), true); // Lantern-keeper works night watch
+
+  s.time.minute = 2 * 60; // 02:00 Late night must use the Night routine.
+  const lateNight = HC.schedules.getStatus(s, "rosa");
+  assert.strictEqual(lateNight.phase, "Late night");
+  assert.strictEqual(lateNight.activity, "Banking the hearth fire");
+  assert.strictEqual(lateNight.open, false);
 });
 
 test("NPC-to-NPC friction resolution updates trust for both actors, sets flag, and adds rumour", () => {
