@@ -21,6 +21,20 @@ def run_viewport(browser, width, height):
     assert page.locator("#list button", has_text="Town square").is_visible()
     assert page.locator("#list button", has_text="Speak with").count() == 0
     assert page.locator("#list button", has_text="Look for work").count() == 0
+    assert page.locator("[data-hc-delve-cta]").count() == 0, "Undiscovered dungeons must not offer an entry prompt"
+    assert page.locator("#list button", has_text="Discovered entrance").count() == 0
+
+    # A dungeon entrance becomes available only after a successful local search.
+    page.locator("#list button", has_text="Outskirts").click()
+    assert page.locator("#list button", has_text="Search for a hidden entrance").is_visible()
+    page.evaluate("window.__oldRandom = Math.random; Math.random = () => 0.999")
+    page.locator("#list button", has_text="Search for a hidden entrance").click()
+    page.evaluate("Math.random = window.__oldRandom; delete window.__oldRandom")
+    assert page.evaluate("HC.delve.isEntranceDiscovered(S, S.at)"), "Successful search did not persist dungeon discovery"
+    page.locator("#list button", has_text="Back to areas").click()
+    page.locator("#list button", has_text="Discovered entrance").click()
+    assert page.locator("#list button", has_text="Enter discovered dungeon").is_visible()
+    page.locator("#list button", has_text="Back to areas").click()
 
     # The inn only exposes inn-related actions.
     page.locator("#list button", has_text="Inn & tavern").click()
