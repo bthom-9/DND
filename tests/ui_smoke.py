@@ -54,6 +54,8 @@ def verify_viewport(browser, width, height):
     page.evaluate("HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); save(); draw()")
     assert 'Flooded Sanctum' in page.locator('#bar b').inner_text(), "HUD does not show the active dungeon as the sole current location"
     assert page.evaluate("!HC.delve.currentLocationLabel(S).includes(S.at)"), "Surface location is incorrectly shown as the current location while underground"
+    underground_combat = page.evaluate("fight('wolf', ''); const ok = HC.combatRules.current(S).location.underground; S.fight = null; draw(); ok")
+    assert underground_combat, "The shared combat engine must also start encounters underground"
     assert page.locator("#encounter [data-hc-delve]").is_visible(), "Dungeon panel is not in the encounter area"
     assert page.locator("#encounter [data-hc-delve-map]").is_visible(), "Dungeon map is missing"
     page.get_by_role("button", name="Open menu").click()
