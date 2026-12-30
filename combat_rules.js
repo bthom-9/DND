@@ -21,6 +21,7 @@
   function attach(HC, env) {
     env = env || (typeof window !== "undefined" ? window : globalThis);
     if (!HC) return null;
+    const data = env.HC_COMBAT_DATA || {};
     if (HC.combatRules && HC.combatRules.__sharedRules) return HC.combatRules;
     const say = t => { if (typeof env.say === "function") env.say(t); };
     const emit = (n,p) => { if (HC.bus && HC.bus.emit) HC.bus.emit(n,p); };
@@ -147,7 +148,7 @@
       if (s.fight && queued) { c.reactionQueued=null; say("Your readied reaction is spent."); }
       if (s.fight && c.concentration && Number(s.hp)<before) {
         const damage=before-Number(s.hp), dc=Math.max(10,Math.floor(damage/2));
-        const saves=env.C && env.C[s.cls] && env.C[s.cls][5];
+        const saves=data.C && data.C[s.cls] && data.C[s.cls][5];
         const proficiency=saves && saves.includes(2) && typeof env.prof==="function" ? env.prof() : 0;
         if (roll20()+mod(s.st && s.st[2])+proficiency<dc) { say(c.concentration+" concentration breaks."); c.concentration=null; }
       }
@@ -155,7 +156,7 @@
 
     const legacyFight=env.fight;
     env.fight=function(key,win,boss) {
-      const s=env.S, foe=env.FOES && env.FOES[key];
+      const s=env.S, foe=data.FOES && data.FOES[key];
       if (!s || !foe || s.fight) return typeof legacyFight==="function" ? legacyFight(key,win,boss) : null;
       s.fight={key:key,n:foe[0],hp:foe[1],win:win,round:1};
       s.rage=0; s.buff=0;
@@ -210,10 +211,10 @@
       if (action==="potion" && !(Number(s.potions)>0)) { say("You have no potions."); return false; }
       if (action==="wind" && !(s.cls==="Fighter" && s.wind)) { say("Second Wind is not available."); return false; }
       if (action==="rage" && !(s.cls==="Barbarian" && !s.rage)) { say("Rage is not available."); return false; }
-      if (env.SP && env.SP[action]) {
-        const known=env.LIST && env.LIST[s.cls] && env.LIST[s.cls].split(",").includes(action);
+      if (data.SP && data.SP[action]) {
+        const known=data.LIST && data.LIST[s.cls] && data.LIST[s.cls].split(",").includes(action);
         if (!known) { say("That spell is not known to this character."); return false; }
-        if (env.SP[action][0]>0 && typeof env.slotFor==="function" && !env.slotFor(action)) { say("No spell slot of the required level remains."); return false; }
+        if (data.SP[action][0]>0 && typeof env.slotFor==="function" && !env.slotFor(action)) { say("No spell slot of the required level remains."); return false; }
       }
       if (!consume(s,resource)) { say(resource==="action"?"Your action has already been used this turn.":"Your bonus action has already been used this turn."); return false; }
       return typeof legacyTurn==="function" ? legacyTurn(action) : false;
@@ -232,7 +233,7 @@
       env.slots=function() { return HC.spells && HC.spells.slotsFor ? HC.spells.slotsFor(env.S).slice(0,3) : [0,0,0]; };
     }
     env.slotFor=function(name) {
-      const sp=env.SP && env.SP[name]; if (!sp || sp[0]<=0) return 0;
+      const sp=data.SP && data.SP[name]; if (!sp || sp[0]<=0) return 0;
       const all=HC.spells && HC.spells.slotsFor ? HC.spells.slotsFor(env.S) : env.slots();
       env.S.used=Array.isArray(env.S.used)?env.S.used:[0,0,0,0,0];
       for (let i=sp[0]-1;i<all.length;i++) if ((env.S.used[i]||0)<(all[i]||0)) return i+1;
@@ -240,7 +241,7 @@
     };
 
     env.cast=function(name) {
-      const s=env.S,F=s && s.fight,sp=env.SP && env.SP[name];
+      const s=env.S,F=s && s.fight,sp=data.SP && data.SP[name];
       if (!F || !sp) return false;
       const known=env.LIST && env.LIST[s.cls] && env.LIST[s.cls].split(",").includes(name);
       if (!known) { say("That spell is not known to this character."); return false; }
@@ -252,7 +253,7 @@
         if (!slot) { say("No spell slot of the required level remains."); return false; }
         s.used[slot-1]=(s.used[slot-1]||0)+1;
       }
-      const ability=env.C && env.C[s.cls] ? env.C[s.cls][7] : 5;
+      const ability=data.C && data.C[s.cls] ? data.C[s.cls][7] : 5;
       const castingMod=typeof env.sm==="function"?env.sm(ability):0;
       const extra=Math.max(0,slot-level);
       const tier=level===0?(s.lv>=11?3:s.lv>=5?2:1):1;
@@ -271,7 +272,7 @@
         F.hp=Math.max(0,F.hp-amount); say(name+" hits automatically for "+amount+" damage.");
       } else if (kind==="hit") {
         const natural=roll20(), attack=natural+castingMod+(typeof env.prof==="function"?env.prof():2)+bonus;
-        const ac=Number(F.ac)||(env.FOES && env.FOES[F.key]?env.FOES[F.key][2]:10);
+        const ac=Number(F.ac)||(data.FOES && data.FOES[F.key]?data.FOES[F.key][2]:10);
         if (natural===20 || (natural!==1 && attack>=ac)) {
           const amount=rollDamage(dice*(natural===20?2:1),sides)+bonus;
           F.hp=Math.max(0,F.hp-amount); say(name+" hits for "+amount+" damage"+(natural===20?" (critical).":"."));
@@ -328,7 +329,7 @@
       if (/^(rage|enter rage)$/.test(q)) return env.turn("rage");
       if (/^(second wind|use second wind)$/.test(q)) return env.turn("wind");
       if (/potion|drink.*healing/.test(q)) return env.turn("potion");
-      const spellName=env.SP && Object.keys(env.SP).find(n=>q==="cast "+n.toLowerCase() || q===n.toLowerCase());
+      const spellName=data.SP && Object.keys(data.SP).find(n=>q==="cast "+n.toLowerCase() || q===n.toLowerCase());
       if (spellName) return env.turn(spellName);
       const action=(kind,fn)=>{
         if (!consume(s,"action")) { say("Your action has already been used this turn."); return false; }
