@@ -240,6 +240,8 @@
       c.reactionQueued="shield";
       emit("combat:spell_cast",{name:name,level:sp[0],slotLevel:slot,kind:"reaction"});
       say("You cast Shield. +5 AC against the next attack.");
+      if (typeof env.save==="function") env.save();
+      if (typeof env.draw==="function") env.draw();
       return true;
     };
     const legacyTurn=env.turn;
