@@ -258,7 +258,7 @@ function exploreMode(nodes){
   if(!buckets[selectedArea].length&&!(selectedArea==="market"&&list.querySelector("[data-hc-market]"))&&selectedArea!=="gate")list.appendChild(make("p","dim","Nothing requires your attention here right now."));
  }
  if(enc){enc.hidden=true}
- screenShell("explore",[top,list]);
+ screenShell("explore",[top,list,composer]);
 }
 // Combat supersedes an interrupted conversation; do not restore stale dialogue after the fight.
 function dismissDialogueForCombat(){
