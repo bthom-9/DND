@@ -64,7 +64,7 @@ test("shared combat rules load after gameplay wiring and expose a location-neutr
   const app = html.indexOf('./app.js');
   const rules = html.indexOf('./combat_rules.js');
   assert(app > -1 && rules > app, "combat_rules.js must load after the legacy gameplay functions");
-  assert(html.includes("window.HC_COMBAT_DATA = { FOES, SP, LIST, C }"), "combat data must be exposed to the shared rules module");
+  assert(html.includes("window.HC_COMBAT_DATA = { FOES, SP, LIST, C, d, roll, say, save, prof, sm, check }"), "combat data must be exposed to the shared rules module");
   const engine = fs.readFileSync(path.join(ROOT, "combat_rules.js"), "utf8");
   ["initiative", "bonusAction", "reaction", "endPlayerTurn", "rollDeathSave", "combat:started"].forEach((term) => {
     assert(engine.includes(term), "shared combat rules are missing " + term);
