@@ -30,6 +30,9 @@ def verify_viewport(browser, width, height):
     assert page.evaluate("!HC.delve.currentLocationLabel(S).includes(S.at)"), "Surface location is incorrectly shown as the current location while underground"
     assert page.locator("#encounter [data-hc-delve]").is_visible(), "Dungeon panel is not in the encounter area"
     assert page.locator("#encounter [data-hc-delve-map]").is_visible(), "Dungeon map is missing"
+    page.get_by_role("button", name="Open menu").click()
+    assert page.locator("#side button", has_text="Town").count() == 0, "Town navigation must be unavailable while underground"
+    page.locator("#side button", has_text="Close").click()
 
     page.get_by_role("button", name="Open menu").click()
     page.locator("#side button", has_text="Map").click()
@@ -39,6 +42,8 @@ def verify_viewport(browser, width, height):
     page.locator(".pix canvas").wait_for()
     assert page.locator(".pix canvas").is_visible(), "World map canvas should return after extraction"
     assert "Emberford" in page.locator("#bar b").inner_text(), "HUD should return to the surface location after extraction"
+    page.get_by_role("button", name="Open menu").click()
+    assert page.locator("#side button", has_text="Town").is_visible(), "Town navigation should return after extraction"
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "Horizontal overflow detected"
     assert not errors, errors
     page.close()
