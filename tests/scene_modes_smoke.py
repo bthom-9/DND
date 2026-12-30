@@ -5,6 +5,17 @@ from playwright.sync_api import sync_playwright
 URL = (Path(__file__).resolve().parent.parent / "hollow-crown2.html").as_uri()
 
 
+def dismiss_dialogue(page):
+    # The last response is the safe exit/decline option in the authored scene choices.
+    for _ in range(6):
+        if not page.locator("[data-hc-mode='dialogue']").count():
+            return
+        choices = page.locator("#list button")
+        if not choices.count():
+            return
+        choices.last.click()
+
+
 def run_viewport(browser, width, height):
     page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1)
     errors = []
@@ -14,14 +25,7 @@ def run_viewport(browser, width, height):
     page.locator("#m button", has_text="Roll stats").first.click()
     page.locator("#m button", has_text="Begin adventure").first.click()
     # The adventure may open with an in-world conversation; finish it before testing Explore.
-    if page.locator("[data-hc-mode='dialogue']").count():
-        if page.locator("#list button", has_text="Say goodbye").count():
-            page.locator("#list button", has_text="Say goodbye").click()
-        elif page.locator("#list button", has_text="Refuse").count():
-            page.locator("#list button", has_text="Refuse").click()
-        else:
-            page.locator("#list button").first.click()
-
+    dismiss_dialogue(page)
     assert page.locator("[data-hc-mode='explore']").is_visible()
     assert page.locator("#list", has_text="Where do you want to go?").is_visible()
     assert page.locator("#list button", has_text="Inn & tavern").is_visible()
@@ -75,6 +79,7 @@ def run_viewport(browser, width, height):
     assert page.locator("#list button", has_text="Inn & tavern").count() == 0
 
     page.evaluate("S.fight = null; draft.scene = null; draft.npc = null; draw()")
+    dismiss_dialogue(page)
     assert page.locator("[data-hc-mode='explore']").is_visible()
     assert page.locator("#list", has_text="Where do you want to go?").is_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "Horizontal overflow"
