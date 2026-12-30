@@ -1,0 +1,151 @@
+/* THE HOLLOW CROWN — AAA LIVE BRIDGE TEST SUITE (NON-SPOILER)
+ * Tests live UI wiring, fog-of-war gating, supply-chain pricing, combat bar,
+ * journal boards, settings panel, HTML load order, and service worker caching.
+ */
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const assert = require("assert");
+
+const ROOT = path.resolve(__dirname, "..");
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed++;
+  console.log("  PASS:", name);
+}
+
+function makeHC() {
+  const corePath = require.resolve(path.join(ROOT, "core_engine.js"));
+  delete require.cache[corePath];
+  const HC = require(corePath);
+  require(path.join(ROOT, "phase2_world.js"))(HC);
+  require(path.join(ROOT, "phase3_gameplay.js"))(HC);
+  require(path.join(ROOT, "names.js"))(HC);
+  require(path.join(ROOT, "phase6_progression.js"))(HC);
+  require(path.join(ROOT, "phase7_narrative.js"))(HC);
+  require(path.join(ROOT, "phase8_ux_audio.js"))(HC);
+  require(path.join(ROOT, "content_engine.js"))(HC);
+  require(path.join(ROOT, "aaa_dialogue.js"))(HC);
+  require(path.join(ROOT, "aaa_world_sim.js"))(HC);
+  require(path.join(ROOT, "aaa_presentation.js"))(HC);
+  require(path.join(ROOT, "aaa_live_bridge.js"))(HC);
+  return HC;
+}
+
+console.log("Running Hollow Crown Live Bridge tests...");
+
+test("script load order and UI hooks in hollow-crown2.html, economy.js, talk.js", () => {
+  const html = fs.readFileSync(path.join(ROOT, "hollow-crown2.html"), "utf8");
+  const idxVault = html.indexOf("./content/pack_vault.js");
+  const idxBridge = html.indexOf("./aaa_live_bridge.js");
+  const idxExp = html.indexOf("./world_expansion.js");
+  assert(idxVault > -1 && idxBridge > idxVault && idxBridge < idxExp, "aaa_live_bridge.js must load between pack_vault.js and world_expansion.js");
+  assert(html.includes("HC.live.syncTwists(S)"));
+  assert(html.includes("HC.live.hudStripHtml(S)"));
+  assert(html.includes("HC.live.combatBarHtml(S)"));
+  assert(html.includes("HC.live.journalBoardsHtml(S)"));
+  assert(html.includes("HC.live.settingsPanelHtml(S)"));
+  assert(html.includes("HC.live.isRegionVisible(S,p)"));
+
+  const eco = fs.readFileSync(path.join(ROOT, "economy.js"), "utf8");
+  assert(eco.includes("HC.live.priceMultiplier(S,at)"));
+  assert(eco.includes("Supply strain:"));
+
+  const talk = fs.readFileSync(path.join(ROOT, "talk.js"), "utf8");
+  assert(talk.includes("HC.live.dialogueGreeting(S,name)"));
+  assert(talk.includes("HC.live.syncTwists(S)"));
+});
+
+test("sw.js caches aaa_live_bridge.js at hollow-crown-v33", () => {
+  const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+  assert(/hollow-crown-v(3[3-9]|[4-9][0-9])/.test(sw));
+  assert(sw.includes('"./aaa_live_bridge.js"'));
+});
+
+test("hudStripHtml renders season, realm clock, scar status, and faction control", () => {
+  const HC = makeHC();
+  const s = {
+    day: 30,
+    at: "Emberford",
+    world: { activeEvents: {} },
+    core: { inventory: {}, npcs: {}, flags: {} }
+  };
+  HC.scars.adjust(s, "Emberford", 3);
+  const html = HC.live.hudStripHtml(s);
+  assert(html.includes("Summer"));
+  assert(html.includes("Dormant"));
+  assert(html.includes("Flourishing"));
+  assert(html.includes('data-hc-hud="1"'));
+});
+
+test("fog-of-war hides sealed vault regions until visited or discovered (no spoilers)", () => {
+  const HC = makeHC();
+  const vaultCode = fs.readFileSync(path.join(ROOT, "content", "pack_vault.js"), "utf8");
+  const ctx = {
+    window: { HC },
+    globalThis: null,
+    Buffer,
+    TextDecoder,
+    atob: (b64) => Buffer.from(b64, "base64").toString("binary"),
+    console
+  };
+  ctx.globalThis = ctx;
+  vm.runInNewContext(vaultCode, ctx, { filename: "content/pack_vault.js" });
+
+  const s = { at: "Emberford", seenPlaces: [], core: { inventory: {}, npcs: {}, flags: {} } };
+  assert.strictEqual(HC.live.isRegionVisible(s, "Emberford"), true);
+
+  const vaultNames = Array.from(HC.content.registry.regions.keys());
+  assert(vaultNames.length === 2, "Expected 2 sealed vault regions");
+  // Hidden before discovery
+  assert.strictEqual(HC.live.isRegionVisible(s, vaultNames[0]), false);
+  assert.strictEqual(HC.live.isRegionVisible(s, vaultNames[1]), false);
+  // Visible once discovered flag is set
+  HC.flags.set(s, `discovered:${vaultNames[0]}`, { type: "discovery" });
+  assert.strictEqual(HC.live.isRegionVisible(s, vaultNames[0]), true);
+  assert.strictEqual(HC.live.isRegionVisible(s, vaultNames[1]), false);
+  // Map badge also stays blank when hidden
+  assert.strictEqual(HC.live.mapOverlayBadge(s, vaultNames[1]), "");
+});
+
+test("priceMultiplier reflects supply-chain shortage penalty", () => {
+  const HC = makeHC();
+  const s = {
+    day: 1,
+    world: { activeEvents: { Greyhall: { kind: "bandits" } } },
+    core: { inventory: {}, npcs: {}, flags: {} }
+  };
+  const impacted = HC.supplyChain.propagate(s);
+  assert(impacted.length > 0);
+  const dest = impacted[0].to;
+  assert(HC.live.priceMultiplier(s, dest) > 1.0);
+});
+
+test("combatBarHtml, journalBoardsHtml, and settingsPanelHtml render cleanly", () => {
+  const HC = makeHC();
+  const s = {
+    day: 1,
+    at: "Emberford",
+    shards: [],
+    fight: { key: "bandit", n: "Bandit" },
+    core: { inventory: {}, npcs: {}, flags: {}, settings: {} }
+  };
+  const cb = HC.live.combatBarHtml(s);
+  assert(cb.includes('data-hc-combat="1"'));
+  assert(cb.includes("Guard") && cb.includes("Shove") && cb.includes("Feint"));
+  assert.strictEqual(HC.live.combatBarHtml({}), "");
+
+  const jb = HC.live.journalBoardsHtml(s);
+  assert(jb.includes('data-hc-boards="1"'));
+  assert(jb.includes("Clue Board"));
+
+  const sp = HC.live.settingsPanelHtml(s);
+  assert(sp.includes('data-hc-settings="1"'));
+  assert(sp.includes("Difficulty") && sp.includes("Audio Mixer") && sp.includes("Text Pacing"));
+  assert(sp.includes("Hardcore"));
+});
+
+console.log(`\nAll ${passed} Live Bridge test(s) passed.`);
