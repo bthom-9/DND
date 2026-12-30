@@ -70,7 +70,7 @@ def run_viewport(browser, width, height):
     assert page.locator("#list button", has_text="Look for work").count() == 0
 
     # A conversation that escalates to violence switches to a clean combat-only screen.
-    page.evaluate("S.fight = null; fight('bandit', '');")
+    page.evaluate("S.hp = S.max = 200; S.fight = null; fight('bandit', '');")
     assert page.locator("[data-hc-mode='combat']").is_visible()
     assert page.locator("[data-hc-combat-rules]").is_visible()
     assert page.locator("#list button", has_text="Attack with weapon").is_visible()
