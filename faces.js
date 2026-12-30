@@ -160,6 +160,15 @@ function portrait(name,moodOverride){
  r(0,0,80,2,'#d9a441');r(0,88,80,2,'#d9a441');r(0,0,2,90,'#d9a441');r(78,0,2,90,'#d9a441');
  [[2,2],[74,2],[2,84],[74,84]].forEach(([x,y])=>r(x,y,4,4,'#ffe596'));
 
+ // Final pixel-cluster pass: cloth stitching, hair strands, metal glints and warm rim light.
+ for(let y=72;y<88;y+=4){r(25,y,2,2,hex(cloth,24));r(54,y+1,2,2,hex(cloth,-28));}
+ for(let x=27;x<54;x+=5){r(x,24+(x%3),2,1,hex(hair,28));r(x+1,27+(x%4),1,2,hex(hair,-24));}
+ r(22,30,2,8,hex(skin,20));r(56,31,1,7,hex(skin,-30));
+ r(28,80,24,1,hex(cloth,34));r(30,84,19,1,hex(cloth,-26));
+ if(has('pauldron')||has('helm')){r(13,75,5,1,'#e4d4ae');r(62,74,4,1,'#d5c59d');}
+ // Tiny brass corner pixels echo the portrait frame and keep the sprite crisp at display scale.
+ [[5,5],[70,5],[5,80],[70,80]].forEach(([x,y])=>{r(x,y,3,1,'#f4d58b');r(x,y+1,1,2,'#8b6630')});
+
  c.setAttribute('role','img');c.setAttribute('aria-label','Portrait of '+name);
  return c;
 }
