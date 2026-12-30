@@ -50,12 +50,12 @@ def run_viewport(browser, width, height):
     assert page.locator("#list button", has_text="Speak with").is_visible()
     assert page.locator("#list button", has_text="Look for work").is_visible()
     assert page.locator("#list button", has_text="Rest at the inn").count() == 0
-    page.locator("#list button", has_text="Speak with").click()
+    page.locator("#list button", has_text="Look for work").click()
 
     assert page.locator("[data-hc-mode='dialogue']").is_visible()
     assert page.locator(".hc-dialogue-portrait").is_visible()
     assert page.locator(".hc-dialogue-text").is_visible()
-    assert page.locator("#list button", has_text="Say goodbye").is_visible()
+    assert page.locator("#list button", has_text="Ask what happened").is_visible()
     assert page.locator("#list button", has_text="Inn & tavern").count() == 0
     assert page.locator("#list button", has_text="Look for work").count() == 0
 
