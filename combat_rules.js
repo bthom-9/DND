@@ -146,6 +146,7 @@
         if (s.fight && s.fight.combat) s.fight.round=round;
       }
       if (s.fight && queued) { c.reactionQueued=null; say("Your readied reaction is spent."); }
+      if (s.fight) tickConditions(s,"enemy");
       if (s.fight && c.concentration && Number(s.hp)<before) {
         const damage=before-Number(s.hp), dc=Math.max(10,Math.floor(damage/2));
         const saves=data.C && data.C[s.cls] && data.C[s.cls][5];
@@ -165,7 +166,7 @@
       const c=start(s,{enemyKey:key});
       if (c.order[0].id==="enemy") {
         executingEnemy=true; try { env.enemy(); } finally { executingEnemy=false; }
-        if (s.fight) { s.fight.round=1; c.currentActor="hero"; resetResources(c); if (s.hp<=0) rules.rollDeathSave(s); }
+        if (s.fight) { s.fight.round=1; c.currentActor="hero"; resetResources(c); if (s.hp<=0) { rules.rollDeathSave(s); c.deathSaveRolled=true; } }
       } else { c.currentActor="hero"; s.fight.round=1; }
       emit("combat:turn_started",{actor:"hero",round:c.round,resources:Object.assign({},c.resources)});
       if (typeof env.save==="function") env.save();
@@ -298,7 +299,7 @@
       if (!c || !s.fight) return html;
       const status=n=>c.resources[n]?"Available":"Used";
       const death=Number(s.hp)<=0?"<p><b>Unconscious</b> · Death saves "+(s.deathSaves?s.deathSaves.successes+"/3 successes, "+s.deathSaves.failures+"/3 failures":"pending")+"</p>":"";
-      const reaction=c.resources.reaction?"Ready a brace reaction (+2 AC vs. next attack)":"Reaction used";
+      const reaction=c.resources.reaction?"Ready a brace reaction (+2 AC, house rule)":"Reaction used";
       return html+"<section data-hc-combat-rules=\"1\" class=\"life-panel\"><h3>Combat · Round "+c.round+"</h3><p>Initiative: "+c.order.map(a=>a.name+" "+a.initiative).join(" · ")+"</p><p>Action: "+status("action")+" · Bonus action: "+status("bonusAction")+" · Reaction: "+status("reaction")+" · Movement: "+c.resources.movement+" ft</p>"+death+"<p><button type=\"button\" "+(c.resources.reaction?"":"disabled")+" onclick=\"HC.combatRules.useReaction(S,'brace');if(typeof save==='function')save();if(typeof draw==='function')draw()\">"+reaction+"</button> <button type=\"button\" onclick=\"HC.combatRules.endPlayerTurn(S);if(typeof save==='function')save();if(typeof draw==='function')draw()\">End turn</button></p></section>";
     };
 
