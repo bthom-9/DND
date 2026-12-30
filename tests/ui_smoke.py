@@ -38,6 +38,8 @@ def verify_viewport(browser, width, height):
         fight('wolf', '');
     """)
     assert page.locator("[data-hc-combat-rules]").is_visible(), "Shared combat rules panel is missing"
+    page.evaluate("tab = 'Hero'; draw()")
+    assert page.locator("[data-hc-combat-rules]").is_visible(), "Combat must remain the active scene when other tabs are requested"
     combat = page.evaluate("({ order: HC.combatRules.current(S).order.map(x => x.id), round: HC.combatRules.current(S).round })")
     assert combat["order"][0] == "hero", f"Initiative order was not established: {combat}"
     page.evaluate("acts[0]()")
