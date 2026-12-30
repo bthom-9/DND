@@ -50,6 +50,19 @@ const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.classNa
 const isDelving=()=>!!(S&&S.core&&S.core.delve&&S.core.delve.active);
 const isTown=()=>!!(S&&(S.at==="Emberford"||(typeof CITY!=="undefined"&&!!CITY[S.at])||(typeof SECRET!=="undefined"&&!!SECRET[S.at])));
 const currentPlace=()=>isDelving()&&window.HC&&HC.delve&&HC.delve.currentLocationLabel?HC.delve.currentLocationLabel(S):S.at;
+const AREA_LABELS={inn:"Inn & Tavern",market:"Market",square:"Town Square",outskirts:"Outskirts",gate:"Town Gate",entrance:"Dungeon Entrance"};
+function locationBannerLabel(){
+ if(isDelving())return String(currentPlace()||"Underground");
+ const place=String((S&&S.at)||"Unknown location");
+ const subarea=AREA_LABELS[selectedArea];
+ return subarea?place+" — "+subarea:place;
+}
+function syncLocationBanner(){
+ const title=document.querySelector("#bar b");
+ if(!title||!S)return;
+ const armor=typeof ac==="function"?ac():"—";
+ title.textContent=locationBannerLabel()+" · "+S.hp+"/"+S.max+" HP · AC "+armor+" · "+S.gold+" gp";
+}
 function collect(id){const el=$(id);return el?[...el.querySelectorAll("button")]:[]}
 function category(label){
  const t=String(label||"").trim(),low=t.toLowerCase();
@@ -252,14 +265,17 @@ window.draw=function(){
  if(S.fight&&tab!=="Story")tab="Story";
  // An active delve is the current scene, even if a stale or previous tab is selected.
  // Keep its Explore/Dialogue shell mounted rather than returning to the legacy tab layout.
- if(tab!=="Story"&&!isDelving()){setMenuVisibility("explore");return}
- const nodes=panelNodes();if(!nodes.top||!nodes.list)return;
- if(S.fight){
-  nodes._combatButtons=[...nodes.list.querySelectorAll("button")];
-  combatMode(nodes);
- }else if(Array.isArray(draft.scene)&&!draft.ask){
-  dialogueMode(nodes);
- }else exploreMode(nodes);
+ if(tab!=="Story"&&!isDelving()){setMenuVisibility("explore");syncLocationBanner();return}
+ const nodes=panelNodes();
+ if(nodes.top&&nodes.list){
+  if(S.fight){
+   nodes._combatButtons=[...nodes.list.querySelectorAll("button")];
+   combatMode(nodes);
+  }else if(Array.isArray(draft.scene)&&!draft.ask){
+   dialogueMode(nodes);
+  }else exploreMode(nodes);
+ }
+ syncLocationBanner();
 };
 window.HC_SCENE_UI={version:1,get mode(){return S&&S.fight?"combat":Array.isArray(draft.scene)&&!draft.ask?"dialogue":"explore"},get area(){return selectedArea}};
 window.draw();
