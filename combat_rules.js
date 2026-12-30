@@ -22,6 +22,7 @@
     env = env || (typeof window !== "undefined" ? window : globalThis);
     if (!HC) return null;
     const data = env.HC_COMBAT_DATA || {};
+    ["d","roll","say","save","prof","sm","check"].forEach(k => { if (typeof env[k] !== "function" && typeof data[k] === "function") env[k] = data[k]; });
     if (HC.combatRules && HC.combatRules.__sharedRules) return HC.combatRules;
     const say = t => { if (typeof env.say === "function") env.say(t); };
     const emit = (n,p) => { if (HC.bus && HC.bus.emit) HC.bus.emit(n,p); };
