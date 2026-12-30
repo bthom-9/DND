@@ -540,6 +540,11 @@
         win: `delve:${room.id}`,
         darknessPenalty: Boolean(s.core && s.core.delve && s.core.delve.inDarkness)
       };
+      // Dungeon encounters enter the same initiative/action-economy lifecycle
+      // as every other encounter; the dungeon only supplies encounter context.
+      if (HC.combatRules && typeof HC.combatRules.beginEncounter === "function") {
+        HC.combatRules.beginEncounter(s,{enemyKey:s.fight.key,enemyDex:isBoss?1:2});
+      }
       return s.fight;
     }
 
