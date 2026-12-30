@@ -543,7 +543,11 @@
       // Dungeon encounters enter the same initiative/action-economy lifecycle
       // as every other encounter; the dungeon only supplies encounter context.
       if (HC.combatRules && typeof HC.combatRules.beginEncounter === "function") {
-        HC.combatRules.beginEncounter(s,{enemyKey:s.fight.key,enemyDex:isBoss?1:2});
+        HC.combatRules.beginEncounter(s,{
+          enemyKey:s.fight.key,
+          enemyDex:isBoss?1:2,
+          enemyStats:[room.foeName,s.fight.hp,s.fight.ac,s.fight.atk,1,6,0,isBoss?220:65]
+        });
       }
       return s.fight;
     }
