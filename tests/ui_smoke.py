@@ -77,6 +77,21 @@ def verify_viewport(browser, width, height):
     assert spell_economy["actionResult"] == {"action": False, "level3SlotsUsed": 1}, f"Spell action/slot accounting failed: {spell_economy}"
     assert spell_economy["reactionResult"] == {"reaction": False, "level1SlotsUsed": 1, "queued": "shield"}, f"Shield reaction/slot accounting failed: {spell_economy}"
     assert spell_economy["deathResult"] == {"hp": 1, "deathSaves": None}, f"Natural 20 death save did not restore 1 HP: {spell_economy}"
+    aliases = page.evaluate("""(() => {
+      const old = window.d;
+      const rolls = [20, 20, 20, 20, 20];
+      window.d = (n) => n === 20 ? (rolls.shift() || 20) : 1;
+      S.fight = null; S.cls = 'Wizard'; S.pal = '';
+      fight('wolf', ''); S.fight.hp = 100;
+      doAction('sprint', 'sprint');
+      const sprint = { action: HC.combatRules.current(S).resources.action, movement: HC.combatRules.current(S).resources.movement };
+      doAction('withdraw', 'withdraw');
+      const withdraw = { action: HC.combatRules.current(S).resources.action, disengaged: !!S.fight.disengaged };
+      S.fight = null; window.d = old; draw();
+      return { sprint, withdraw };
+    })()""")
+    assert aliases["sprint"] == {"action": False, "movement": 60}, f"Sprint alias bypassed or mischarged the action economy: {aliases}"
+    assert aliases["withdraw"] == {"action": False, "disengaged": False}, f"Withdraw alias bypassed the spent action: {aliases}"
     page.evaluate("S.fight = null; S.hp = S.max; S.dead = 0; S.buff = 0; S.deathSaves = null; window.d = window.__oldCombatD; delete window.__oldCombatD; draw()")
 
     companion = page.evaluate("""
