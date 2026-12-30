@@ -115,7 +115,7 @@ def verify_viewport(browser, width, height):
     assert page.evaluate("!HC.delve.currentLocationLabel(S).includes(S.at)"), "Surface location is incorrectly shown as the current location while underground"
     underground_combat = page.evaluate("""(() => {
         const old = window.d;
-        const rolls = [1, 20, 1, 1, 1];
+        const rolls = [1, 20, 20, 1, 1];
         window.d = (n) => n === 20 ? (rolls.shift() || 1) : 1;
         S.st[1] = 18;
         HC.delve.startCombatEncounter(S, { kind: 'boss', foeName: 'Test delve foe', id: 'ui-test-room' });
