@@ -29,7 +29,8 @@ def verify_viewport(browser, width, height):
     assert page.locator("#encounter [data-hc-delve]").is_visible(), "Dungeon panel is not in the encounter area"
     assert page.locator("#encounter [data-hc-delve-map]").is_visible(), "Dungeon map is missing"
 
-    page.locator("#n button", has_text="Map").click()
+    page.get_by_role("button", name="Open menu").click()
+    page.locator("#side button", has_text="Map").click()
     page.locator(".pix canvas").wait_for()
     assert page.locator(".pix canvas").is_visible(), "World map canvas is not visible"
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "Horizontal overflow detected"
