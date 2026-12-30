@@ -79,11 +79,15 @@ test("Multi-day route travel invokes each daily world simulation tick", () => {
   s.time.minute = 1200;
   s.day = 1;
   const ticks = [];
+  const suppliedTicks = [];
   HC.bus.on("world:day_ticked", (event) => ticks.push(event.day));
 
-  const res = HC.travel.execute(s, "Greyhall", "cautious");
+  const res = HC.travel.execute(s, "Greyhall", "cautious", {
+    onDay: (day) => suppliedTicks.push(day)
+  });
   assert.strictEqual(res.timeSummary.daysPassed, 1);
   assert.deepStrictEqual(ticks, [2]);
+  assert.deepStrictEqual(suppliedTicks, [2], "Caller day hooks must still run after world simulation.");
   assert.strictEqual(s.world.lastDay, 2);
 });
 
