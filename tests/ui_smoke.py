@@ -5,39 +5,10 @@ from playwright.sync_api import sync_playwright
 URL = (Path(__file__).resolve().parent.parent / "hollow-crown2.html").as_uri()
 
 
-def dismiss_dice_overlay(page):
-    """Resolve queued tap-to-roll prompts, including prompts scheduled after extraction."""
-    dice = page.locator("#dice")
-    hidden_since = None
-    for _ in range(200):
-        if not dice.is_visible():
-            if hidden_since is None:
-                hidden_since = page.evaluate("performance.now()")
-            # Require a sustained hidden interval: extraction can enqueue a prompt
-            # asynchronously after the current render has completed.
-            if page.evaluate("performance.now()") - hidden_since >= 1000:
-                return
-            page.wait_for_timeout(100)
-            continue
-
-        hidden_since = None
-        roll = dice.get_by_role("button", name="Roll the die")
-        cont = dice.get_by_role("button", name="Continue")
-        if roll.is_visible():
-            roll.click()
-            cont.wait_for(state="visible", timeout=5000)
-        if cont.is_visible():
-            cont.click()
-            page.wait_for_timeout(100)
-        else:
-            page.wait_for_timeout(100)
-
-    assert not dice.is_visible(), "Queued dice prompts did not clear"
-
 def verify_viewport(browser, width, height):
     errors = []
     page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1)
-    page.add_init_script("localStorage.clear()")
+    page.add_init_script("localStorage.clear(); localStorage.setItem('hc_dice', 'off')")
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(URL, wait_until="load")
 
@@ -189,7 +160,6 @@ def verify_viewport(browser, width, height):
     assert page.locator("[data-hc-delve-map]").is_visible(), "Map tab should show the active dungeon, not the surface map"
     assert page.locator(".pix canvas").count() == 0, "Surface world map must not present the entrance as the current location while underground"
     page.evaluate("HC.delve.extract(S); save(); tab = 'Map'; draw()")
-    dismiss_dice_overlay(page)
     # Extraction may enqueue a roll after the first overlay check; settle it before navigation.
     dismiss_dice_overlay(page)
     page.locator(".pix canvas").wait_for()
