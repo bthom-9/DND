@@ -57,6 +57,7 @@ def verify_viewport(browser, width, height):
     page.evaluate("turn('potion')")
     assert page.evaluate("S.potions === 0 && HC.combatRules.current(S).resources.action === false"), "Using a potion must consume the action"
     spell_economy = page.evaluate("""
+      (() => {
         const old = window.d; window.d = () => 20;
         S.fight = null; S.cls = 'Wizard'; S.lv = 5; S.st = [10, 14, 10, 16, 10, 10];
         S.used = [0, 0, 0, 0, 0]; S.hp = S.max; S.deathSaves = null;
@@ -71,6 +72,7 @@ def verify_viewport(browser, width, height):
         const deathResult = { hp: S.hp, deathSaves: S.deathSaves };
         S.fight = null; window.d = old; draw();
         return { actionResult, reactionResult, deathResult };
+      })()
     """)
     assert spell_economy["actionResult"] == {"action": False, "level3SlotsUsed": 1}, f"Spell action/slot accounting failed: {spell_economy}"
     assert spell_economy["reactionResult"] == {"reaction": False, "level1SlotsUsed": 1, "queued": "shield"}, f"Shield reaction/slot accounting failed: {spell_economy}"
