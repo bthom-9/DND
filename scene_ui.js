@@ -110,6 +110,7 @@ function panelNodes(){
 }
 function dialogueMode(nodes){
  const {top,list,composer}=nodes;if(!top||!list)return;
+ if(composer)composer.remove();
  if(typeof top.onclick==="function")top.click();
  const source=Array.isArray(draft.scene)?draft.scene:[String(draft.scene||""),[]];
  const line=String(source[0]||"");
@@ -131,6 +132,7 @@ function dialogueMode(nodes){
 }
 function combatMode(nodes){
  const {top,list,enc,support,composer}=nodes;if(!top||!list)return;
+ if(composer)composer.remove();
  const F=S.fight||{},enemy=String(F.n||F.key||"Opponent"),foeData=window.HC_COMBAT_DATA&&window.HC_COMBAT_DATA.FOES&&window.HC_COMBAT_DATA.FOES[F.key],maxEnemy=Math.max(1,Number(F.top)||(foeData&&Number(foeData[1]))||Number(F.hp)||1),enemyHp=Math.max(0,Number(F.hp)||0);
  const head=make("div","hc-combat-head");
  const h=make("h2","",enemy);const hp=make("div","hc-combat-hp",enemyHp+" / "+maxEnemy+" HP");head.append(h,hp);
