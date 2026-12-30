@@ -51,11 +51,30 @@ for(const [sx,sy] of [[300,250],[240,90],[330,320]]){let x=sx,y=sy;for(let i=0;i
 for(let y=8;y<385;y+=11)for(let x=8;x<360;x+=11){const px=x+R()*7,py=y+R()*7,h=height(px,py),b=biome(px,py);if(h<.4||places.some(p=>Math.hypot(px-XY[p][0],py-XY[p][1])<22))continue;
 if(h>.73||(b=='rock'&&R()<.3))mount(r,px,py-8,12+(h*10|0),h>.77);else if(b=='forest')pine(r,px,py,'#2c6a34');else if(b=='swamp'&&R()<.5)oak(r,px,py,'#54693a');else if(b=='crystal'&&R()<.5)crystal(r,px,py,9,'#9a86d4');else if(b=='ash'&&R()<.3)mount(r,px,py,8);else if(R()<.11)oak(r,px,py,'#4a8a34')}
 ground={c,key:S.hid.join()};return c}
+// Deterministic pixel finishing pass: clustered highlights, atmospheric depth and edge falloff.
+function polishPixelScene(r,w,h,seed,accent){
+ const R=rand(seed+'|pixel-finish');
+ for(let y=4;y<h;y+=8)r(0,y,w,1,'#07100d18');
+ const lx=w*.52,ly=h*.42;
+ for(let i=0;i<520;i++){
+  const x=R()*w,y=R()*h,dx=(x-lx)/(w*.62),dy=(y-ly)/(h*.68),fall=1-(dx*dx+dy*dy);
+  if(fall>0.12&&R()<fall*.22)r(x,y,2,2,accent+'38');
+  else if(R()<.08)r(x,y,2,2,'#e8d7a022');
+ }
+ for(let i=0;i<10;i++){
+  const a=Math.max(5,30-i*2);
+  r(0,i*2,w,1,'#07100d'+a.toString(16).padStart(2,'0'));
+  r(0,h-1-i*2,w,1,'#07100d'+a.toString(16).padStart(2,'0'));
+  r(i*2,0,1,h,'#07100d'+a.toString(16).padStart(2,'0'));
+  r(w-1-i*2,0,1,h,'#07100d'+a.toString(16).padStart(2,'0'));
+ }
+ for(let i=0;i<34;i++){const x=R()*w|0,y=R()*h|0;if(R()>.55)r(x,y,2,1,accent+'77')}
+}
 function world(){const [c,r]=canvas(370,400);c.getContext('2d').drawImage(terrain(),0,0);const places=Object.keys(PLACES).filter(shown);
 ROADS.filter(x=>x.every(shown)).forEach(([a,b])=>{const [x,y]=XY[a],[u,v]=XY[b],n=Math.hypot(u-x,v-y);for(let i=0;i<n;i+=2){const w=Math.sin(i/n*Math.PI*3)*4,px=x+(u-x)*i/n+w*(v-y)/n,py=y+(v-y)*i/n-w*(u-x)/n;r(px,py+1,4,3,'#4f3a20');r(px,py,3,2,i%8<4?'#f0d79a':'#d6be80')}});
 POI.forEach(p=>sprite(r,p[3],p[1],p[2]));
 places.forEach(p=>{const [x,y]=XY[p];if(p=='Ashen Spire'){oval(r,x,y+8,20,6,'#00000066');for(let i=0;i<44;i++)r(x-2-i/6,y-36+i,5+i/3,1,i%7?'#241a22':'#4a3744');r(x-2,y-40,4,6,'#ff6a3d')}else if(p=='Aeralis'){oval(r,x,y+20,16,4,'#00000055');for(let i=0;i<10;i++)r(x-18+i*2,y+i,36-i*4,1,'#7a6a58');home(r,x-9,y-18,18,'#c98a2b','#f4ecd8')}else{home(r,x-22,y-8,17,'#7a3b22','#e9d9b0');home(r,x+5,y-6,17,'#345a7a','#e9d9b0');home(r,x-10,y-18,21,p==S.at?'#e4432f':'#8a5a2b','#f1e4c0')}});
-places.forEach(p=>drawWorldEventBadge(r,p,XY[p][0],XY[p][1]));const [hx,hy]=XY[S.at];r(hx-1,hy-38,2,20,'#2b1d0e');r(hx+1,hy-38,13,8,'#e4432f');r(hx+1,hy-30,9,2,'#a82a1c');drawWeatherFX(r,370,400,S.at);drawCompass(r,344,366);drawFrameCorners(r,370,400);
+places.forEach(p=>drawWorldEventBadge(r,p,XY[p][0],XY[p][1]));const [hx,hy]=XY[S.at];r(hx-1,hy-38,2,20,'#2b1d0e');r(hx+1,hy-38,13,8,'#e4432f');r(hx+1,hy-30,9,2,'#a82a1c');drawWeatherFX(r,370,400,S.at);polishPixelScene(r,370,400,S.at+'|world',COL[BIOME[S.at]||'grass'][1]);drawCompass(r,344,366);drawFrameCorners(r,370,400);
 const box=frame(c);POI.forEach(([name,x,y,,at,text])=>pin(box,'?',x,y+4,370,400,()=>visit(name,at,text),S.at!=at));
 places.forEach(p=>{const [x,y]=XY[p],path=p==S.at?[]:route(p);pin(box,p==S.at?'★ '+p:p,x,y+22,370,400,()=>choose(p,path),p!=S.at&&path?.length!=1)});return box}
 function visit(name,at,text){S.poi??=[];if(S.poi.includes(name))plan=`${name}: ${text} You have explored it.`;else if(S.fight)plan='Finish the fight first.';else if(S.at!=at)plan=`${name}: something worth a look. You can reach it from ${at}.`;else{S.poi.push(name);if(typeof advanceWorldTime=='function')advanceWorldTime(120,'');const found=d(20)+sm(4)>=11,g=found?roll(3,10):0;S.gold+=g;xp(found?100:50);note(`Explored the ${name}. ${text}`);plan=`${name}: ${text}${found?` You also find ${g} gold.`:''}`;save()}draw()}
@@ -87,7 +106,7 @@ else{sprite(r,'tower',196,52);for(let x=110;x<146;x+=8)r(x,30,3,44,'#8a6230')}
 const inn=!!FOLK[at],spots=[[inn?'Inn':'Camp',48,36,'#8a3b22',()=>use(/long rest|at the inn|at an inn/i,()=>window.doAction('make camp','make camp'))],['People',224,36,'#2f7a55',()=>use(/^Speak with/)],['Work',48,160,'#8a6a22',()=>use(/look for work|side quest|chapter/i)],['Explore',224,160,'#4a4a72',()=>use(/search|explore/i,()=>window.doAction('i look around','look around'))]];
 const box=frame(c);spots.forEach(([n,x,y,roof,f])=>{street(x-4,y+30,56,9);home(r,x,y,46,roof,'#efe0b8');pin(box,n,x+23,y+50,320,260,f,0)});
 if(inn){r(102,96,34,5,'#e4432f');for(let i=0;i<34;i+=8)r(102+i,101,4,5,'#f4ecd8');r(104,106,30,10,'#8a6230');for(let i=0;i<4;i++)oval(r,108+i*7,105,3,2,['#e4432f','#f0c24a','#6ab04c'][i%3]);pin(box,'Market',119,122,320,260,()=>{tab='Town';msg=[];draw();scrollTo(0,0)},0)}
-const ph=(window.HC&&HC.time)?HC.time.phase(S):'Morning';if(ph=='Dusk'||ph=='Evening'||ph=='Night'||ph=='Late night'){r(0,0,320,260,'#12183044');[[71,62],[247,62],[71,186],[247,186],[119,108],[161,131]].forEach(([lx,ly])=>oval(r,lx,ly,26,18,'#ffcf6b33'));}spots.forEach(([,sx,sy])=>{for(let k=0;k<3;k++)oval(r,sx+40+k*4,sy-2-k*5,3+k,2,'#f0f0f055')});drawWeatherFX(r,320,260,S.at+'local');drawFrameCorners(r,320,260);pin(box,'World map',160,200,320,260,()=>{view='world';draw()});return box}
+const ph=(window.HC&&HC.time)?HC.time.phase(S):'Morning';if(ph=='Dusk'||ph=='Evening'||ph=='Night'||ph=='Late night'){r(0,0,320,260,'#12183044');[[71,62],[247,62],[71,186],[247,186],[119,108],[161,131]].forEach(([lx,ly])=>oval(r,lx,ly,26,18,'#ffcf6b33'));}spots.forEach(([,sx,sy])=>{for(let k=0;k<3;k++)oval(r,sx+40+k*4,sy-2-k*5,3+k,2,'#f0f0f055')});drawWeatherFX(r,320,260,S.at+'local');polishPixelScene(r,320,260,S.at+'|local',COL[b][1]);drawFrameCorners(r,320,260);pin(box,'World map',160,200,320,260,()=>{view='world';draw()});return box}
 let view='world';
 const prev=draw;draw=function(){prev();if(!S||tab!='Map')return;const m=$('m');m.querySelectorAll('svg').forEach(x=>x.remove());[...m.children].forEach(x=>{if(/Tap a gold|Map of the realm/.test(x.textContent))x.remove()});
 const head=document.createElement('div');head.innerHTML=`<h2>${view=='world'?'The realm':S.at}</h2>`;
