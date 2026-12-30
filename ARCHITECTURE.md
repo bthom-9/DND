@@ -17,7 +17,7 @@ Owns the runtime backbone, offline reliability, and spoiler-free content loading
 Owns every risk/reward fight, tactical action, and subterranean expedition.
 - **Core turn-based combat** (`combat_rules.js`, `economy.js`, `phase3_gameplay.js`): Shared location-independent initiative, turn order, action/bonus-action/reaction economy, spell-slot and spell resolution, item actions, conditions, concentration checks, death saves, AI archetypes, and mercy/spare flags.
 - **Tactical action bar** (`aaa_live_bridge.js`): Live **Guard / Shove / Feint** buttons and unlocked class milestone triggers inside `S.fight`.
-- **Dungeon delve engine** (`dungeon_delve.js`): Seeded branching DAG maps, 4 biomes, SVG fog-of-war map, **Light / Noise / Unbanked Haul** tension, safe extraction & flee penalties.
+- **Dungeon delve engine** (`dungeon_delve.js`): Seeded branching DAG maps, 4 biomes, SVG fog-of-war map, **Light / Noise / Unbanked Haul** tension, safe extraction & flee penalties; local Wisdom searches persist discovered entrances and gate entry prompts until known.
 - **Delver’s multitool & puzzles** (`dungeon_delve.js`): Torch, Lockpick, Crowbar, Chalk, Rope with stat-backed checks, tool combos, and 4 bespoke puzzle archetypes (*Sunken Flagstones*, *Brass Glyph Dial*, *Counterweight Valves*, *Sooted Mirrors*).
 - **Boss phases & stalking patrol AI** (`dungeon_delve.js`): BFS patrol hunter, Hide/Block Passage counterplay, 2nd-phase boss escalations, biome relics, and `clearedDelves` memory.
 
