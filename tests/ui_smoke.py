@@ -27,7 +27,7 @@ def verify_viewport(browser, width, height):
 
     # Shared combat rules: initiative, independent action/bonus/reaction resources, and explicit turn end.
     page.evaluate("""
-        const oldD = window.d;
+        window.__oldCombatD = window.d;
         window.__combatRolls = [20, 1, 10, 1, 1];
         window.d = (n) => n === 20 ? (window.__combatRolls.shift() || 10) : 1;
         draft.scene = null; draft.ask = null; tab = 'Story';
@@ -52,7 +52,21 @@ def verify_viewport(browser, width, height):
     page.evaluate("HC.combatRules.endPlayerTurn(S); save(); draw()")
     next_turn = page.evaluate("({ round: HC.combatRules.current(S).round, action: HC.combatRules.current(S).resources.action, bonus: HC.combatRules.current(S).resources.bonusAction, reaction: HC.combatRules.current(S).resources.reaction })")
     assert next_turn == {"round": 2, "action": True, "bonus": True, "reaction": True}, f"Turn resources did not refresh correctly: {next_turn}"
-    page.evaluate("S.fight = null; S.hp = S.max; S.dead = 0; S.buff = 0; S.deathSaves = null; window.d = oldD; draw()")
+    spell_economy = page.evaluate("""
+        const old = window.d; window.d = () => 20;
+        S.fight = null; S.cls = 'Wizard'; S.lv = 5; S.st = [10, 14, 10, 16, 10, 10];
+        S.used = [0, 0, 0, 0, 0]; S.hp = S.max; S.deathSaves = null;
+        fight('wolf', ''); S.fight.hp = 100;
+        turn('Fireball');
+        const actionResult = { action: HC.combatRules.current(S).resources.action, level3SlotsUsed: S.used[2] };
+        turn('Shield');
+        const reactionResult = { reaction: HC.combatRules.current(S).resources.reaction, level1SlotsUsed: S.used[0], queued: HC.combatRules.current(S).reactionQueued };
+        S.fight = null; window.d = old; draw();
+        return { actionResult, reactionResult };
+    """)
+    assert spell_economy["actionResult"] == {"action": False, "level3SlotsUsed": 1}, f"Spell action/slot accounting failed: {spell_economy}"
+    assert spell_economy["reactionResult"] == {"reaction": False, "level1SlotsUsed": 1, "queued": "shield"}, f"Shield reaction/slot accounting failed: {spell_economy}"
+    page.evaluate("S.fight = null; S.hp = S.max; S.dead = 0; S.buff = 0; S.deathSaves = null; window.d = window.__oldCombatD; delete window.__oldCombatD; draw()")
 
     page.evaluate("HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); save(); draw()")
     assert 'Flooded Sanctum' in page.locator('#bar b').inner_text(), "HUD does not show the active dungeon as the sole current location"
