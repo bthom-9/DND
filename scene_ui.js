@@ -133,25 +133,34 @@ function areaButton(parent,key,label,description){
 }
 function exploreMode(nodes){
  const {top,list,enc}=nodes;if(!top||!list)return;
- if(areaPlace!==S.at){areaPlace=S.at;selectedArea=null}
+ const delving=isDelving();
+ if(areaPlace!==S.at||wasDelving!==delving){areaPlace=S.at;selectedArea=null}
+ wasDelving=delving;
  const buttons=collect("list").filter(b=>b.textContent.trim()&&!b.disabled);
  const buckets={inn:[],market:[],square:[],outskirts:[],gate:[]};
  buttons.forEach(b=>{const key=category(b.textContent);buckets[key].push(b)});
  const cta=enc&&enc.querySelector("[data-hc-delve-cta]");
- const delving=isDelving();
- let encounter=enc;
- if(!encounter){encounter=make("section");encounter.id="encounter"}
  let delvePanel=$("m").querySelector("[data-hc-delve]");
  if(delving&&!delvePanel&&window.HC&&HC.delve&&typeof HC.delve.renderPanelHtml==="function"){
-  const holder=document.createElement("div");holder.innerHTML=HC.delve.renderPanelHtml(S);delvePanel=holder.querySelector("[data-hc-delve]");
+  const holder=document.createElement("div");
+  holder.innerHTML=HC.delve.renderPanelHtml(S);
+  delvePanel=holder.querySelector("[data-hc-delve]");
  }
- if(delvePanel&&!encounter.contains(delvePanel))encounter.appendChild(delvePanel);
- const hasDelvePanel=!!delvePanel;
- if(delving||hasDelvePanel){
-  const roomActions=buttons;
+ if(delving||delvePanel){
+  const encounter=enc||make("section");
+  encounter.id="encounter";
+  encounter.hidden=false;
+  encounter.style.display="block";
+  encounter.removeAttribute("hidden");
+  if(delvePanel){
+   delvePanel.hidden=false;
+   delvePanel.style.display="block";
+   delvePanel.removeAttribute("hidden");
+   if(!encounter.contains(delvePanel))encounter.replaceChildren(delvePanel);
+  }
+  const roomActions=buttons.filter(b=>!delvePanel||!delvePanel.contains(b));
   list.replaceChildren(make("h3","hc-screen-title","Explore this area"));
   roomActions.forEach(b=>list.appendChild(b));
-  encounter.hidden=false;
   screenShell("explore",[top,encounter,list]);
   return;
  }
