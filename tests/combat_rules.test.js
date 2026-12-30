@@ -92,9 +92,11 @@ test("Attack and saving-throw helpers enforce natural 1 and natural 20 rules", (
   assert.strictEqual(critical.hit, true);
   assert.strictEqual(critical.critical, true);
   assert.strictEqual(s.fight.hp, 6);
-  const failure = rules.savingThrow(s, 0, 5, { roll: () => 1, proficiency: 10 });
+  const failure = rules.savingThrow(s, 0, 20, { roll: () => 1, proficiency: 0 });
   assert.strictEqual(failure.success, false);
-  const success = rules.savingThrow(s, 0, 30, { roll: () => 20 });
+  const naturalTwentyStillNeedsTheDC = rules.savingThrow(s, 0, 30, { roll: () => 20 });
+  assert.strictEqual(naturalTwentyStillNeedsTheDC.success, false);
+  const success = rules.savingThrow(s, 0, 10, { roll: () => 10, proficiency: 0 });
   assert.strictEqual(success.success, true);
 });
 
