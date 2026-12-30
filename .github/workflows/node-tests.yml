@@ -2,7 +2,7 @@ name: Hollow Crown Node Tests
 
 on:
   push:
-    branches: [main, "audit/**"]
+    branches: [main, "audit/**", "ui/**"]
   pull_request:
     branches: [main]
 
