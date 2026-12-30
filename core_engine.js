@@ -739,9 +739,14 @@
       }
       const delve = s.core && s.core.delve;
       if (delve && delve.active) {
-        const area = String(delve.place || s.at || "Unknown region");
-        const detail = String(subarea || delve.biomeLabel || "Underground");
-        return { type: "dungeon", area, subarea: detail, label: area + " — " + detail };
+        // The dungeon replaces the surface region as the current area. Keep the
+        // entrance region only as parent metadata for maps/travel and world systems.
+        const area = String(delve.biomeLabel || "Dungeon");
+        const parentRegion = String(delve.place || s.at || "Unknown region");
+        const fullDetail = String(subarea || area + " — Underground");
+        const prefix = area + " — ";
+        const detail = fullDetail.startsWith(prefix) ? fullDetail.slice(prefix.length) : fullDetail;
+        return { type: "dungeon", area, parentRegion, subarea: detail, label: area + " — " + detail };
       }
       const area = String(s.at || "Unknown location");
       const detail = subarea ? String(subarea) : null;
