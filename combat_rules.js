@@ -126,7 +126,7 @@
       savingThrow(s,index,dc,opts) {
         opts=opts||{}; const natural=roll20(opts.roll);
         const total=natural+mod(s && s.st && s.st[index])+(Number(opts.proficiency)||0);
-        return {natural,total,dc:Number(dc)||10,success:natural===20 || (natural!==1 && total>=(Number(dc)||10))};
+        return {natural,total,dc:Number(dc)||10,success:total>=(Number(dc)||10)};
       }
     };
     HC.combatRules=rules;
@@ -234,6 +234,7 @@
       const s=env.S,F=s && s.fight;
       if (!F || !active(s)) return typeof legacyTurn==="function" ? legacyTurn(action) : undefined;
       if (Number(s.hp)<=0 || (s.deathSaves && s.deathSaves.stable)) { say("You are unconscious and cannot take actions."); return false; }
+      if (action==="Prayer of Healing") { say("Prayer of Healing requires a 10-minute cast and cannot be used in combat."); return false; }
       if (REACTION_SPELLS.has(action)) return rules.castReactionSpell(s,action);
       const resource=BONUS_ACTIONS.has(action)?"bonusAction":"action";
       if (action==="potion" && !(Number(s.potions)>0)) { say("You have no potions."); return false; }
@@ -274,7 +275,7 @@
     env.cast=function(name) {
       const s=env.S,F=s && s.fight,sp=data.SP && data.SP[name];
       if (!F || !sp) return false;
-      const known=env.LIST && env.LIST[s.cls] && env.LIST[s.cls].split(",").includes(name);
+      const known=data.LIST && data.LIST[s.cls] && data.LIST[s.cls].split(",").includes(name);
       if (!known) { say("That spell is not known to this character."); return false; }
       const level=sp[0],kind=sp[1],base=sp[2],sides=sp[3]||0;
       s.used=Array.isArray(s.used)?s.used:[0,0,0,0,0];
@@ -314,7 +315,7 @@
         const saveMod=F.saveMods && Number(F.saveMods[abilityIndex]) || 0;
         const dc=8+(typeof env.prof==="function"?env.prof():2)+castingMod;
         const natural=roll20(), total=natural+saveMod, full=rollDamage(dice,sides)+bonus;
-        const amount=(natural===20 || (natural!==1 && total>=dc))?Math.floor(full/2):full;
+        const amount=total>=dc?Math.floor(full/2):full;
         F.hp=Math.max(0,F.hp-amount); say(name+": "+amount+" damage"+(amount<full?" after a successful save.":"."));
       }
       if (CONCENTRATION_SPELLS.has(name)) active(s).concentration=name;
