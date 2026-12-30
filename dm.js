@@ -49,6 +49,7 @@ const prev=draw;
 draw=function(){prev();if(!S||tab!=='Story'||S.dead||draft.ask)return;const top=$('top'),list=$('list');if(!top||!list)return;
  top.insertAdjacentHTML('afterbegin',art());
  const f=document.createElement('form'),inp=document.createElement('input'),send=document.createElement('button'),d=document.createElement('details');
+ f.className='dm hc-dm-composer';
  inp.placeholder='What do you do?';inp.setAttribute('aria-label','What do you do?');inp.enterKeyHint='send';send.textContent='Do it';send.className='dm';send.type='submit';
  f.append(inp,send);f.onsubmit=e=>{e.preventDefault();play(inp.value);scrollTo(0,0)};
  d.innerHTML='<summary>Suggested actions</summary>';d.open=!!draft.scene||!!S.showHints;d.ontoggle=()=>{if(!draft.scene)S.showHints=d.open};
