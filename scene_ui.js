@@ -64,7 +64,7 @@ function syncLocationBanner(){
   if(top){
    [...top.querySelectorAll("h2,p")].forEach(el=>{
     const value=el.textContent.trim();
-    if(value===String(S.at||"")||/^You are in\\b/i.test(value))el.remove();
+    if(value===String(S.at||"")||/^You are in\b/i.test(value))el.remove();
    });
   }
  }
