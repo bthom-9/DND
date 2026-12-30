@@ -66,6 +66,8 @@ test("combat routes crafted weapon bonuses, delve boss phases, and delve victori
   assert(eco.includes("HC.delve.checkBossPhase(S)"), "delve boss phase must be checked in the enemy turn");
   assert(eco.includes("HC.combat.resolveVictory=win"), "delve-aware win handler must be exposed to the base combat loop");
   assert(html.includes("HC.combat.resolveVictory"));
+  assert(eco.includes("if(a=='feint')"), "Feint button must have a working tactic handler");
+  assert(eco.includes("const foe=FOES[F.key];if(F.key!='king'&&foe&&F.hp<foe[1]/2)"), "delve enemy keys must not dereference missing ordinary foes");
 });
 
 test("sw.js caches aaa_live_bridge.js at hollow-crown-v33", () => {
