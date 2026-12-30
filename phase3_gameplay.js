@@ -113,7 +113,13 @@
       execute(s, dest, paceId, hooks) {
         const plan = this.plan(s, dest, paceId);
         if (!plan) return null;
-        const timeSummary = HC.time.advance(s, plan.minutes, `Travel to ${dest} (${plan.paceLabel}).`, hooks);
+        const timeHooks = Object.assign({}, hooks || {});
+        if (typeof timeHooks.onDay !== "function") {
+          timeHooks.onDay = (day) => {
+            if (HC.world && typeof HC.world.tickDay === "function") HC.world.tickDay(day, s);
+          };
+        }
+        const timeSummary = HC.time.advance(s, plan.minutes, `Travel to ${dest} (${plan.paceLabel}).`, timeHooks);
         const oldAt = s.at;
         s.at = dest;
         if (s.travel) {
