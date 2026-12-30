@@ -248,8 +248,11 @@ const previous=window.draw;
 if(typeof previous!=="function")return;
 window.draw=function(){
  previous();
- if(!S||tab!=="Story"&&!S.fight){setMenuVisibility("explore");return}
+ if(!S)return;
  if(S.fight&&tab!=="Story")tab="Story";
+ // An active delve is the current scene, even if a stale or previous tab is selected.
+ // Keep its Explore/Dialogue shell mounted rather than returning to the legacy tab layout.
+ if(tab!=="Story"&&!isDelving()){setMenuVisibility("explore");return}
  const nodes=panelNodes();if(!nodes.top||!nodes.list)return;
  if(S.fight){
   nodes._combatButtons=[...nodes.list.querySelectorAll("button")];
