@@ -187,8 +187,24 @@
         say("Your readied attack triggers as the enemy acts.");
       }
       const round=c.round; F.round=round-1;
-      try { if (typeof legacyEnemy==="function") legacyEnemy(); }
-      finally {
+      try {
+        if (data.FOES && data.FOES[F.key] && typeof legacyEnemy==="function") {
+          legacyEnemy();
+        } else {
+          // Delve encounters use their own AC/attack/damage fields rather than
+          // the surface FOES table, but still resolve through this same turn.
+          const natural=roll20(), heroAC=typeof env.ac==="function"?(Number(env.ac())||10):10;
+          const hit=natural===20 || (natural!==1 && natural+(Number(F.atk)||0)>=heroAC);
+          if (hit) {
+            const dice=Math.max(1,Number(F.damageDice)||1), sides=Math.max(2,Number(F.damageSides)||6);
+            const bonus=Number(F.damageBonus)||0;
+            const damage=(typeof env.roll==="function"?env.roll(dice,sides):dice)+bonus;
+            s.hp-=damage;
+            say(F.n+" hits you for "+damage+".");
+          } else say(F.n+" misses.");
+          if (Number(s.hp)<=0 && typeof env.dying==="function") env.dying();
+        }
+      } finally {
         if (boost) s.buff=Math.max(0,(Number(s.buff)||0)-boost);
         if (s.fight && s.fight.combat) s.fight.round=round;
       }
@@ -421,8 +437,13 @@
         say("You use your object interaction.");
         if (typeof env.save==="function") env.save(); if (typeof env.draw==="function") env.draw(); return true;
       }
+      if (/^(sprint|dash)\b/.test(q)) return action("dash",()=>{c.resources.movement+=30;say("Dash: gain 30 additional feet of movement this turn.");});
+      if (/^(withdraw|disengage)\b/.test(q)) return action("disengage",()=>{s.fight.disengaged=true;say("You Disengage; movement does not provoke opportunity attacks this turn.");});
       if (/^flee|^run\b/.test(q)) return env.turn("run");
-      return typeof legacyAction==="function"?legacyAction(command,text):false;
+      // Never pass unknown commands to the legacy parser: its combat fallback
+      // can call enemy() without consuming a shared action.
+      say("That combat command is not available. Use a listed combat action or End Turn.");
+      return false;
     };
 
     // Migrate saved fights created before the shared rules layer existed.
