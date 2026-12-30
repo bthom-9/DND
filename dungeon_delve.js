@@ -691,46 +691,42 @@
 
     function renderSvg(delve) {
       const maxTier = Math.max(...delve.nodes.map((n) => n.tier), 1);
-      const W = 340;
-      const H = 190;
-      const xFor = (n) => 28 + Math.round((n.tier / maxTier) * (W - 56));
-      const yFor = (n) => {
-        if (n.lanesInTier === 1) return Math.round(H / 2);
-        const span = H - 56;
-        return 28 + Math.round((n.lane / (n.lanesInTier - 1)) * span);
-      };
-
+      const W = 420, H = 220;
+      const xFor = (n) => 34 + Math.round((n.tier / maxTier) * (W - 68));
+      const yFor = (n) => n.lanesInTier === 1 ? Math.round(H / 2) : 34 + Math.round((n.lane / (n.lanesInTier - 1)) * (H - 68));
       const adj = new Set(adjacentIds(delve, delve.currentId));
       const isVisible = (n) => n.visited || n.id === delve.currentId || adj.has(n.id);
-
-      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Dungeon delve map" style="background:#141210;border:1px solid var(--line,#444);border-radius:8px;margin:6px 0">`;
-
+      const octagon = (x, y, r) => [[x-r*.45,y-r],[x+r*.45,y-r],[x+r,y-r*.45],[x+r,y+r*.45],[x+r*.45,y+r],[x-r*.45,y+r],[x-r,y+r*.45],[x-r,y-r*.45]].map((p)=>p.join(',')).join(' ');
+      let svg = `<svg data-hc-delve-map="1" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Exploration map showing the current chamber and known connected chambers" style="display:block;background:#101713;border:1px solid #66543a;border-radius:10px;margin:8px 0;overflow:visible">` +
+        `<defs><linearGradient id="hcDelveStone" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#354139"/><stop offset=".55" stop-color="#1d2922"/><stop offset="1" stop-color="#111813"/></linearGradient><radialGradient id="hcDelveCurrent"><stop offset="0" stop-color="#f1c66f" stop-opacity=".34"/><stop offset="1" stop-color="#f1c66f" stop-opacity="0"/></radialGradient><pattern id="hcDelveGrid" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" fill="none" stroke="#d4c69b" stroke-opacity=".045" stroke-width="1"/></pattern></defs>` +
+        `<rect width="${W}" height="${H}" rx="9" fill="url(#hcDelveStone)"/><rect width="${W}" height="${H}" rx="9" fill="url(#hcDelveGrid)"/><path d="M12 18H408M12 202H408" stroke="#c8a35d" stroke-opacity=".18" stroke-dasharray="2 7"/>`;
       delve.edges.forEach(([aId, bId]) => {
-        const a = getNode(delve, aId);
-        const b = getNode(delve, bId);
+        const a = getNode(delve, aId), b = getNode(delve, bId);
         if (!a || !b || (!isVisible(a) && !isVisible(b))) return;
         const lit = a.visited && b.visited;
         const secret = (delve.secretEdges || []).some((e) => e[0] === aId && e[1] === bId);
-        svg += `<line x1="${xFor(a)}" y1="${yFor(a)}" x2="${xFor(b)}" y2="${yFor(b)}" stroke="${secret ? "#8ce0c5" : (lit ? "#c8a35d" : "#4b463d")}" stroke-width="${lit ? 2.5 : 1.5}" stroke-dasharray="${lit ? "" : "4 3"}"/>`;
+        const stroke = secret ? '#79c6a7' : (lit ? '#d2a95f' : '#7b806d');
+        svg += `<path d="M${xFor(a)} ${yFor(a)} L${xFor(b)} ${yFor(b)}" fill="none" stroke="#080d0a" stroke-width="7" stroke-linecap="round" opacity=".65"/>`;
+        svg += `<path d="M${xFor(a)} ${yFor(a)} L${xFor(b)} ${yFor(b)}" fill="none" stroke="${stroke}" stroke-width="${lit ? 3 : 2}" stroke-linecap="round" stroke-dasharray="${lit ? 'none' : '5 5'}" opacity="${lit ? '.95' : '.62'}"/>`;
       });
-
       delve.nodes.forEach((n) => {
         if (!isVisible(n)) return;
-        const x = xFor(n);
-        const y = yFor(n);
-        const cur = n.id === delve.currentId;
-        const reach = adj.has(n.id);
-        const hasPatrol = delve.patrol && delve.patrol.active && delve.patrol.nodeId === n.id;
-        const fill = cur ? "#c8a35d" : (n.cleared ? "#2d352a" : "#1f1b17");
-        const stroke = hasPatrol ? "#d9534f" : (cur ? "#f5e3b3" : (reach ? "#d9a441" : "#665e50"));
-        const glyph = hasPatrol ? "☠" : (n.visited ? n.icon : "?");
-        const click = reach ? ` style="cursor:pointer" onclick="if(window.HC&&HC.delve){HC.delve.moveTo(S,'${n.id}');if(typeof save==='function')save();if(typeof draw==='function')draw();}"` : "";
-        svg += `<g${click}><circle cx="${x}" cy="${y}" r="${cur ? 14 : 11}" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" fill="${cur ? "#141210" : "#ece2cc"}">${esc(glyph)}</text></g>`;
+        const x=xFor(n), y=yFor(n), cur=n.id===delve.currentId, reach=adj.has(n.id);
+        const hasPatrol=Boolean(delve.patrol&&delve.patrol.active&&delve.patrol.nodeId===n.id);
+        const fill=cur?'#c59a50':(n.cleared?'#344b3b':'#202a24');
+        const stroke=hasPatrol?'#e16c62':(cur?'#ffe0a0':(reach?'#d6b36d':'#65715e'));
+        const glyph=hasPatrol?'!':(n.visited?n.icon:'?');
+        if(cur)svg+=`<circle cx="${x}" cy="${y}" r="27" fill="url(#hcDelveCurrent)"/>`;
+        svg+=`<polygon points="${octagon(x,y,cur?17:14)}" fill="#080d0a" opacity=".7" transform="translate(0 3)"/>`;
+        svg+=`<polygon points="${octagon(x,y,cur?17:14)}" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>`;
+        svg+=`<polygon points="${octagon(x,y,cur?12:9)}" fill="none" stroke="${cur?'#fff0c6':'#9b9a7e'}" stroke-opacity=".48" stroke-width="1"/>`;
+        svg+=`<text x="${x}" y="${y+4}" text-anchor="middle" font-size="${cur?12:11}" font-weight="700" fill="${cur?'#17170f':'#eee7d4'}">${esc(glyph)}</text>`;
+        if(reach&&!cur){svg+=`<circle cx="${x}" cy="${y}" r="20" fill="none" stroke="#e2bd70" stroke-opacity=".55" stroke-dasharray="2 4"/>`;}
+        if(reach){svg+=`<g style="cursor:pointer" onclick="if(window.HC&&HC.delve){HC.delve.moveTo(S,'${n.id}');if(typeof save==='function')save();if(typeof draw==='function')draw();}"><circle cx="${x}" cy="${y}" r="21" fill="transparent"/></g>`;}
       });
-
-      return svg + "</svg>";
+      svg += `<g fill="#b7b7a0" font-size="9" font-family="monospace"><text x="14" y="14">KNOWN PASSAGES</text><text x="406" y="211" text-anchor="end">${delve.nodes.filter((n)=>n.visited).length} / ${delve.nodes.length} explored</text></g></svg>`;
+      return svg;
     }
-
     function renderPanelHtml(s) {
       const delve = s && s.core && s.core.delve;
       if (!delve || !delve.active) {
