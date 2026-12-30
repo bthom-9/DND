@@ -15,7 +15,12 @@ def run_viewport(browser, width, height):
     page.locator("#m button", has_text="Begin adventure").first.click()
     # The adventure may open with an in-world conversation; finish it before testing Explore.
     if page.locator("[data-hc-mode='dialogue']").count():
-        page.locator("#list button", has_text="Say goodbye").click()
+        if page.locator("#list button", has_text="Say goodbye").count():
+            page.locator("#list button", has_text="Say goodbye").click()
+        elif page.locator("#list button", has_text="Refuse").count():
+            page.locator("#list button", has_text="Refuse").click()
+        else:
+            page.locator("#list button").first.click()
 
     assert page.locator("[data-hc-mode='explore']").is_visible()
     assert page.locator("#list", has_text="Where do you want to go?").is_visible()
