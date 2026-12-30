@@ -113,7 +113,6 @@ function combatMode(nodes){
  const tactics=enc&&enc.querySelector('[data-hc-combat="1"]');
  enc?.replaceChildren();if(tactics){const wrap=make("section","","");wrap.appendChild(tactics);enc.appendChild(wrap)}
  list.replaceChildren(make("h3","hc-screen-title","Combat actions"));
- const all=collect("list").filter(b=>b!==null); // list has just been reset; use the captured source below
  const sourceButtons=nodes._combatButtons||[];
  const groups=[
   ["Actions",/attack|weapon|strike|guard|shove|feint|grapple|help|hide|search|ready/i],
