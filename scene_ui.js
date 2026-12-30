@@ -105,7 +105,20 @@ function screenShell(mode,nodes){
 function panelNodes(){
  const m=$("m");
  const top=m.querySelector("#top"),list=m.querySelector("#list"),enc=m.querySelector("#encounter"),support=m.querySelector("#support");
- const composer=m.querySelector("#top form.hc-dm-composer")||m.querySelector("form.hc-dm-composer");
+ let composer=m.querySelector("#top form.hc-dm-composer")||m.querySelector("form.hc-dm-composer");
+ // The scene adapter owns the composer fallback. This keeps typed actions available
+ // even when the legacy renderer suppresses its own composer during a transient state.
+ if(!composer&&window.HC_OFFLINE_DM&&typeof window.HC_OFFLINE_DM.play==="function"){
+  composer=make("form","dm hc-dm-composer");
+  const input=make("input"),send=make("button","","Do it");
+  input.placeholder="What do you do?";input.setAttribute("aria-label","What do you do?");input.enterKeyHint="send";
+  send.type="submit";send.className="dm";
+  composer.append(input,send);
+  composer.addEventListener("submit",event=>{
+   event.preventDefault();
+   window.HC_OFFLINE_DM.play(input.value);
+  });
+ }
  return {top,list,enc,support,composer};
 }
 function dialogueMode(nodes){
