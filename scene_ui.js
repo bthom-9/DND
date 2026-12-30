@@ -179,6 +179,28 @@ function exploreMode(nodes){
   else list.appendChild(make("p","dim","There is no discovered entrance here."));
  }else{
   buckets[selectedArea].forEach(b=>list.appendChild(b));
+  if(selectedArea==="outskirts"&&window.HC&&HC.delve&&typeof HC.delve.isEntranceDiscovered==="function"&&!HC.delve.isEntranceDiscovered(S,S.at)){
+   S.delveSearches=S.delveSearches&&typeof S.delveSearches==="object"?S.delveSearches:{};
+   const searchedToday=S.delveSearches[S.at]===S.day;
+   if(!searchedToday){
+    const search=make("button","","Search for a hidden entrance (Wisdom DC 14)");
+    search.addEventListener("click",()=>{
+     S.delveSearches=S.delveSearches&&typeof S.delveSearches==="object"?S.delveSearches:{};
+     S.delveSearches[S.at]=S.day;
+     if(typeof advanceWorldTime==="function")advanceWorldTime(30,"Searching for a hidden entrance.");
+     const found=typeof check==="function"&&check(4,14,"Search for a hidden entrance");
+     if(found&&HC.delve.discoverEntrance(S,S.at).ok){
+      if(typeof note==="function")note("Discovered a dungeon entrance at "+S.at+".");
+      if(typeof say==="function")say("You uncover a concealed entrance nearby. It is now marked as a known place on your map.");
+     }else if(typeof say==="function")say("You find no sign of a hidden entrance here today.");
+     if(typeof save==="function")save();draw();
+    });
+    list.appendChild(search);
+   }else list.appendChild(make("p","dim","You have searched this area today. There are no further leads."));
+  }
+  if(selectedArea==="outskirts"&&cta){
+   const enter=make("button","","Go to the discovered dungeon entrance");enter.addEventListener("click",()=>{selectedArea="entrance";draw()});list.appendChild(enter);
+  }
   if(selectedArea==="market"&&window.HC&&HC.trade&&typeof HC.trade.renderMarketHtml==="function"){
    const market=document.createElement("div");market.innerHTML=HC.trade.renderMarketHtml(S,S.at);if(market.firstElementChild)list.appendChild(market.firstElementChild);
   }
