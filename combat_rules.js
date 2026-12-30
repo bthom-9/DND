@@ -1,0 +1,353 @@
+/* THE HOLLOW CROWN — SHARED 5E-STYLE COMBAT RULES
+ * Location-independent combat lifecycle, action economy, spell resolution and death saves.
+ * Loaded after the legacy UI so every encounter source uses the same rules.
+ */
+(function (root, factory) {
+  const attach = factory();
+  if (typeof module === "object" && module.exports) module.exports = attach;
+  if (root && root.HC && root.document) attach(root.HC, root);
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+  const ENEMY_DEX = { goblin:2, wolf:2, skeleton:0, bandit:1, orc:1, ogre:-1, golem:-1, king:2 };
+  const BONUS_ACTIONS = new Set(["rage", "wind", "Healing Word"]);
+  const SAVE_ABILITIES = {
+    "Burning Hands":1, "Thunderwave":2, "Sacred Flame":1, "Vicious Mockery":5,
+    "Poison Spray":2, "Shatter":2, "Moonbeam":2, "Fireball":1,
+    "Lightning Bolt":1, "Call Lightning":1, "Spirit Guardians":4
+  };
+  const CONCENTRATION_SPELLS = new Set(["Shield of Faith", "Moonbeam", "Call Lightning", "Spirit Guardians", "Vampiric Touch"]);
+  const mod = n => Math.floor(((Number(n) || 10) - 10) / 2);
+
+  function attach(HC, env) {
+    env = env || (typeof window !== "undefined" ? window : globalThis);
+    if (!HC) return null;
+    if (HC.combatRules && HC.combatRules.__sharedRules) return HC.combatRules;
+    const say = t => { if (typeof env.say === "function") env.say(t); };
+    const emit = (n,p) => { if (HC.bus && HC.bus.emit) HC.bus.emit(n,p); };
+    const roll20 = fn => typeof fn === "function" ? fn() : (typeof env.d === "function" ? env.d(20) : Math.floor(Math.random()*20)+1);
+    const state = () => env.S || null;
+    const active = s => s && s.fight && s.fight.combat ? s.fight.combat : null;
+    const dex = s => mod(s && s.st && s.st[1]);
+    function resetResources(c) {
+      c.resources = { action:true, bonusAction:true, reaction:true, movement:30, objectInteraction:true };
+      c.reactionQueued = null;
+      c.turnNumber = (c.turnNumber || 0) + 1;
+    }
+    function start(s, opts) {
+      if (!s || !s.fight) return null;
+      opts = opts || {};
+      const key = opts.enemyKey || s.fight.key || "enemy";
+      const edex = Number.isFinite(opts.enemyDex) ? opts.enemyDex : (ENEMY_DEX[key] || 0);
+      const order = [
+        {id:"hero",name:s.name || "You",initiative:roll20(opts.roll)+dex(s),dexterity:dex(s)},
+        {id:"enemy",name:s.fight.n || key,initiative:roll20(opts.roll)+edex,dexterity:edex}
+      ].sort((a,b) => b.initiative-a.initiative || b.dexterity-a.dexterity || (a.id==="hero" ? -1 : 1));
+      const c = {
+        version:1, round:1, turnNumber:0, order:order, currentActor:order[0].id,
+        resources:null, reactionQueued:null,
+        location:{surface:s.at || null,underground:!!(s.core && s.core.delve && s.core.delve.active)},
+        concentration:null, conditions:{hero:{},enemy:{}},
+        startedAt:Number(s.time && s.time.elapsed) || 0
+      };
+      resetResources(c);
+      s.fight.combat = c;
+      s.fight.round = 1;
+      emit("combat:started",{key:s.fight.key,round:1,initiative:order.map(a=>({id:a.id,initiative:a.initiative})),location:Object.assign({},c.location)});
+      return c;
+    }
+    function canUse(s,r) { const c=active(s); return !!(c && c.currentActor==="hero" && c.resources && c.resources[r]===true); }
+    function consume(s,r) {
+      const c=active(s);
+      if (!canUse(s,r)) return false;
+      c.resources[r]=false;
+      emit("combat:resource_used",{resource:r,round:c.round,actor:"hero"});
+      return true;
+    }
+    function useReaction(s,kind) {
+      const c=active(s);
+      if (!canUse(s,"reaction") || c.reactionQueued) return false;
+      c.resources.reaction=false;
+      c.reactionQueued=kind || "brace";
+      emit("combat:reaction_readied",{kind:c.reactionQueued,round:c.round});
+      return true;
+    }
+    function applyCondition(s,target,name,rounds,data) {
+      const c=active(s);
+      if (!c || !["hero","enemy"].includes(target) || !name) return false;
+      c.conditions[target][name]={rounds:Math.max(1,Math.floor(Number(rounds)||1)),data:data||null};
+      emit("combat:condition_applied",{target:target,condition:name,rounds:c.conditions[target][name].rounds});
+      return true;
+    }
+    function tickConditions(s,target) {
+      const c=active(s), expired=[];
+      if (!c || !c.conditions[target]) return expired;
+      Object.keys(c.conditions[target]).forEach(name=>{
+        c.conditions[target][name].rounds--;
+        if (c.conditions[target][name].rounds<=0) { delete c.conditions[target][name]; expired.push(name); }
+      });
+      return expired;
+    }
+    function endTurn(s,enemyTurn) {
+      const c=active(s);
+      if (!c || c.currentActor!=="hero") return false;
+      const enemyFirst=c.order[0].id==="enemy";
+      if (enemyFirst) c.round++;
+      c.currentActor="enemy";
+      if (typeof enemyTurn==="function") enemyTurn(c);
+      if (!s.fight) return true;
+      if (!enemyFirst) c.round++;
+      s.fight.round=c.round;
+      c.currentActor="hero";
+      resetResources(c);
+      tickConditions(s,"hero");
+      emit("combat:turn_started",{actor:"hero",round:c.round,resources:Object.assign({},c.resources)});
+      return true;
+    }
+    const rules = {
+      __sharedRules:true, BONUS_ACTIONS, SAVE_ABILITIES, CONCENTRATION_SPELLS, abilityMod:mod,
+      start, current:active, canUse, consume, useReaction, applyCondition, tickConditions, endTurn,
+      beginHeroTurn(s) {
+        const c=active(s); if (!c) return false;
+        c.currentActor="hero"; resetResources(c); tickConditions(s,"hero");
+        emit("combat:turn_started",{actor:"hero",round:c.round,resources:Object.assign({},c.resources)});
+        return true;
+      },
+      attack(s,target,opts) {
+        const c=active(s); if (!c || target!=="enemy") return {ok:false,reason:"Invalid target."};
+        opts=opts||{}; const natural=roll20(opts.roll), total=natural+(Number(opts.attackBonus)||0);
+        const ac=Number(opts.ac)||Number(s.fight.ac)||10, hit=natural===20 || (natural!==1 && total>=ac);
+        const damage=hit?Math.max(0,Number(opts.damage)||0):0;
+        if (hit) s.fight.hp=Math.max(0,s.fight.hp-damage);
+        return {ok:true,natural,total,hit,critical:natural===20,damage};
+      },
+      savingThrow(s,index,dc,opts) {
+        opts=opts||{}; const natural=roll20(opts.roll);
+        const total=natural+mod(s && s.st && s.st[index])+(Number(opts.proficiency)||0);
+        return {natural,total,dc:Number(dc)||10,success:natural===20 || (natural!==1 && total>=(Number(dc)||10))};
+      }
+    };
+    HC.combatRules=rules;
+    if (!env.document || env.__hcCombatRulesWired) return rules;
+    env.__hcCombatRulesWired=true;
+
+    let executingEnemy=false;
+    const legacyEnemy=env.enemy;
+    env.enemy=function() {
+      if (!executingEnemy || !env.S || !env.S.fight) return;
+      const s=env.S,c=active(s),F=s.fight;
+      if (!c) return typeof legacyEnemy==="function" ? legacyEnemy() : undefined;
+      const queued=c.reactionQueued, before=Number(s.hp)||0, boost=queued==="brace"?2:0;
+      if (boost) s.buff=(Number(s.buff)||0)+boost;
+      const round=c.round; F.round=round-1;
+      try { if (typeof legacyEnemy==="function") legacyEnemy(); }
+      finally {
+        if (boost) s.buff=Math.max(0,(Number(s.buff)||0)-boost);
+        if (s.fight && s.fight.combat) s.fight.round=round;
+      }
+      if (s.fight && queued) { c.reactionQueued=null; say("Your readied reaction is spent."); }
+      if (s.fight && c.concentration && Number(s.hp)<before) {
+        const damage=before-Number(s.hp), dc=Math.max(10,Math.floor(damage/2));
+        const saves=env.C && env.C[s.cls] && env.C[s.cls][5];
+        const proficiency=saves && saves.includes(2) && typeof env.prof==="function" ? env.prof() : 0;
+        if (roll20()+mod(s.st && s.st[2])+proficiency<dc) { say(c.concentration+" concentration breaks."); c.concentration=null; }
+      }
+    };
+
+    const legacyFight=env.fight;
+    env.fight=function(key,win,boss) {
+      const s=env.S, foe=env.FOES && env.FOES[key];
+      if (!s || !foe || s.fight) return typeof legacyFight==="function" ? legacyFight(key,win,boss) : null;
+      s.fight={key:key,n:foe[0],hp:foe[1],win:win,round:1};
+      s.rage=0; s.buff=0;
+      if (env.draft) env.draft.scene=null;
+      say(foe[0]+" approaches. Roll initiative.");
+      const c=start(s,{enemyKey:key});
+      if (c.order[0].id==="enemy") {
+        executingEnemy=true; try { env.enemy(); } finally { executingEnemy=false; }
+        if (s.fight) { s.fight.round=1; c.currentActor="hero"; resetResources(c); if (s.hp<=0) rules.rollDeathSave(s); }
+      } else { c.currentActor="hero"; s.fight.round=1; }
+      emit("combat:turn_started",{actor:"hero",round:c.round,resources:Object.assign({},c.resources)});
+      if (typeof env.save==="function") env.save();
+      if (typeof env.draw==="function") env.draw();
+      return c;
+    };
+
+    rules.rollDeathSave=function(s) {
+      if (!s || !s.fight || Number(s.hp)>0 || s.dead) return false;
+      if (Array.isArray(s.items) && s.items.includes("Phoenix Feather")) {
+        s.items.splice(s.items.indexOf("Phoenix Feather"),1); s.hp=Math.max(1,Number(s.max)||1); s.deathSaves=null;
+        say("The Phoenix Feather burns and restores you."); return true;
+      }
+      s.deathSaves=s.deathSaves || {successes:0,failures:0,stable:false};
+      if (s.deathSaves.stable) return false;
+      const natural=roll20();
+      if (natural===20) { s.hp=1; s.deathSaves=null; say("Natural 20: you regain 1 HP."); return true; }
+      if (natural===1) s.deathSaves.failures+=2;
+      else if (natural>=10) s.deathSaves.successes++;
+      else s.deathSaves.failures++;
+      if (s.deathSaves.successes>=3) { s.deathSaves.stable=true; say("Three successes. You are stable but unconscious."); }
+      else if (s.deathSaves.failures>=3) { s.dead=1; s.fight=null; say("Three failed death saves. Your character dies."); }
+      else say("Death save: "+s.deathSaves.successes+" successes, "+s.deathSaves.failures+" failures.");
+      return true;
+    };
+    const legacyDying=env.dying;
+    env.dying=function() {
+      const s=env.S;
+      if (s && s.fight) {
+        s.hp=0; s.deathSaves=s.deathSaves || {successes:0,failures:0,stable:false};
+        say("You fall unconscious. Death saves begin on your turn.");
+        return false;
+      }
+      return typeof legacyDying==="function" ? legacyDying() : undefined;
+    };
+
+    const legacyTurn=env.turn;
+    env.turn=function(action) {
+      const s=env.S,F=s && s.fight;
+      if (!F || !active(s)) return typeof legacyTurn==="function" ? legacyTurn(action) : undefined;
+      if (Number(s.hp)<=0 || (s.deathSaves && s.deathSaves.stable)) { say("You are unconscious and cannot take actions."); return false; }
+      const resource=BONUS_ACTIONS.has(action)?"bonusAction":"action";
+      if (action==="potion" && !(Number(s.potions)>0)) { say("You have no potions."); return false; }
+      if (action==="wind" && !(s.cls==="Fighter" && s.wind)) { say("Second Wind is not available."); return false; }
+      if (action==="rage" && !(s.cls==="Barbarian" && !s.rage)) { say("Rage is not available."); return false; }
+      if (env.SP && env.SP[action]) {
+        const known=env.LIST && env.LIST[s.cls] && env.LIST[s.cls].split(",").includes(action);
+        if (!known) { say("That spell is not known to this character."); return false; }
+        if (env.SP[action][0]>0 && typeof env.slotFor==="function" && !env.slotFor(action)) { say("No spell slot of the required level remains."); return false; }
+      }
+      if (!consume(s,resource)) { say(resource==="action"?"Your action has already been used this turn.":"Your bonus action has already been used this turn."); return false; }
+      return typeof legacyTurn==="function" ? legacyTurn(action) : false;
+    };
+
+    const legacyTactic=env.tactic;
+    env.tactic=function(action) {
+      const s=env.S;
+      if (!s || !s.fight || !active(s)) return typeof legacyTactic==="function" ? legacyTactic(action) : undefined;
+      if (Number(s.hp)<=0) return false;
+      if (!consume(s,"action")) { say("Your action has already been used this turn."); return false; }
+      return typeof legacyTactic==="function" ? legacyTactic(action) : false;
+    };
+
+    if (typeof env.slots==="function") {
+      env.slots=function() { return HC.spells && HC.spells.slotsFor ? HC.spells.slotsFor(env.S).slice(0,3) : [0,0,0]; };
+    }
+    env.slotFor=function(name) {
+      const sp=env.SP && env.SP[name]; if (!sp || sp[0]<=0) return 0;
+      const all=HC.spells && HC.spells.slotsFor ? HC.spells.slotsFor(env.S) : env.slots();
+      env.S.used=Array.isArray(env.S.used)?env.S.used:[0,0,0,0,0];
+      for (let i=sp[0]-1;i<all.length;i++) if ((env.S.used[i]||0)<(all[i]||0)) return i+1;
+      return 0;
+    };
+
+    env.cast=function(name) {
+      const s=env.S,F=s && s.fight,sp=env.SP && env.SP[name];
+      if (!F || !sp) return false;
+      const known=env.LIST && env.LIST[s.cls] && env.LIST[s.cls].split(",").includes(name);
+      if (!known) { say("That spell is not known to this character."); return false; }
+      const level=sp[0],kind=sp[1],base=sp[2],sides=sp[3]||0;
+      s.used=Array.isArray(s.used)?s.used:[0,0,0,0,0];
+      let slot=0;
+      if (level>0) {
+        slot=env.slotFor(name);
+        if (!slot) { say("No spell slot of the required level remains."); return false; }
+        s.used[slot-1]=(s.used[slot-1]||0)+1;
+      }
+      const ability=env.C && env.C[s.cls] ? env.C[s.cls][7] : 5;
+      const castingMod=typeof env.sm==="function"?env.sm(ability):0;
+      const extra=Math.max(0,slot-level);
+      const tier=level===0?(s.lv>=11?3:s.lv>=5?2:1):1;
+      const dice=base*(level===0?tier:1)+(level>0 && kind!=="buff"?extra:0);
+      const rollDamage=(n,d)=>typeof env.roll==="function"?env.roll(n,d):Array.from({length:n},()=>Math.floor(Math.random()*d)+1).reduce((a,b)=>a+b,0);
+      const bonus=typeof env.gear==="function"?env.gear("spell"):0;
+      if (kind==="heal") {
+        const amount=Math.max(0,rollDamage(dice,sides)+castingMod);
+        s.hp=Math.min(Number(s.max)||amount,(Number(s.hp)||0)+amount);
+        if (s.hp>0) s.deathSaves=null;
+        say(name+" restores "+amount+" HP.");
+      } else if (kind==="buff") {
+        s.buff=(Number(s.buff)||0)+2; say(name+" grants +2 AC.");
+      } else if (kind==="auto") {
+        const amount=rollDamage(dice,sides)+dice+bonus;
+        F.hp=Math.max(0,F.hp-amount); say(name+" hits automatically for "+amount+" damage.");
+      } else if (kind==="hit") {
+        const natural=roll20(), attack=natural+castingMod+(typeof env.prof==="function"?env.prof():2)+bonus;
+        const ac=Number(F.ac)||(env.FOES && env.FOES[F.key]?env.FOES[F.key][2]:10);
+        if (natural===20 || (natural!==1 && attack>=ac)) {
+          const amount=rollDamage(dice*(natural===20?2:1),sides)+bonus;
+          F.hp=Math.max(0,F.hp-amount); say(name+" hits for "+amount+" damage"+(natural===20?" (critical).":"."));
+          if (name==="Vampiric Touch") s.hp=Math.min(s.max,s.hp+Math.floor(amount/2));
+        } else say(name+" misses.");
+      } else if (kind==="save") {
+        const abilityIndex=Object.prototype.hasOwnProperty.call(SAVE_ABILITIES,name)?SAVE_ABILITIES[name]:1;
+        const saveMod=F.saveMods && Number(F.saveMods[abilityIndex]) || 0;
+        const dc=8+(typeof env.prof==="function"?env.prof():2)+castingMod;
+        const natural=roll20(), total=natural+saveMod, full=rollDamage(dice,sides)+bonus;
+        const amount=(natural===20 || (natural!==1 && total>=dc))?Math.floor(full/2):full;
+        F.hp=Math.max(0,F.hp-amount); say(name+": "+amount+" damage"+(amount<full?" after a successful save.":"."));
+      }
+      if (CONCENTRATION_SPELLS.has(name)) active(s).concentration=name;
+      emit("combat:spell_cast",{name:name,level:level,slotLevel:slot,kind:kind});
+      return true;
+    };
+
+    const legacyStory=env.story;
+    env.story=function() {
+      const html=typeof legacyStory==="function"?legacyStory():"";
+      const s=env.S,c=active(s);
+      if (!c || !s.fight) return html;
+      const status=n=>c.resources[n]?"Available":"Used";
+      const death=Number(s.hp)<=0?"<p><b>Unconscious</b> · Death saves "+(s.deathSaves?s.deathSaves.successes+"/3 successes, "+s.deathSaves.failures+"/3 failures":"pending")+"</p>":"";
+      const reaction=c.resources.reaction?"Ready a brace reaction (+2 AC vs. next attack)":"Reaction used";
+      return html+"<section data-hc-combat-rules=\"1\" class=\"life-panel\"><h3>Combat · Round "+c.round+"</h3><p>Initiative: "+c.order.map(a=>a.name+" "+a.initiative).join(" · ")+"</p><p>Action: "+status("action")+" · Bonus action: "+status("bonusAction")+" · Reaction: "+status("reaction")+" · Movement: "+c.resources.movement+" ft</p>"+death+"<p><button type=\"button\" "+(c.resources.reaction?"":"disabled")+" onclick=\"HC.combatRules.useReaction(S,'brace');if(typeof save==='function')save();if(typeof draw==='function')draw()\">"+reaction+"</button> <button type=\"button\" onclick=\"HC.combatRules.endPlayerTurn(S);if(typeof save==='function')save();if(typeof draw==='function')draw()\">End turn</button></p></section>";
+    };
+
+    rules.endPlayerTurn=function(s) {
+      if (!s || !s.fight || !active(s)) return false;
+      const c=active(s);
+      if (Number(s.hp)<=0 && !(c.deathSaveRolled)) {
+        c.deathSaveRolled=true; rules.rollDeathSave(s);
+        if (!s.fight || s.dead) return true;
+      }
+      const ok=endTurn(s,()=>{
+        executingEnemy=true; try { env.enemy(); } finally { executingEnemy=false; }
+      });
+      if (s.fight && s.hp<=0) {
+        const next=active(s); if (next) { next.deathSaveRolled=false; rules.rollDeathSave(s); next.deathSaveRolled=true; }
+      } else if (s.fight && s.deathSaves && s.hp>0) s.deathSaves=null;
+      if (typeof env.save==="function") env.save();
+      if (typeof env.draw==="function") env.draw();
+      return ok;
+    };
+
+    const legacyAction=env.doAction;
+    env.doAction=function(command,text) {
+      const s=env.S,c=active(s),q=String(command||"").trim().toLowerCase();
+      if (!c || !s.fight) return typeof legacyAction==="function"?legacyAction(command,text):false;
+      if (/^(end turn|end my turn|finish turn)$/.test(q)) return rules.endPlayerTurn(s);
+      if (/^(attack|strike|hit|attack with weapon)$/.test(q)) return env.turn("atk");
+      if (/^(rage|enter rage)$/.test(q)) return env.turn("rage");
+      if (/^(second wind|use second wind)$/.test(q)) return env.turn("wind");
+      if (/potion|drink.*healing/.test(q)) return env.turn("potion");
+      const spellName=env.SP && Object.keys(env.SP).find(n=>q==="cast "+n.toLowerCase() || q===n.toLowerCase());
+      if (spellName) return env.turn(spellName);
+      const action=(kind,fn)=>{
+        if (!consume(s,"action")) { say("Your action has already been used this turn."); return false; }
+        fn(); emit("combat:action",{action:kind,round:c.round});
+        if (typeof env.save==="function") env.save(); if (typeof env.draw==="function") env.draw(); return true;
+      };
+      if (/^dash\b/.test(q)) return action("dash",()=>{c.resources.movement=60;say("Dash: movement increased to 60 feet this turn.");});
+      if (/^disengage\b/.test(q)) return action("disengage",()=>{s.fight.disengaged=true;say("You Disengage; movement does not provoke opportunity attacks this turn.");});
+      if (/^dodge\b/.test(q)) return action("dodge",()=>{s.fight.dodging=true;say("You Dodge; incoming attacks have disadvantage until your next turn.");});
+      if (/^help\b/.test(q)) return action("help",()=>{s.fight.studied=1;say("You Help create an opening for your next attack.");});
+      if (/^hide\b/.test(q)) return action("hide",()=>{const ok=typeof env.check==="function"?env.check(1,12,"Hide"):false;if(ok){s.fight.hidden=true;s.fight.studied=1;}});
+      if (/^search\b/.test(q)) return action("search",()=>{const ok=typeof env.check==="function"?env.check(3,12,"Search"):false;if(ok)s.fight.studied=1;});
+      if (/^grapple\b/.test(q)) return action("grapple",()=>{const ok=typeof env.check==="function"?env.check(0,13,"Grapple"):false;if(ok){rules.applyCondition(s,"enemy","grappled",1);say("The enemy is grappled.");}else say("The grapple fails.");});
+      if (/^shove\b/.test(q)) return env.tactic("shove");
+      if (/^ready\b/.test(q)) return action("ready",()=>{s.fight.readied=true;say("You Ready an action; use your reaction when its trigger occurs.");});
+      if (/^flee|^run\b/.test(q)) return env.turn("run");
+      return typeof legacyAction==="function"?legacyAction(command,text):false;
+    };
+    return rules;
+  }
+  return attach;
+});
