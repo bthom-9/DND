@@ -48,7 +48,9 @@
       const c = {
         version:1, round:1, turnNumber:0, order:order, currentActor:order[0].id,
         resources:null, reactionQueued:null,
-        location:{surface:s.at || null,underground:!!(s.core && s.core.delve && s.core.delve.active)},
+        location:(s.core && s.core.delve && s.core.delve.active)
+          ? {type:"dungeon",place:HC.delve && HC.delve.currentLocationLabel ? HC.delve.currentLocationLabel(s) : "Dungeon"}
+          : {type:"surface",place:s.at || null},
         concentration:null, conditions:{hero:{},enemy:{}},
         startedAt:Number(s.time && s.time.elapsed) || 0
       };
