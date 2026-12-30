@@ -45,6 +45,7 @@ function play(text){const t=text.toLowerCase().trim();if(!t||!S)return;tab='Stor
  else if(steal){S.rep-=2;say('A shout goes up. You are seen, and word will spread.');note(`Caught stealing in ${S.at}.`)}
  else say(pick(['Nothing comes of it, and the hour slips by.','You draw a few wary looks and learn nothing.','The trail goes cold for now.']));
  if(typeof advanceWorldTime=='function')advanceWorldTime(15,'');say('“What do you do next?”');save();draw()}
+window.HC_OFFLINE_DM={play};
 const prev=draw;
 draw=function(){const underground=!!(S&&S.core&&S.core.delve&&S.core.delve.active);if(underground&&tab!=='Story')tab='Story';prev();if(!S||(tab!=='Story'&&!underground)||S.dead||draft.ask)return;const top=$('top'),list=$('list');if(!top||!list)return;
  top.insertAdjacentHTML('afterbegin',art());
