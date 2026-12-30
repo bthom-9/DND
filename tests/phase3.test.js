@@ -73,6 +73,17 @@ test("Multi-route pace travel scales duration, risk, weather, and moves player",
   assert(res.timeSummary.minutes > 0);
 });
 
+test("Surface travel is blocked while a dungeon is the current location", () => {
+  const s = freshState();
+  s.core.delve = { active: true, biomeLabel: "Test Dungeon", currentId: "room_1" };
+  const beforeAt = s.at;
+  const beforeTime = s.time.elapsed;
+  assert.strictEqual(HC.travel.plan(s, "Greyhall", "cautious"), null);
+  assert.strictEqual(HC.travel.execute(s, "Greyhall", "cautious"), null);
+  assert.strictEqual(s.at, beforeAt);
+  assert.strictEqual(s.time.elapsed, beforeTime);
+});
+
 test("Travel across midnight advances the living world for every elapsed day", () => {
   const s = freshState();
   s.time.elapsed = 22 * 60;

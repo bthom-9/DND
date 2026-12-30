@@ -66,6 +66,19 @@ test("deterministic seeded DAG connects entrance to boss with zero orphans", () 
   assert(d1.nodes.some((n) => n.kind === "boss"));
 });
 
+test("surface and dungeon are mutually exclusive current locations; active delves cannot be replaced", () => {
+  const HC = makeHC();
+  const s = { at: "Mirewood", day: 2, hp: 24, max: 24, gold: 0, xp: 0, st: [10, 10, 10, 10, 10, 10], journal: [] };
+  const d = HC.delve.start(s, { seed: "single-location", biome: "sanctum", tiers: 3 });
+  assert.strictEqual(HC.delve.currentLocationLabel(s), "Flooded Sanctum — Threshold");
+  assert(!HC.delve.currentLocationLabel(s).includes("Mirewood"));
+  const same = HC.delve.start(s, { seed: "must-not-replace", biome: "ruin", tiers: 3 });
+  assert.strictEqual(same, d);
+  assert.strictEqual(d.seed, "single-location");
+  assert.strictEqual(HC.delve.extract(s).ok, true);
+  assert.strictEqual(HC.delve.currentLocationLabel(s), "Mirewood");
+});
+
 test("multitools support stat checks, chalk puzzle DC reduction, rope snare, and tool limits", () => {
   const HC = makeHC();
   const s = { at: "Greyhall", day: 2, hp: 30, max: 30, gold: 50, xp: 0, st: [14, 16, 12, 14, 12, 10], journal: [] };

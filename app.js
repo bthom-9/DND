@@ -78,6 +78,8 @@ print.innerHTML=`<h1>${esc(S.name)}</h1><p>${S.cls} ${S.lv} (${esc(h.sub)}${S.lv
 <h2>Backstory</h2>${box('History',S.bg?`Raised in ${S.bg.home}. Lost ${S.bg.lost}. Adventures for ${S.bg.why}. Flaw: ${S.bg.flaw}. Cares about ${esc(S.bg.who||'someone unnamed')}.`:'')}`;window.print()}
 
 const prev=draw;draw=function(){
+const underground=!!(S&&S.core&&S.core.delve&&S.core.delve.active);
+if(underground&&tab==='Town')tab='Story';
 if(S&&!S.sheet){S.sheet=sheetData(S.cls);S.skills=skillsFor(S.cls)}
 prev();const m=$('m');m.classList.remove('split');
 if(!S){const sel=[...m.querySelectorAll('select')].find(x=>[...x.options].some(o=>o.value=='Wizard'));if(sel){sel.addEventListener('change',()=>draw());const anchor=[...m.querySelectorAll('button')].find(b=>/Roll stats/.test(b.textContent));anchor.before(details(draft.cls,draw));
@@ -85,10 +87,11 @@ if(!S){const sel=[...m.querySelectorAll('select')].find(x=>[...x.options].some(o
 const use=v=>{draft.rolls=v;draft.as=[0,1,2,3,4,5];draw()};const std=document.createElement('button');std.textContent='Use standard array (15, 14, 13, 12, 10, 8)';std.onclick=()=>use([15,14,13,12,10,8]);
 const typed=document.createElement('input');typed.placeholder='Or type six scores, e.g. 15 15 13 10 10 8';typed.inputMode='numeric';typed.onchange=()=>{const v=(typed.value.match(/\d+/g)||[]).map(Number);if(v.length==6&&v.every(x=>x>=3&&x<=18))use(v);else alert('Enter six scores from 3 to 18.')};anchor.after(std,typed)}
 if(draft.rolls){const row=document.createElement('p');row.style.fontSize='26px';row.textContent='Your dice: '+draft.rolls.map(v=>'⬢'+v).join(' ');[...m.querySelectorAll('button')].find(b=>/Roll stats/.test(b.textContent)).after(row)}}
-bar.innerHTML='';button('☰ Menu',()=>open(true),bar).setAttribute('aria-label','Open menu');const title=document.createElement('b');title.textContent=S?`${S.at} · ${S.hp}/${S.max} HP · AC ${ac()} · ${S.gold} gp`:'The Hollow Crown';bar.appendChild(title);
+bar.innerHTML='';button('☰ Menu',()=>open(true),bar).setAttribute('aria-label','Open menu');const title=document.createElement('b');title.textContent=S?`${(window.HC&&HC.delve&&HC.delve.currentLocationLabel)?HC.delve.currentLocationLabel(S):S.at} · ${S.hp}/${S.max} HP · AC ${ac()} · ${S.gold} gp`:'The Hollow Crown';bar.appendChild(title);
 side.innerHTML='';button('Close ✕',()=>open(false),side);
+const townNav=[...$('n').children].find(b=>b.textContent.trim()==='Town');if(townNav)townNav.hidden=underground;
 if(S){const info=document.createElement('div');info.innerHTML=`<h3>${esc(S.name)}</h3><p>${S.race} ${S.cls} ${S.lv} · ${esc(S.sheet.sub)}<br>${A.map((a,i)=>`${a} ${S.st[i]}`).join(' · ')}</p>`;side.appendChild(info);
-[...$('n').children,...($('sheet')?.children||[])].filter(b=>b.textContent!='More').forEach(b=>button(b.textContent,()=>{open(false);b.click();$('m').scrollTop=0},side));
+[...$('n').children,...($('sheet')?.children||[])].filter(b=>b.textContent!='More'&&!b.hidden).forEach(b=>button(b.textContent,()=>{open(false);b.click();$('m').scrollTop=0},side));
 button('Print character sheet / PDF',printSheet,side);button(`Tap-to-roll dice: ${pref('hc_dice')=='off'?'off':'on'}`,()=>{setPref('hc_dice',pref('hc_dice')=='off'?'on':'off');draw()},side);
 if(tab=='Hero')m.appendChild(details(S.cls,()=>{S.sheet=sheetData(S.cls);S.skills=skillsFor(S.cls);save();draw()}));
 const top=$('top'),list=$('list');
