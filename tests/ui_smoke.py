@@ -108,11 +108,56 @@ def verify_viewport(browser, width, height):
     assert spell_economy["deathResult"] == {"hp": 1, "deathSaves": None}, f"Natural 20 death save did not restore 1 HP: {spell_economy}"
     page.evaluate("S.fight = null; S.hp = S.max; S.dead = 0; S.buff = 0; S.deathSaves = null; window.d = window.__oldCombatD; delete window.__oldCombatD; draw()")
 
+    companion = page.evaluate("""
+      (() => {
+        const old = window.d;
+        window.d = () => 1;
+        S.fight = null; S.cls = 'Fighter'; S.lv = 5; S.st = [16, 16, 14, 10, 10, 10];
+        S.hp = 5; S.max = 20; S.pal = 'Brannoc'; S.used = [0, 0, 0, 0, 0];
+        fight('wolf', ''); S.fight.hp = 100; turn('atk');
+        const result = { hp: S.hp, companion: S.pal, action: HC.combatRules.current(S).resources.action };
+        S.fight = null; S.pal = ''; S.hp = S.max; window.d = old; draw();
+        return result;
+      })()
+    """)
+    assert companion["hp"] > 5 and companion["companion"] == "Brannoc" and companion["action"] is False, f"Companion combat support was lost: {companion}"
+
+    aliases = page.evaluate("""
+      (() => {
+        const old = window.d; window.d = () => 1;
+        S.fight = null; S.hp = S.max; S.pal = ''; S.st = [16, 16, 14, 10, 10, 10];
+        fight('wolf', ''); S.fight.hp = 100;
+        doAction('sprint', 'sprint');
+        const sprint = { action: HC.combatRules.current(S).resources.action, movement: HC.combatRules.current(S).resources.movement };
+        HC.combatRules.endPlayerTurn(S);
+        doAction('withdraw', 'withdraw');
+        const withdraw = { action: HC.combatRules.current(S).resources.action, disengaged: !!S.fight.disengaged };
+        S.fight = null; window.d = old; draw();
+        return { sprint, withdraw };
+      })()
+    """)
+    assert aliases["sprint"] == {"action": False, "movement": 60}, f"Sprint did not consume Dash action: {aliases}"
+    assert aliases["withdraw"] == {"action": False, "disengaged": True}, f"Withdraw did not consume Disengage action: {aliases}"
+
     page.evaluate("HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); save(); draw()")
     assert 'Flooded Sanctum' in page.locator('#bar b').inner_text(), "HUD does not show the active dungeon as the sole current location"
     assert page.evaluate("!HC.delve.currentLocationLabel(S).includes(S.at)"), "Surface location is incorrectly shown as the current location while underground"
     underground_combat = page.evaluate("""const old = window.d; window.d = () => 20; S.st[1] = 18; fight('wolf', ''); const ok = HC.combatRules.current(S).location.type === "dungeon"; S.fight = null; window.d = old; draw(); ok""")
     assert underground_combat, "The shared combat engine must also start encounters underground"
+    dungeon_entry = page.evaluate("""
+      (() => {
+        S.fight = null;
+        const delve = S.core.delve;
+        const room = HC.delve.getNode(delve, delve.currentId);
+        room.kind = 'skirmish'; room.foeName = 'Test Delve Foe'; room.cleared = false; room.locked = false;
+        const result = HC.delve.resolveRoom(S, { launchFight: true });
+        const combat = !!(result.combatStarted && S.fight && S.fight.combat);
+        const location = combat && S.fight.combat.location.type;
+        S.fight = null; draw();
+        return { combat, location };
+      })()
+    """)
+    assert dungeon_entry == {"combat": True, "location": "dungeon"}, f"Direct dungeon encounter bypassed shared combat: {dungeon_entry}"
     assert page.locator("#encounter [data-hc-delve]").is_visible(), "Dungeon panel is not in the encounter area"
     assert page.locator("#encounter [data-hc-delve-map]").is_visible(), "Dungeon map is missing"
     page.get_by_role("button", name="Open menu").click()
