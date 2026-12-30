@@ -6,27 +6,33 @@ URL = (Path(__file__).resolve().parent.parent / "hollow-crown2.html").as_uri()
 
 
 def dismiss_dice_overlay(page):
-    """Resolve queued rolls, including prompts rendered asynchronously."""
+    """Resolve queued tap-to-roll prompts, including prompts scheduled after extraction."""
     dice = page.locator("#dice")
-    hidden_streak = 0
-    for _ in range(100):
+    hidden_since = None
+    for _ in range(200):
         if not dice.is_visible():
-            hidden_streak += 1
-            if hidden_streak >= 5:
+            if hidden_since is None:
+                hidden_since = page.evaluate("performance.now()")
+            # Require a sustained hidden interval: extraction can enqueue a prompt
+            # asynchronously after the current render has completed.
+            if page.evaluate("performance.now()") - hidden_since >= 1000:
                 return
             page.wait_for_timeout(100)
             continue
-        hidden_streak = 0
+
+        hidden_since = None
         roll = dice.get_by_role("button", name="Roll the die")
+        cont = dice.get_by_role("button", name="Continue")
         if roll.is_visible():
             roll.click()
-            dice.get_by_role("button", name="Continue").wait_for(state="visible", timeout=3000)
-        cont = dice.get_by_role("button", name="Continue")
+            cont.wait_for(state="visible", timeout=5000)
         if cont.is_visible():
             cont.click()
             page.wait_for_timeout(100)
-    assert not dice.is_visible(), "Queued dice prompts did not clear"
+        else:
+            page.wait_for_timeout(100)
 
+    assert not dice.is_visible(), "Queued dice prompts did not clear"
 
 def verify_viewport(browser, width, height):
     errors = []
