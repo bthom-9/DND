@@ -139,13 +139,17 @@ function exploreMode(nodes){
  buttons.forEach(b=>{const key=category(b.textContent);buckets[key].push(b)});
  const cta=enc&&enc.querySelector("[data-hc-delve-cta]");
  const delving=isDelving();
- const hasDelvePanel=!!(enc&&enc.querySelector("[data-hc-delve]"));
+ let encounter=enc;
+ if(!encounter){encounter=make("section");encounter.id="encounter"}
+ const delvePanel=$("m").querySelector("[data-hc-delve]");
+ if(delvePanel&&!encounter.contains(delvePanel))encounter.appendChild(delvePanel);
+ const hasDelvePanel=!!delvePanel;
  if(delving||hasDelvePanel){
   const roomActions=buttons;
   list.replaceChildren(make("h3","hc-screen-title","Explore this area"));
   roomActions.forEach(b=>list.appendChild(b));
-  if(enc)enc.hidden=false;
-  screenShell("explore",[top,enc,list]);
+  encounter.hidden=false;
+  screenShell("explore",[top,encounter,list]);
   return;
  }
  if(!selectedArea){
