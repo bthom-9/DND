@@ -274,9 +274,13 @@ test("Combat glue applies crafted weapon bonuses and routes delve victories safe
   const html = fs.readFileSync(path.join(ROOT, "hollow-crown2.html"), "utf8");
   const economy = fs.readFileSync(path.join(ROOT, "economy.js"), "utf8");
   const party = fs.readFileSync(path.join(ROOT, "party.js"), "utf8");
+  const actions = fs.readFileSync(path.join(ROOT, "actions.js"), "utf8");
   const hitLine = html.split("\n").find((line) => line.startsWith("function hit("));
   const turnLine = html.split("\n").find((line) => line.startsWith("if(F.hp<=0){"));
-  assert(hitLine && hitLine.includes("HC.stats.weaponBonus(S)"));
+  assert(hitLine && hitLine.includes("HC.stats.weaponBonus(S)") && hitLine.includes("usesWeapon"));
+  assert(html.includes("hit(c[2],sm(c[1]),'You attack',true)"));
+  assert(actions.includes("hit(C[S.cls][2],sm(C[S.cls][1]),'Readied attack',true)"));
+  assert(party.includes("hit(6,3,c.name)"), "Companion strikes must not inherit the active player weapon bonus.");
   assert(hitLine.includes("Number(F.ac)||12"), "Delve fights need an AC fallback when no legacy FOES record exists.");
   assert(turnLine && turnLine.includes("startsWith('delve:')") && turnLine.includes("typeof win==='function'"));
   assert(economy.includes("HC.delve.checkBossPhase(S)"));
