@@ -260,15 +260,6 @@
       return true;
     };
     const legacyTurn=env.turn;
-    const legacyHit=env.hit;
-    if (typeof legacyHit==="function") env.hit=function() {
-      const s=env.S;
-      if (s && s.__suppressPalCompanion && s.__combatPal) {
-        const saved=s.pal; s.pal=s.__combatPal;
-        try { return legacyHit.apply(env,arguments); } finally { s.pal=saved; }
-      }
-      return legacyHit.apply(env,arguments);
-    };
     env.turn=function(action) {
       const s=env.S,F=s && s.fight;
       if (!F || !active(s)) return typeof legacyTurn==="function" ? legacyTurn(action) : undefined;
@@ -406,8 +397,8 @@
         fn(); emit("combat:action",{action:kind,round:c.round});
         if (typeof env.save==="function") env.save(); if (typeof env.draw==="function") env.draw(); return true;
       };
-      if (/^dash\b/.test(q)) return action("dash",()=>{c.resources.movement+=30;say("Dash: gain 30 additional feet of movement this turn.");});
-      if (/^disengage\b/.test(q)) return action("disengage",()=>{s.fight.disengaged=true;say("You Disengage; movement does not provoke opportunity attacks this turn.");});
+      if (/^(dash|sprint)\b/.test(q)) return action("dash",()=>{c.resources.movement+=30;say("Dash: gain 30 additional feet of movement this turn.");});
+      if (/^(disengage|withdraw)\b/.test(q)) return action("disengage",()=>{s.fight.disengaged=true;say("You Disengage; movement does not provoke opportunity attacks this turn.");});
       if (/^dodge\b/.test(q)) return action("dodge",()=>{s.fight.dodging=true;say("You Dodge; incoming attacks have disadvantage until your next turn.");});
       if (/^help\b/.test(q)) return action("help",()=>{s.fight.studied=1;say("You Help create an opening for your next attack.");});
       if (/^hide\b/.test(q)) return action("hide",()=>{const ok=typeof env.check==="function"?env.check(1,12,"Hide"):false;if(ok){s.fight.hidden=true;s.fight.studied=1;}});
