@@ -271,6 +271,8 @@
 
     function start(s, opts) {
       const core = ensureCore(s);
+      // An active delve is the player's sole current location; never silently replace it.
+      if (core.delve && core.delve.active) return core.delve;
       const o = opts || {};
       const bp = o.blueprintId ? blueprints.get(o.blueprintId) : null;
       const place = (bp && bp.place) || o.place || s.at || "Emberford";
@@ -316,6 +318,13 @@
       syncAudioTension(delve);
       HC.bus.emit("delve:started", { id: delve.id, biome: biomeKey, place, rooms: delve.nodes.length });
       return delve;
+    }
+
+    function currentLocationLabel(s) {
+      const delve = s && s.core && s.core.delve;
+      if (!delve || !delve.active) return String((s && s.at) || "Unknown location");
+      const room = getNode(delve, delve.currentId);
+      return (delve.biomeLabel || "Dungeon") + " — " + (room ? room.label : "Underground");
     }
 
     function pushLog(delve, msg) {
@@ -731,7 +740,7 @@
       const delve = s && s.core && s.core.delve;
       if (!delve || !delve.active) {
         if (s && s.fight) return "";
-        return `<div data-hc-delve-cta="1" style="margin:8px 0"><button type="button" onclick="if(window.HC&&HC.delve){HC.delve.start(S,{place:S.at});if(typeof save==='function')save();if(typeof draw==='function')draw();}">Delve nearby ruins</button></div>`;
+        return `<div data-hc-delve-cta="1" style="margin:8px 0"><button type="button" onclick="if(window.HC&&HC.delve){HC.delve.start(S,{place:S.at});if(typeof save==='function')save();if(typeof draw==='function')draw();}">Enter nearby dungeon</button></div>`;
       }
 
       const room = getNode(delve, delve.currentId);
@@ -946,6 +955,7 @@
       adjacentIds,
       renderRoomVignette,
       renderSvg,
+      currentLocationLabel,
       renderPanelHtml
     };
 
