@@ -31,7 +31,7 @@ const NAME_BANK={Human:[['Alden','Brenna','Corin','Elira','Gareth','Liora','Mare
 function fantasyName(race){const bank=NAME_BANK[race]||NAME_BANK.Human;return pick(bank[0])+' '+pick(bank[1])}
 // name, HP, AC, to hit, dice, sides, bonus, XP
 const FOES={goblin:['Goblin',7,15,4,1,6,2,50],wolf:['Wolf',11,13,4,2,4,2,50],skeleton:['Skeleton',13,13,4,1,6,2,50],bandit:['Bandit',11,12,3,1,6,1,25],orc:['Orc',15,13,5,1,12,3,100],ogre:['Ogre',40,11,6,2,8,4,450],king:['The Hollow King',65,15,6,2,8,3,1100]};
-let S=null,tab='Story',draft={},msg=[];
+var S=null,tab='Story',draft={},msg=[];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 const $=id=>document.getElementById(id);
@@ -40,10 +40,10 @@ const btn=(t,f)=>`<button onclick="acts[${acts.push(f)-1}]()">${t}</button>`;
 const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const note=t=>{S.journal.push(`Day ${S.day}: ${t}`)};
 const say=t=>msg.push(t);
-const prof=()=>S.lv>4?3:2,sm=i=>mod(S.st[i]);
-const ac=()=>{const c=C[S.cls];let a=c[3]+Math.min(sm(1),c[4]);if(S.cls=='Barbarian')a=10+sm(1)+sm(2);if(S.cls=='Monk')a=10+sm(1)+sm(4);return a+(S.buff||0)+gear('ac')};
+const prof=()=>(window.HC&&HC.progression)?HC.progression.prof(S.lv):(S.lv>8?4:S.lv>4?3:2),sm=i=>mod(S.st[i]);
+const ac=()=>{const c=C[S.cls];let a=c[3]+Math.min(sm(1),c[4]);if(S.cls=='Barbarian')a=10+sm(1)+sm(2);if(S.cls=='Monk')a=10+sm(1)+sm(4);return a+(S.buff||0)+gear('ac')+((window.HC&&HC.stats)?HC.stats.acBonus(S):0)};
 function slots(){const c=S.cls,l=S.lv-1;if(!LIST||!LIST[c])return[0,0,0];if(c=='Warlock')return[[1,0,0],[2,0,0],[0,2,0],[0,2,0],[0,0,2]][l];if(c=='Paladin'||c=='Ranger')return[[0,0,0],[2,0,0],[3,0,0],[3,0,0],[4,2,0]][l];return[[2,0,0],[3,0,0],[4,2,0],[4,3,0],[4,3,2]][l]}
-function xp(n){S.xp+=n;say(`You gain ${n} XP.`);const need=[300,900,2700,6500];while(S.lv<5&&S.xp>=need[S.lv-1]){S.lv++;const h=Math.max(1,C[S.cls][0]/2+1+sm(2));S.max+=h;S.hp=S.max;S.used=[0,0,0];note(`Reached level ${S.lv}.`);say(`Level ${S.lv}! +${h} HP.`)}}
+function xp(n){if(window.HC&&HC.progression){const r=HC.progression.awardXP(S,n,'combat');say(`You gain ${r.gained} XP.`);if(r.leveledUp){S.used=[0,0,0,0,0];note(`Reached level ${r.level}.`);say(`Level ${r.level}!${HC.progression.ASI_LEVELS.includes(r.level)?' Open Hero tab to choose an ability increase or feat.':''}`);}return}S.xp+=n;say(`You gain ${n} XP.`);const need=[300,900,2700,6500,14000,23000,34000,48000,64000,85000,100000];while(S.lv<12&&S.xp>=need[S.lv-1]){S.lv++;const h=Math.max(1,C[S.cls][0]/2+1+sm(2));S.max+=h;S.hp=S.max;S.used=[0,0,0,0,0];note(`Reached level ${S.lv}.`);say(`Level ${S.lv}! +${h} HP.`)}}
 function check(i,dc,label){const p=C[S.cls][5].includes(i)?prof():0,r=d(20),t=r+sm(i)+p+gear('chk');say(`${label}: rolled ${r}, total ${t} against DC ${dc}. ${t>=dc?'Success.':'Failure.'}`);return t>=dc}
 function scene(text,list){draft.scene=[text,list];draw()}
 function go(){draft.scene=null;save();draw()}
@@ -90,12 +90,12 @@ if(r){h+='<p class="dim">Choose which roll goes to each ability. Picking one swa
 return h+'<h3>Load a save code</h3><textarea id="im"></textarea>'+btn('Load save',load)}
 function swap(i,j){const k=draft.as.indexOf(j);draft.as[k]=draft.as[i];draft.as[i]=j;draw()}
 function load(){try{const x=JSON.parse($('im').value);if(!x.st||!x.journal)throw 0;S=x;draft={};tab='Story';go()}catch(e){alert('That is not a complete save code. Copy the whole text and try again.')}}
-function draw(){acts=[];let h;if(S)fix();
-if(!S)h=create();else if(tab=='Story')h=`<p class="dim">${esc(S.name)}: ${S.hp}/${S.max} HP, level ${S.lv}${S.pal?', with '+S.pal:''}</p>`+(msg.length?`<div class="log">${msg.map(x=>`<p>${x}</p>`).join('')}</div>`:'')+story();
-else if(tab=='Hero')h=`<h2>${esc(S.name)}</h2><p>${S.race} ${S.cls}, level ${S.lv}<br>HP ${S.hp}/${S.max}, AC ${ac()}, proficiency +${prof()}<br>XP ${S.xp}, gold ${S.gold}, potions ${S.potions}<br>Companion: ${S.pal||'none'}</p>`+A.map((a,i)=>`<p>${a} ${S.st[i]} (${sm(i)>=0?'+':''}${sm(i)})${C[S.cls][5].includes(i)?', proficient':''}</p>`).join('')+`<h3>Spells</h3><p>${spells().join(', ')||'None'}<br>Slots left (levels 1, 2, 3): ${slots().map((n,i)=>n-S.used[i]).join(', ')}</p><h3>Rare items</h3><p>${S.items.map(n=>n+': '+(ITEMS[n]?.[2]||'Uncatalogued item')).join('<br>')||'None yet'}</p>`;
-else if(tab=='Map')h=mapView();
-else if(tab=='Journal')h=`<h2>Journal</h2><p class="dim">Shards ${S.shards.length}/3. ${S.side?`Open task: ${S.side.thing} at ${S.side.place}.`:''}</p>`+S.journal.slice().reverse().map(x=>`<p>${esc(x)}</p>`).join('')+chronicle()+'<textarea id="jn" placeholder="Your own note"></textarea>'+btn('Add note',()=>{if($('jn').value)note($('jn').value);save();draw()});
-else h=`<h2>Save</h2><p>Copy this code into your notes app as a backup.</p><textarea rows="6" readonly onclick="this.select()">${esc(JSON.stringify(S))}</textarea><h3>Restore</h3><textarea id="im"></textarea>`+btn('Load save',load)+btn('New hero',reset)+packUI()+'<p class="dim">Includes material from the System Reference Documents 5.1 and 5.2 by Wizards of the Coast LLC, licensed under CC BY 4.0. Rules are simplified.</p>';
+function draw(){acts=[];let h;if(S){fix();if(window.HC&&HC.live)HC.live.syncTwists(S);}
+if(!S)h=create();else if(tab=='Story')h=((window.HC&&HC.atmosphere)?HC.atmosphere.renderInteriorHeader(S,HC.atmosphere.detectSceneType(S)):'')+((window.HC&&HC.live)?HC.live.hudStripHtml(S):'')+`<p class="dim">${esc(S.name)}: ${S.hp}/${S.max} HP, level ${S.lv}${S.pal?', with '+S.pal:''}</p>`+(msg.length?`<div class="log">${msg.map(x=>`<p>${x}</p>`).join('')}</div>`:'')+((window.HC&&HC.live&&S.fight)?HC.live.combatBarHtml(S):'')+((window.HC&&HC.delve)?HC.delve.renderPanelHtml(S):'')+story();
+else if(tab=='Hero')h=`<h2>${esc(S.name)}</h2><p>${S.race} ${S.cls}, level ${S.lv}<br>HP ${S.hp}/${S.max}, AC ${ac()}, proficiency +${prof()}<br>XP ${S.xp}, gold ${S.gold}, potions ${S.potions}<br>Companion: ${S.pal||'none'}</p>`+A.map((a,i)=>`<p>${a} ${S.st[i]} (${sm(i)>=0?'+':''}${sm(i)})${C[S.cls][5].includes(i)?', proficient':''}</p>`).join('')+`<h3>Spells</h3><p>${spells().join(', ')||'None'}<br>Slots left (levels 1, 2, 3): ${slots().map((n,i)=>n-S.used[i]).join(', ')}</p><h3>Rare items</h3><p>${S.items.map(n=>n+': '+(ITEMS[n]?.[2]||'Uncatalogued item')).join('<br>')||'None yet'}</p>`+((window.HC&&HC.stats)?HC.stats.summaryHtml(S):'')+((window.HC&&HC.crafting)?HC.crafting.renderPanelHtml(S):'')+((window.HC&&HC.arcs)?HC.arcs.renderPanelHtml(S):'');
+else if(tab=='Map')h=mapView()+((window.HC&&HC.atmosphere)?HC.atmosphere.renderSeasonalParticles(S):'')+((window.HC&&HC.trade)?HC.trade.renderMapLedgerHtml(S):'');
+else if(tab=='Journal')h=`<h2>Journal</h2><p class="dim">Shards ${S.shards.length}/3. ${S.side?`Open task: ${S.side.thing} at ${S.side.place}.`:''}</p>`+S.journal.slice().reverse().map(x=>`<p>${esc(x)}</p>`).join('')+chronicle()+((window.HC&&HC.live)?HC.live.journalBoardsHtml(S):'')+'<textarea id="jn" placeholder="Your own note"></textarea>'+btn('Add note',()=>{if($('jn').value)note($('jn').value);save();draw()});
+else h=`<h2>Save</h2><p>Copy this code into your notes app as a backup.</p><textarea rows="6" readonly onclick="this.select()">${esc(JSON.stringify(S))}</textarea><h3>Restore</h3><textarea id="im"></textarea>`+btn('Load save',load)+btn('New hero',reset)+((window.HC&&HC.live)?HC.live.settingsPanelHtml(S):'')+packUI()+'<p class="dim">Includes material from the System Reference Documents 5.1 and 5.2 by Wizards of the Coast LLC, licensed under CC BY 4.0. Rules are simplified.</p>';
 if(lastDiceRoll)h='<section class="dice-panel"><svg viewBox="0 0 120 108" role="img" aria-label="Dice showing '+lastDiceRoll.values.join(', ')+'"><polygon points="60,4 111,38 94,98 26,98 9,38"/><path d="M60 4 60 98M9 38 111 38M9 38 60 70 111 38M26 98 60 70 94 98"/><text x="60" y="61">'+lastDiceRoll.values.join(' · ')+'</text></svg><div><strong>Last roll</strong><span>'+lastDiceRoll.values.join(' + ')+' = '+lastDiceRoll.values.reduce((a,b)=>a+b,0)+'</span><small>'+lastDiceRoll.values.length+' × d'+lastDiceRoll.sides+'</small></div></section>'+h;$('m').innerHTML=h;$('n').innerHTML=S?['Story','Hero','Map','Journal','Save'].map(t=>`<button onclick="tab='${t}';msg=[];draw();scrollTo(0,0)">${t}</button>`).join(''):''}
 // ---- expansion ----
 Object.assign(PLACES,{'Aeralis':'the floating city of white sails and chained bridges, warmed by a light no one may look upon','Khaz Morun':'the mountain capital, where rivers of molten gold light halls carved with ten thousand kings','Sylvaneth':'the elven city woven through silver trees that remember every word','Port Gilden':'a glittering harbor of masks, lantern barges and honorable thieves','Vell Undertide':'a hidden city of pearl domes beneath the tide','Glasshollow':'a hidden city grown from singing crystal','Moonwell':'a hidden city that stands only in moonlight'});
@@ -120,8 +120,8 @@ if(SECRET[c]&&!S.done2.includes(c)){const [t,foe,prize]=SECRET[c];h+=btn('Hidden
 if(HIDDEN.some(p=>!S.hid.includes(p)))h+=btn('Explore for rumors (Wisdom DC 14)',()=>{if(typeof advanceWorldTime==='function')advanceWorldTime(180,'Exploring for hidden roads.');else S.day++;if(check(4,14,'Exploring')){const p=pick(HIDDEN.filter(p=>!S.hid.includes(p)));S.hid.push(p);note(`Learned the way to ${p}.`);say(`A new road appears on your map: ${p}.`)}else if(d(2)==1)return fight(pick(['wolf','bandit','orc']),'');go()});return h}
 function rest(){S.hp=S.max;S.used=[0,0,0];S.wind=1;if(typeof advanceWorldTime==='function')advanceWorldTime(480,'A long rest.');else S.day++;say('You wake restored.');go()}
 function mapView(){let s='<h2>Map of the realm</h2><p class="dim">Tap a gold-ringed place to travel there.</p><svg viewBox="0 0 370 400" width="100%">';
-ROADS.filter(r=>r.every(shown)).forEach(r=>s+=`<line x1="${XY[r[0]][0]}" y1="${XY[r[0]][1]}" x2="${XY[r[1]][0]}" y2="${XY[r[1]][1]}" stroke="var(--line)" stroke-width="3" stroke-dasharray="6 4"/>`);
-Object.keys(PLACES).filter(shown).forEach(p=>{const [x,y]=XY[p],ok=near(S.at).includes(p)&&!S.fight;const i=ok?acts.push(()=>{msg=[];tab='Story';draft.scene=null;travel(p)})-1:-1;s+=`<g ${ok?`onclick="acts[${i}]()"`:''}><circle cx="${x}" cy="${y}" r="${CITY[p]?14:10}" fill="${p==S.at?'var(--hot)':'var(--card)'}" stroke="${ok?'var(--hot)':'var(--line)'}" stroke-width="4"/><text x="${x}" y="${y+29}" text-anchor="middle" font-size="13" fill="var(--ink)">${p}</text></g>`});
+ROADS.filter(r=>r.every(p=>shown(p)&&(!window.HC||!HC.live||HC.live.isRegionVisible(S,p)))).forEach(r=>s+=`<line x1="${XY[r[0]][0]}" y1="${XY[r[0]][1]}" x2="${XY[r[1]][0]}" y2="${XY[r[1]][1]}" stroke="var(--line)" stroke-width="3" stroke-dasharray="6 4"/>`);
+Object.keys(PLACES).filter(p=>shown(p)&&(!window.HC||!HC.live||HC.live.isRegionVisible(S,p))).forEach(p=>{const [x,y]=XY[p],ok=near(S.at).includes(p)&&!S.fight;const i=ok?acts.push(()=>{msg=[];tab='Story';draft.scene=null;travel(p)})-1:-1;s+=`<g ${ok?`onclick="acts[${i}]()"`:''}><circle cx="${x}" cy="${y}" r="${CITY[p]?14:10}" fill="${p==S.at?'var(--hot)':'var(--card)'}" stroke="${ok?'var(--hot)':'var(--line)'}" stroke-width="4"/><text x="${x}" y="${y+29}" text-anchor="middle" font-size="13" fill="var(--ink)">${p}</text></g>`});
 return s+`</svg><p><b>${S.at}</b>: ${PLACES[S.at]}.</p>`}
 // spells: level, kind, dice, sides
 const SP={'Fire Bolt':[0,'hit',1,10],'Eldritch Blast':[0,'hit',1,10],'Ray of Frost':[0,'hit',1,8],'Produce Flame':[0,'hit',1,8],'Sacred Flame':[0,'save',1,8],'Vicious Mockery':[0,'save',1,4],'Poison Spray':[0,'save',1,12],
@@ -264,13 +264,42 @@ immersionStyle.textContent='button{min-height:44px;touch-action:manipulation}nav
 document.head.appendChild(immersionStyle);
 
 draw();
-</script><script src="./world_expansion.js"></script>
+</script><script src="./core_engine.js"></script>
+<script src="./phase2_world.js"></script>
+<script src="./phase3_gameplay.js"></script>
+<script src="./phase4_polish.js"></script>
+<script src="./names.js"></script>
+<script src="./phase5_unify.js"></script>
+<script src="./phase6_progression.js"></script>
+<script src="./phase7_narrative.js"></script>
+<script src="./phase8_ux_audio.js"></script>
+<script src="./content_engine.js"></script>
+<script src="./aaa_dialogue.js"></script>
+<script src="./aaa_world_sim.js"></script>
+<script src="./aaa_presentation.js"></script>
+<script src="./content/pack_vault.js"></script>
+<script src="./aaa_live_bridge.js"></script>
+<script src="./dungeon_delve.js"></script>
+<script src="./crafting_affixes.js"></script>
+<script src="./companion_arcs.js"></script>
+<script src="./atmosphere_fx.js"></script>
+<script src="./stat_integration.js"></script>
+<script src="./trade_economy.js"></script>
+<script src="./world_expansion.js"></script>
 <script>if("serviceWorker" in navigator && location.protocol==="https:"){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>
 <script src="./world_chronicles.js"></script>
 <script src="./living_world.js"></script>
 <script src="./world_systems.js"></script>
 <script src="./economy.js"></script>
 <script src="./ui.js"></script>
+<script src="./actions.js"></script>
+<script src="./dm.js"></script>
+<script src="./talk.js"></script>
+<script src="./party.js"></script>
+<script src="./maps.js"></script>
+<script src="./faces.js"></script>
+<script src="./quests.js"></script>
+<script src="./app.js"></script>
 </body></html>
 
 <style>.dice-panel{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:12px 0}.dice-panel svg{width:86px;max-width:26%;flex:none;fill:var(--hot);stroke:var(--bg);stroke-width:2}.dice-panel svg text{fill:#fff;stroke:none;font:bold 15px Georgia,serif;text-anchor:middle}.dice-panel div{display:flex;flex-direction:column;gap:2px}.dice-panel strong{color:var(--hot)}.dice-panel span{font-size:1.05em}.dice-panel small{color:var(--dim)}</style>

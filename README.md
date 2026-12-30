@@ -32,8 +32,44 @@ Saves are stored in Safari's local storage on the device. Open **Save** and copy
 ## Development
 
 - `hollow-crown2.html`: original adventure and app shell.
+- `core_engine.js`: Phase 1 canonical state schema (v2), versioned save migration & integrity checks, event bus, unified item catalog & weight engine, action-cost time engine, NPC alias registry, and consequence flags ledger.
+- `phase2_world.js`: Phase 2 living-world simulation (stateful weather, causal event chains, traveling rumour network with reliability decay, time/weather-reactive NPC schedules, NPC-to-NPC friction scenes, and delayed consequence callbacks).
+- `phase3_gameplay.js`: Phase 3 gameplay depth (pace-based multi-route travel, branching quest engine with deadlines, companion faction reactivity & gear, tactical combat turn economy, conditions & AI archetypes).
+- `phase4_polish.js`: Phase 4 campaign cohesion & polish (unified searchable Campaign Book/Codex, live 12-region map status indicators, dynamic ambience profile, and checksummed save-bundle export/import).
+- `names.js`: race-aware and role-aware fantasy name generator (`HC.names` + `window.fantasyName`) for character creation and NPCs.
+- `phase5_unify.js`: Phase 5 full legacy unification bridge (`HC.ui` tab registry, `HC.factions` perks, `HC.unify` bidirectional NPC/chronicle/quest/party sync, and `HC.dmBridge` typed-DM context & action costs).
+- `phase6_progression.js`: Phase 6 Levels 1–12 progression system (XP curve, dynamic proficiency, ASIs & 8 Feats at Lv 4/8/12, active class abilities Lv 3/6/10, spell slot tiers 1–5, crafting mastery, companion scaling, and Hero-tab Level-Up UI).
+- `phase7_narrative.js`: Phase 7 interactive Clue Board, procedural world-state Contract Board (`HC.names` givers), 12-region faction territory control, campfire vignettes, and personalized campaign epilogue.
+- `phase8_ux_audio.js`: Phase 8 hybrid MP3/Web-Audio ambience engine (plus SFX), pre-action time cost chips, checkpoint/undo snapshots, nav notification dots, and save health diagnostics.
+- `audio/README.md`: exact drop-in MP3 filenames and verified free/CC0 fantasy RPG track sources.
+- `content_engine.js`: data-driven expansion pack registry & sealed vault decoder (`HC.content`).
+- `aaa_dialogue.js`: conditional reactive dialogue engine (`HC.dialogue`) with passive whispers & companion interjections.
+- `aaa_world_sim.js`: 4-season calendar (`HC.seasons`), downstream supply-chain economy (`HC.supplyChain`), Waking Clock (`HC.wakingClock`), and region scars (`HC.scars`).
+- `aaa_presentation.js`: Story/Classic/Hardcore difficulty (`HC.difficulty`), two-layer audio mixer (`HC.mixer`), and typewriter pacing (`HC.fx`).
+- `content/pack_vault.js`: base64-sealed expansion vault (**do not read or spoil in chat**).
+- `CONTRIBUTING_LLMS.md`: mandatory spoiler-free contributor rules and pack JSON schema for all LLMs.
 - `world_expansion.js`: additive world and progression systems.\n- `world_chronicles.js`: three multi-stage narrative arcs and persistent lore discoveries.
 - `living_world.js`: regional travel, provisions, map routing and persistent NPC simulation.
+- `ui.js`: iPhone layout, action time costs, short rests, save slots and backups.
+- `economy.js`: inventory, merchants, world events, rumours, tactical combat and save files.
+- `dm.js`: location scenery and typed, rules-based Dungeon Master play.
+- `actions.js`: 5e skill checks, combat actions and everyday typed commands.
+- `talk.js`: spoken-style text, conversations and staged quests.
+- `party.js`: prologue, companions met through checks, party loyalty.
+- `maps.js`: pixel-style world and local maps tied to travel.
+- `faces.js`: pixel portraits, personal and city reputation.
+- `quests.js`: danger levels, puzzles, scattered clues and preparation.
+- `app.js`: side menu, split layout, tap-to-roll dice, character details and printable sheet.
+- `tests/phase1.test.js`: automated Node.js unit test suite covering Phase 1 migration, integrity repair, weights, time, event bus, NPC aliases, and syntax validation (`node tests/phase1.test.js`).
+- `tests/phase2.test.js`: automated Node.js unit test suite covering Phase 2 weather, causal event escalation, rumour propagation/decay, NPC schedules, friction resolution, and delayed callbacks (`node tests/phase2.test.js`).
+- `tests/phase3.test.js`: automated Node.js unit test suite covering Phase 3 pace travel, branching quests/deadlines, companion reactivity/equipment, and tactical combat AI (`node tests/phase3.test.js`).
+- `tests/phase4.test.js`: automated Node.js unit test suite covering Phase 4 Campaign Book search/filter, live map region state, ambience profiles, and checksummed save bundles (`node tests/phase4.test.js`).
+- `tests/art_names.test.js`: automated checks for `names.js` race/role/anti-repeat/seeded generation and `maps.js`/`faces.js` pixel art upgrades (`node tests/art_names.test.js`).
+- `tests/phase5_6.test.js`: automated Node.js unit & integration tests covering Phase 5 unification + Phase 6 Levels 1–12 progression (`node tests/phase5_6.test.js`).
+- `tests/phase7_8.test.js`: automated Node.js tests covering Phase 7 Clue Board, contracts, territory, vignettes, epilogue, and Phase 8 audio/QoL/diagnostics (`node tests/phase7_8.test.js`).
+- `tests/validate_content.js`: spoiler-free validator for sealed expansion vaults (`node tests/validate_content.js`).
+- `tests/aaa_v2.test.js`: spoiler-free tests for `HC.content`, `HC.dialogue`, `HC.seasons`, `HC.supplyChain`, `HC.wakingClock`, `HC.scars`, `HC.difficulty`, and `HC.mixer` (`node tests/aaa_v2.test.js`).
+- `tests/smoke.py`: iPhone-sized browser test (`python3 tests/smoke.py`, needs Playwright).
 - `sw.js`: offline app-shell cache.
 - `manifest.webmanifest` and `icon.svg`: install metadata and app artwork.
 
@@ -165,7 +201,7 @@ I would introduce:
 * Time progression tests.
 * Quest completion and failure tests.
 
-I also identified a specific issue worth addressing: daily food and water depletion currently processes a maximum of 14 elapsed days in one clock advancement. Longer time jumps could therefore produce incorrect resource consumption.
+Phase 1 update: daily food and water depletion now runs through `HC.time.advance()` in `core_engine.js` with no elapsed-day cap, and item weights are unified across both `world_systems.js` and `economy.js` (resolving the prior 2× discrepancy).
 
 I would fix these types of problems before introducing more interconnected mechanics.
 

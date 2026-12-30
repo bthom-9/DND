@@ -31,22 +31,35 @@ function phase(){
  return h<5?"Late night":h<7?"Dawn":h<12?"Morning":h<17?"Afternoon":h<20?"Dusk":h<22?"Evening":"Night";
 }
 function advanceWorldTime(minutes,reason){
- initSystems();const oldDay=S.day;S.time.elapsed+=Math.max(0,Math.floor(minutes));S.time.minute=S.time.elapsed%1440;S.day=1+Math.floor(S.time.elapsed/1440);
+ initSystems();
+ if(window.HC&&HC.time){
+  const summary=HC.time.advance(S,minutes,reason,{
+   onDay(day){
+    if(window.HC&&HC.world){
+     HC.world.tickDay(day,S);
+     return;
+    }
+    if(S.world&&Array.isArray(S.world.events)){
+     const events=[["Rain","Rain slows the roads; people seek shelter."],["Market","A travelling market arrives."],["Festival","A local festival fills the streets."],["Rumour","A rumour spreads along the trade roads."],["Quiet","The settlement settles into an unusually quiet day."]];
+     const e=events[(day-1)%events.length];S.world.weather=e[0];S.world.event=e[1];S.world.events.unshift({day,name:e[0],text:e[1]});S.world.events=S.world.events.slice(0,12);
+    }
+   }
+  });
+  if(summary&&summary.daysPassed>0){
+   if(summary.hungry&&typeof say==="function")say("Days without food: "+summary.hungry+". You feel weak.");
+   if(summary.thirsty&&typeof say==="function")say("Days without water: "+summary.thirsty+". You are dehydrated.");
+   if(typeof note==="function")note("Time passes: "+summary.daysPassed+" day(s). "+(reason||""));
+  }
+  if(typeof save==="function")save();
+  return summary;
+ }
+ const oldDay=S.day;S.time.elapsed+=Math.max(0,Math.floor(minutes));S.time.minute=S.time.elapsed%1440;S.day=1+Math.floor(S.time.elapsed/1440);
  const passed=S.day-oldDay;
  if(passed>0){
-  let hungry=0,thirsty=0;
   for(let i=1;i<=passed;i++){
-   const day=oldDay+i;
-   if(S.food>0)S.food--;else{S.hp=Math.max(1,(S.hp||1)-2);hungry++;}
-   if(S.water>0)S.water--;else{S.hp=Math.max(1,(S.hp||1)-3);thirsty++;}
-   if(S.world&&Array.isArray(S.world.events)){
-    const events=[["Rain","Rain slows the roads; people seek shelter."],["Market","A travelling market arrives."],["Festival","A local festival fills the streets."],["Rumour","A rumour spreads along the trade roads."],["Quiet","The settlement settles into an unusually quiet day."]];
-    const e=events[(day-1)%events.length];S.world.weather=e[0];S.world.event=e[1];S.world.events.unshift({day,name:e[0],text:e[1]});S.world.events=S.world.events.slice(0,12);
-   }
+   if(S.food>0)S.food--;else S.hp=Math.max(1,(S.hp||1)-2);
+   if(S.water>0)S.water--;else S.hp=Math.max(1,(S.hp||1)-3);
   }
-  if(hungry&&typeof say==="function")say("Days without food: "+hungry+". You feel weak.");
-  if(thirsty&&typeof say==="function")say("Days without water: "+thirsty+". You are dehydrated.");
-  if(typeof note==="function")note("Time passes: "+passed+" day(s). "+(reason||""));
  }
  if(S.travel)S.travel.provisions=Math.min(S.food,S.water);
  if(S.world)S.world.lastDay=S.day;
@@ -55,7 +68,9 @@ function advanceWorldTime(minutes,reason){
 const foodWeight=1,waterWeight=2;
 const itemWeights={"Phoenix Feather":0.1,"Tide Charm":0.5,"Moonmilk Pendant":0.2,"Mossbell Fragment":0.5,"Conclave Hammer":8,"Tideglass Pendant":0.2};
 function weight(){
- initSystems();let w=S.food*foodWeight+S.water*waterWeight+(S.potions||0)*0.5+(S.gold||0)*0.02;
+ initSystems();
+ if(window.HC&&HC.inventory)return HC.inventory.weight(S);
+ let w=S.food*foodWeight+S.water*waterWeight+(S.potions||0)*0.5+(S.gold||0)*0.02;
  (S.items||[]).forEach(n=>w+=itemWeights[n]??2);
  (S.gearOwned||[]).forEach(n=>{if(!(S.items||[]).includes(n))w+=5});
  const mw={iron:2,wood:1,leather:0.5,cloth:0.2,salt:0.5};
@@ -83,7 +98,7 @@ function buySupplies(kind){
  else if(kind==="water")S.water+=x.qty;
  else S.potions=(S.potions||0)+1;
  if(S.travel)S.travel.provisions=Math.min(S.food,S.water);
- addLog("Purchased "+x.name+" for "+x.cost+" gold.");go();
+ addLog("Purchased "+x.name+" for "+x.cost+" gold.");window.nextCost=(window.HC&&HC.ACTION_COSTS.buy_supplies)||10;go();
 }
 function useSupplies(){
  initSystems();scene("Consume one food ration and one water unit? This takes 15 minutes.",[
@@ -111,7 +126,7 @@ function suppliesPanel(){
  return h;
 }
 const oldGo=go;
-go=function(){initSystems();recordGold();advanceWorldTime(window.nextCost??5,"");window.nextCost=undefined;oldGo()};
+go=function(){initSystems();recordGold();const cost=Number.isFinite(Number(window.nextCost))?Number(window.nextCost):0;window.nextCost=undefined;if(cost>0)advanceWorldTime(cost,"");oldGo()};
 const oldTurn=turn;
 turn=function(action){const before=Number(S.gold)||0;advanceWorldTime(1,"A combat round.");oldTurn(action);if((Number(S.gold)||0)!==before){recordGold();save()}};
 const oldDraw=draw;
