@@ -28,6 +28,11 @@ def run_viewport(browser, width, height):
     dismiss_dialogue(page)
     assert page.locator("[data-hc-mode='explore']").is_visible()
     assert page.locator("#list", has_text="Where do you want to go?").is_visible()
+    assert page.locator(".hc-dm-composer input[aria-label='What do you do?']").is_visible(), "Free-text DM composer must be available while exploring"
+    page.locator(".hc-dm-composer input").fill("I investigate the nearby tracks")
+    page.locator(".hc-dm-composer button[type='submit']").click()
+    assert page.evaluate("!!S.tried && Object.keys(S.tried).some(k => k.includes('|Investigation|'))"), "Typed exploration action did not reach the offline DM skill resolver"
+    assert page.locator(".hc-dm-composer").is_visible(), "DM composer disappeared after an exploration action"
     assert page.locator("#list button", has_text="Inn & tavern").is_visible()
     assert page.locator("#list button", has_text="Market").is_visible()
     assert page.locator("#list button", has_text="Town square").is_visible()
@@ -66,6 +71,12 @@ def run_viewport(browser, width, height):
     page.locator("#list button", has_text="Look for work").click()
 
     assert page.locator("[data-hc-mode='dialogue']").is_visible()
+    assert page.locator(".hc-dm-composer input[aria-label='What do you do?']").is_visible(), "Free-text DM composer must remain available during dialogue"
+    page.evaluate("delete S.tried[S.at + '|Persuasion|' + S.day]")
+    page.locator(".hc-dm-composer input").fill("I try to persuade them to trust me")
+    page.locator(".hc-dm-composer button[type='submit']").click()
+    assert page.evaluate("!!S.tried && Object.keys(S.tried).some(k => k.includes('|Persuasion|'))"), "Typed dialogue action did not reach the offline DM skill resolver"
+    assert page.locator(".hc-dm-composer").is_visible(), "DM composer disappeared during dialogue"
     assert page.locator(".hc-dialogue-portrait").is_visible()
     assert page.locator(".hc-dialogue-text").is_visible()
     assert page.locator("#bar b").inner_text().startswith("Emberford — Town Square"), "Dialogue must preserve its originating location context"
@@ -76,6 +87,11 @@ def run_viewport(browser, width, height):
     # A conversation that escalates to violence switches to a clean combat-only screen.
     page.evaluate("S.hp = S.max = 200; S.fight = null; fight('bandit', '');")
     assert page.locator("[data-hc-mode='combat']").is_visible()
+    assert page.locator(".hc-dm-composer input[aria-label='What do you do?']").is_visible(), "Free-text DM composer must remain available during combat"
+    page.locator(".hc-dm-composer input").fill("I attack the bandit")
+    page.locator(".hc-dm-composer button[type='submit']").click()
+    assert page.evaluate("HC.combatRules.current(S).resources.action === false"), "Typed combat action did not resolve through the shared combat action economy"
+    assert page.locator(".hc-dm-composer").is_visible(), "DM composer disappeared during combat"
     assert page.locator("[data-hc-combat-rules]").is_visible()
     assert page.locator("#list button", has_text="Attack with weapon").is_visible()
     assert page.locator(".hc-area-grid").count() == 0
