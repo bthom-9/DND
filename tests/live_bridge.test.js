@@ -59,6 +59,19 @@ test("script load order and UI hooks in hollow-crown2.html, economy.js, talk.js"
   assert(talk.includes("HC.live.syncTwists(S)"));
 });
 
+test("combat routes crafted weapon bonuses, delve boss phases, and delve victories", () => {
+  const html = fs.readFileSync(path.join(ROOT, "hollow-crown2.html"), "utf8");
+  const eco = fs.readFileSync(path.join(ROOT, "economy.js"), "utf8");
+  assert(eco.includes("HC.stats.weaponBonus(S)"), "crafted weapon bonus must reach the shared damage calculation");
+  assert(eco.includes("HC.delve.checkBossPhase(S)"), "delve boss phase must be checked in the enemy turn");
+  assert(eco.includes("HC.combat.resolveVictory=win"), "delve-aware win handler must be exposed to the base combat loop");
+  assert(html.includes("HC.combat.resolveVictory"));
+  const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+  assert(sw.includes("hollow-crown-v41"), "changed PWA assets must invalidate the previous service-worker cache");
+  assert(eco.includes("if(a=='feint')"), "Feint button must have a working tactic handler");
+  assert(eco.includes("const foe=FOES[F.key];if(F.key!='king'&&foe&&F.hp<foe[1]/2)"), "delve enemy keys must not dereference missing ordinary foes");
+});
+
 test("sw.js caches aaa_live_bridge.js at hollow-crown-v33", () => {
   const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
   assert(/hollow-crown-v(3[3-9]|[4-9][0-9])/.test(sw));

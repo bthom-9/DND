@@ -6,7 +6,7 @@ function eco(){S.inv??={};S.chest??={};S.worn??={};S.sim??={day:S.day,rumours:[]
 const carried=()=>(window.HC&&HC.inventory)?HC.inventory.weight(S):Math.round((Object.entries(S.inv||{}).reduce((t,[k,n])=>t+(GOODS[k]?GOODS[k][2]:2)*n,0)+(S.potions||0)*.5+(S.food||0)*1+(S.water||0)*2)*10)/10;
 const capacity=()=>S.st[0]*15,laden=()=>carried()>capacity();
 const oldGear=gear;
-gear=function(k){if(!S.worn)return oldGear(k);let t=oldGear(k);Object.values(S.worn).forEach(id=>{if(GOODS[id][4]==k)t+=GOODS[id][5]});if(k=='chk'&&laden())t-=2;if(k=='dmg'&&S.fight)t+=(S.fight.studied?3:0)+(S.fight.prone?4:0);return t};
+gear=function(k){let t=oldGear(k);if(S.worn)Object.values(S.worn).forEach(id=>{const g=GOODS[id];if(g&&g[4]==k)t+=g[5]});if(k=='chk'&&laden())t-=2;if(k=='dmg'&&S.fight){t+=(S.fight.studied?3:0)+(S.fight.prone?4:0);if(window.HC&&HC.stats&&typeof HC.stats.weaponBonus==='function')t+=HC.stats.weaponBonus(S)}return t};
 const price=(id,at)=>{const g=GOODS[id];let p=g[1]*(g[6].includes(at)?1:1.4);if(window.HC&&HC.world){p*=HC.world.priceMultiplier(S,at);}else{const e=S.sim.events[at];if(e)p*=e.kind=='festival'?.85:1.5;}if(window.HC&&HC.live)p*=HC.live.priceMultiplier(S,at);return Math.round(p*(window.repPrice?repPrice(at):1))};
 const open_=at=>{const f=FOLK[at];if(!f)return false;if(window.HC&&HC.schedules&&HC.schedules.getStatus(S,f[0]))return HC.schedules.isShopOpen(S,f[0]);const h=Math.floor((S.time?S.time.minute:600)/60);return h>=f[1]&&h<f[2]};
 function act(f,m){return()=>{f();if(m)say(m);save();draw()}}
@@ -36,7 +36,8 @@ travel=function(p){if(laden()&&typeof advanceWorldTime=='function'){advanceWorld
 // tactics
 const BIG=['ogre','golem','king'],oldEnemy=enemy;
 function win(msg){const F=S.fight,w=F.win;S.fight=null;say(msg);if(typeof w==='string'&&w.startsWith('delve:')&&window.HC&&HC.delve){HC.delve.completeCombatVictory(S,w);note(msg);if(HC.bus)HC.bus.emit('combat:ended',{key:F.key,name:F.n,win:w,msg});return;}if(FOES[F.key])xp(FOES[F.key][7]);note(msg);if(window.HC&&HC.bus)HC.bus.emit('combat:ended',{key:F.key,name:F.n,win:w,msg});after(w)}
-enemy=function(){const F=S.fight;if(!F)return;F.round=(F.round||0)+1;F.prone=0;const guard=F.guard;F.guard=0;if(window.HC&&HC.bus)HC.bus.emit('combat:round',{key:F.key,round:F.round,hp:F.hp});
+if(window.HC){HC.combat=HC.combat||{};HC.combat.resolveVictory=win}
+enemy=function(){const F=S.fight;if(!F)return;F.round=(F.round||0)+1;F.prone=0;const guard=F.guard;F.guard=0;if(F.key==='boss'&&typeof F.win==='string'&&F.win.startsWith('delve:')&&window.HC&&HC.delve&&typeof HC.delve.checkBossPhase==='function')HC.delve.checkBossPhase(S);if(window.HC&&HC.bus)HC.bus.emit('combat:round',{key:F.key,round:F.round,hp:F.hp});
 if(F.key=='goblin'&&F.hp<3)return win('The goblin throws down its blade and flees.');
 if(F.key=='king'&&!F.phase&&F.hp<33){F.phase=1;F.hp+=12;say('The crown blazes. The king enters his second phase!')}
 if(F.far){F.far=0;return say(`${F.n} spends its turn closing the distance.`)}
@@ -47,12 +48,13 @@ function tactic(a){const F=S.fight;
 if(a=='guard'){F.guard=1;say('You raise your guard: +4 AC.')}
 if(a=='back'){F.far=1;say('You fall back, gaining distance.')}
 if(a=='study'&&check(3,12,'Study')){F.studied=1;say('You find a weak point: +3 damage.')}
+if(a=='feint'){if(check(1,12,'Feint')){F.studied=1;say('Your feint draws the guard aside: +3 damage on your next strike.')}else say('The feint fails to draw an opening.')}
 if(a=='shove'&&check(0,13,'Shove')){say(`${F.n} is knocked down. Strike now for +4 damage.`);F.prone=1;save();return draw()}
 if(a=='talk'){if(F.key=='bandit'&&S.gold>=15&&confirm('Pay 15 gold to end the fight?')){S.gold-=15;S.fight=null;say('The bandit takes the coin and leaves.');save();return draw()}
 if(check(5,14,'Demand surrender')){S.spared.push(F.n);S.rep++;win(`${F.n} yields, and you let it live.`);save();return draw()}}
 enemy();save();draw()}
 const oldStory=story;
-story=function(){let h=oldStory();const F=S&&S.fight;if(!F)return h;h+=btn('Guard',()=>tactic('guard'))+btn(F.far?'Holding at range':'Fall back',()=>tactic('back'))+btn('Study for a weakness (Intelligence)',()=>tactic('study'))+btn('Shove (Strength)',()=>tactic('shove'));if(F.key!='king'&&F.hp<FOES[F.key][1]/2)h+=btn('Offer terms',()=>tactic('talk'));return h};
+story=function(){let h=oldStory();const F=S&&S.fight;if(!F)return h;h+=btn('Guard',()=>tactic('guard'))+btn(F.far?'Holding at range':'Fall back',()=>tactic('back'))+btn('Study for a weakness (Intelligence)',()=>tactic('study'))+btn('Shove (Strength)',()=>tactic('shove'));const foe=FOES[F.key];if(F.key!='king'&&foe&&F.hp<foe[1]/2)h+=btn('Offer terms',()=>tactic('talk'));return h};
 // save files: share to iCloud Drive, or choose a file to restore
 function shareSave(){const f=new File([JSON.stringify(S)],`hollow-crown-${S.name}-day${S.day}.json`,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]}))return navigator.share({files:[f]}).catch(()=>{});const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}
 function fileUI(){const box=document.createElement('div');box.innerHTML='<h3>Save file (iCloud Drive)</h3><button>Export save file</button><label>Restore from a file<input type="file" accept=".json,application/json"></label>';box.querySelector('button').onclick=shareSave;
