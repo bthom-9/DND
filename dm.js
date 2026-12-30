@@ -33,8 +33,7 @@ function play(text){const t=text.toLowerCase().trim();if(!t||!S)return;tab='Stor
  else{const place=Object.keys(PLACES).find(p=>t.includes(p.toLowerCase()));
   if(place&&/go|travel|walk|head|ride|sail|journey|return/.test(t)){reply(text);draft.scene=null;if(near(S.at).includes(place))return travel(place);say(place===S.at?'You are already there.':`No road leads straight to ${place} from here. Your map shows the way.`);return draw()}
   // Resolve typed skills/actions before fuzzy dialogue-choice matching.
-  window.__hcLastTypedActionResult=window.doAction?doAction(t,text):"no-resolver";
-  if(window.__hcLastTypedActionResult)return;
+  if(window.doAction&&doAction(t,text))return;
   const w=words(t);btns.forEach(b=>{const l=words(b.textContent),n=w.filter(x=>l.some(y=>x.length>2&&y.startsWith(x.slice(0,5)))).length;if(n>best){best=n;hit=b}})}
  if(S.fight&&(!hit||/search|look|hide|help|ready/.test(t))&&window.doAction&&doAction(t,text))return;
  if(hit){hit.click();msg.unshift(`<i>You: ${esc(text)}</i>`);return draw()}
