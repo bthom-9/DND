@@ -134,12 +134,17 @@ def verify_viewport(browser, width, height):
       mode: window.HC_SCENE_UI && window.HC_SCENE_UI.mode,
       screen: document.querySelector('[data-hc-mode]')?.getAttribute('data-hc-mode')
     })""")
-    assert page.locator("[data-hc-mode='explore']").is_visible(), f"Active dungeon should remain in Explore mode: {dungeon_mode_state}"
-    assert page.locator("#m [data-hc-delve]").is_visible(), "Active dungeon panel is missing from Explore"
-    assert page.locator("#m [data-hc-delve-map]").is_visible(), "Dungeon map is missing from Explore"
-    page.get_by_role("button", name="Open menu").click()
-    assert page.locator("#side button", has_text="Town").count() == 0, "Town navigation must be unavailable while underground"
-    page.locator("#side button", has_text="Close").click()
+    assert dungeon_mode_state["active"] and dungeon_mode_state["mode"] in ("explore", "dialogue"), f"Invalid underground scene mode: {dungeon_mode_state}"
+    if dungeon_mode_state["mode"] == "dialogue":
+        assert page.locator("[data-hc-mode='dialogue']").is_visible(), "Dungeon conversation must use the exclusive Dialogue screen"
+        assert page.locator("#m [data-hc-delve]").count() == 0, "Dungeon map must not overlap Dialogue"
+        assert page.locator("#bar button[aria-label='Open menu']").is_hidden(), "Navigation must be hidden during Dialogue"
+    else:
+        assert page.locator("#m [data-hc-delve]").is_visible(), "Active dungeon panel is missing from Explore"
+        assert page.locator("#m [data-hc-delve-map]").is_visible(), "Dungeon map is missing from Explore"
+        page.get_by_role("button", name="Open menu").click()
+        assert page.locator("#side button", has_text="Town").count() == 0, "Town navigation must be unavailable while underground"
+        page.locator("#side button", has_text="Close").click()
     underground_combat = page.evaluate("""(() => {
         const old = window.d, oldRandom = Math.random, oldBuff = S.buff;
         const initiativeRolls = [1, 20];
