@@ -39,7 +39,7 @@ else if(/disengage|withdraw/.test(t)){F.far=1;F.guard=1;m='You Disengage careful
 else if(/grapple|grab|wrestle|restrain/.test(t)){if(skill('Athletics',13)){F.guard=1;m='You hold your foe fast, spoiling its attack.'}else m='It twists out of your grasp.'}
 else if(/hide|sneak/.test(t)){if(skill('Stealth',12)){F.guard=1;F.studied=1;m='You Hide. You are harder to hit and your strikes will bite deeper.'}else m='There is nowhere to hide.'}
 else if(/help|assist|distract/.test(t)){F.studied=1;m=S.pal?`You Help ${S.pal} find an opening: +3 damage.`:'You feint to make an opening: +3 damage.'}
-else if(/ready|wait for|counter/.test(t)){F.guard=1;m='You Ready a counterstrike.';msg.push(m);hit(C[S.cls][2],sm(C[S.cls][1]),'Readied attack');m='';if(F.hp<=0){S.fight=null;say(`${F.n} falls.`);xp(FOES[F.key][7]);note(`Defeated ${F.n}.`);after(F.win);return done()}}
+else if(/ready|wait for|counter/.test(t)){F.guard=1;m='You Ready a counterstrike.';msg.push(m);hit(C[S.cls][2],sm(C[S.cls][1]),'Readied attack',true);m='';if(F.hp<=0){S.fight=null;say(`${F.n} falls.`);xp(FOES[F.key][7]);note(`Defeated ${F.n}.`);after(F.win);return done()}}
 else if(/search|perception|look|investigat/.test(t)){if(skill('Investigation',12)){F.studied=1;m='You spot a weakness: +3 damage.'}else m='You see no opening.'}
 else return false;
 if(m)say(m);enemy();return done()}
