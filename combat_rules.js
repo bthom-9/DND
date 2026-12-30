@@ -81,6 +81,13 @@
       emit("combat:condition_applied",{target:target,condition:name,rounds:c.conditions[target][name].rounds});
       return true;
     }
+    function removeCondition(s,target,name) {
+      const c=active(s);
+      if (!c || !c.conditions[target] || !c.conditions[target][name]) return false;
+      delete c.conditions[target][name];
+      emit("combat:condition_removed",{target:target,condition:name});
+      return true;
+    }
     function tickConditions(s,target) {
       const c=active(s), expired=[];
       if (!c || !c.conditions[target]) return expired;
