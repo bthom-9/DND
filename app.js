@@ -80,6 +80,7 @@ print.innerHTML=`<h1>${esc(S.name)}</h1><p>${S.cls} ${S.lv} (${esc(h.sub)}${S.lv
 const prev=draw;draw=function(){
 const underground=!!(S&&S.core&&S.core.delve&&S.core.delve.active);
 if(underground&&tab==='Town')tab='Story';
+if(S&&S.fight&&tab!=='Story')tab='Story';
 if(S&&!S.sheet){S.sheet=sheetData(S.cls);S.skills=skillsFor(S.cls)}
 prev();const m=$('m');m.classList.remove('split');
 if(!S){const sel=[...m.querySelectorAll('select')].find(x=>[...x.options].some(o=>o.value=='Wizard'));if(sel){sel.addEventListener('change',()=>draw());const anchor=[...m.querySelectorAll('button')].find(b=>/Roll stats/.test(b.textContent));anchor.before(details(draft.cls,draw));
