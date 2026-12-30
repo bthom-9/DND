@@ -126,6 +126,29 @@
     const rules = {
       __sharedRules:true, BONUS_ACTIONS, SAVE_ABILITIES, CONCENTRATION_SPELLS, abilityMod:mod,
       start, current:active, canUse, consume, useReaction, move, interact, applyCondition, removeCondition, tickConditions, endTurn,
+      beginEncounter(s, opts) {
+        const c=start(s,opts);
+        if (!c) return null;
+        if (c.order[0].id==="enemy") {
+          executingEnemy=true;
+          try { if (typeof env.enemy==="function") env.enemy(); }
+          finally { executingEnemy=false; }
+          if (s.fight) {
+            c.currentActor="hero";
+            resetResources(c);
+            if (Number(s.hp)<=0) { rules.rollDeathSave(s); c.deathSaveRolled=true; }
+          }
+        } else {
+          c.currentActor="hero";
+        }
+        if (s.fight) {
+          s.fight.round=c.round;
+          emit("combat:turn_started",{actor:"hero",round:c.round,resources:Object.assign({},c.resources)});
+        }
+        if (typeof env.save==="function") env.save();
+        if (typeof env.draw==="function") env.draw();
+        return c;
+      },
       beginHeroTurn(s) {
         const c=active(s); if (!c) return false;
         c.currentActor="hero"; resetResources(c); tickConditions(s,"hero");
@@ -187,15 +210,7 @@
       s.rage=0; s.buff=0;
       if (env.draft) env.draft.scene=null;
       say(foe[0]+" approaches. Roll initiative.");
-      const c=start(s,{enemyKey:key});
-      if (c.order[0].id==="enemy") {
-        executingEnemy=true; try { env.enemy(); } finally { executingEnemy=false; }
-        if (s.fight) { s.fight.round=1; c.currentActor="hero"; resetResources(c); if (s.hp<=0) { rules.rollDeathSave(s); c.deathSaveRolled=true; } }
-      } else { c.currentActor="hero"; s.fight.round=1; }
-      emit("combat:turn_started",{actor:"hero",round:c.round,resources:Object.assign({},c.resources)});
-      if (typeof env.save==="function") env.save();
-      if (typeof env.draw==="function") env.draw();
-      return c;
+      return rules.beginEncounter(s,{enemyKey:key});
     };
 
     rules.rollDeathSave=function(s) {
@@ -270,10 +285,9 @@
         if (data.SP[action][0]>0 && typeof env.slotFor==="function" && !env.slotFor(action)) { say("No spell slot of the required level remains."); return false; }
       }
       if (!consume(s,resource)) { say(resource==="action"?"Your action has already been used this turn.":"Your bonus action has already been used this turn."); return false; }
-      const companion=s.pal;
-      s.__suppressPalCompanion=true; s.__combatPal=companion; s.pal="";
-      try { return typeof legacyTurn==="function" ? legacyTurn(action) : false; }
-      finally { s.pal=companion; delete s.__suppressPalCompanion; delete s.__combatPal; }
+      // Keep the companion attached: the legacy action handler applies companion
+      // healing/attacks after the player's action, while enemy() remains gated below.
+      return typeof legacyTurn==="function" ? legacyTurn(action) : false;
     };
 
     const legacyTactic=env.tactic;
