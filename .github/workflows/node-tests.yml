@@ -1,0 +1,25 @@
+name: Hollow Crown Node Tests
+
+on:
+  push:
+    branches: [main, "audit/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run required regression suites
+        run: |
+          node tests/phase1.test.js && node tests/phase2.test.js && node tests/phase3.test.js && node tests/phase4.test.js && node tests/art_names.test.js && node tests/phase5_6.test.js && node tests/phase7_8.test.js && node tests/validate_content.js && node tests/aaa_v2.test.js && node tests/live_bridge.test.js && node tests/dungeon_delve.test.js && node tests/systems_v1.test.js && node tests/stat_integration.test.js && node tests/trade_economy.test.js

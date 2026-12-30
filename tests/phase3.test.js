@@ -73,6 +73,27 @@ test("Multi-route pace travel scales duration, risk, weather, and moves player",
   assert(res.timeSummary.minutes > 0);
 });
 
+test("Travel across midnight advances the living world for every elapsed day", () => {
+  const s = freshState();
+  s.time.elapsed = 22 * 60;
+  s.time.minute = s.time.elapsed % 1440;
+  const ticked = [];
+  const originalTickDay = HC.world.tickDay;
+  HC.world.tickDay = function (day, state, opts) {
+    ticked.push(day);
+    return originalTickDay.call(this, day, state, opts);
+  };
+  try {
+    const result = HC.travel.execute(s, "Greyhall", "cautious");
+    assert.strictEqual(result.timeSummary.daysPassed, 1);
+    assert.strictEqual(s.day, 2);
+    assert.deepStrictEqual(ticked, [2]);
+    assert.strictEqual(s.world.lastDay, 2);
+  } finally {
+    HC.world.tickDay = originalTickDay;
+  }
+});
+
 test("Branching quest engine tracks stages, completes with flags, and fails on missed deadlines", () => {
   const s = freshState();
   HC.quests.start(s, {

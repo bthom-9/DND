@@ -6,7 +6,7 @@ function eco(){S.inv??={};S.chest??={};S.worn??={};S.sim??={day:S.day,rumours:[]
 const carried=()=>(window.HC&&HC.inventory)?HC.inventory.weight(S):Math.round((Object.entries(S.inv||{}).reduce((t,[k,n])=>t+(GOODS[k]?GOODS[k][2]:2)*n,0)+(S.potions||0)*.5+(S.food||0)*1+(S.water||0)*2)*10)/10;
 const capacity=()=>S.st[0]*15,laden=()=>carried()>capacity();
 const oldGear=gear;
-gear=function(k){if(!S.worn)return oldGear(k);let t=oldGear(k);Object.values(S.worn).forEach(id=>{if(GOODS[id][4]==k)t+=GOODS[id][5]});if(k=='chk'&&laden())t-=2;if(k=='dmg'&&S.fight)t+=(S.fight.studied?3:0)+(S.fight.prone?4:0);return t};
+gear=function(k){let t=oldGear(k);if(S.worn)Object.values(S.worn).forEach(id=>{const g=GOODS[id];if(g&&g[4]==k)t+=g[5]});if(k=='chk'&&laden())t-=2;if(k=='dmg'&&S.fight){t+=(S.fight.studied?3:0)+(S.fight.prone?4:0);if(window.HC&&HC.stats&&typeof HC.stats.weaponBonus==='function')t+=HC.stats.weaponBonus(S)}return t};
 const price=(id,at)=>{const g=GOODS[id];let p=g[1]*(g[6].includes(at)?1:1.4);if(window.HC&&HC.world){p*=HC.world.priceMultiplier(S,at);}else{const e=S.sim.events[at];if(e)p*=e.kind=='festival'?.85:1.5;}if(window.HC&&HC.live)p*=HC.live.priceMultiplier(S,at);return Math.round(p*(window.repPrice?repPrice(at):1))};
 const open_=at=>{const f=FOLK[at];if(!f)return false;if(window.HC&&HC.schedules&&HC.schedules.getStatus(S,f[0]))return HC.schedules.isShopOpen(S,f[0]);const h=Math.floor((S.time?S.time.minute:600)/60);return h>=f[1]&&h<f[2]};
 function act(f,m){return()=>{f();if(m)say(m);save();draw()}}
@@ -36,7 +36,8 @@ travel=function(p){if(laden()&&typeof advanceWorldTime=='function'){advanceWorld
 // tactics
 const BIG=['ogre','golem','king'],oldEnemy=enemy;
 function win(msg){const F=S.fight,w=F.win;S.fight=null;say(msg);if(typeof w==='string'&&w.startsWith('delve:')&&window.HC&&HC.delve){HC.delve.completeCombatVictory(S,w);note(msg);if(HC.bus)HC.bus.emit('combat:ended',{key:F.key,name:F.n,win:w,msg});return;}if(FOES[F.key])xp(FOES[F.key][7]);note(msg);if(window.HC&&HC.bus)HC.bus.emit('combat:ended',{key:F.key,name:F.n,win:w,msg});after(w)}
-enemy=function(){const F=S.fight;if(!F)return;F.round=(F.round||0)+1;F.prone=0;const guard=F.guard;F.guard=0;if(window.HC&&HC.bus)HC.bus.emit('combat:round',{key:F.key,round:F.round,hp:F.hp});
+if(window.HC){HC.combat=HC.combat||{};HC.combat.resolveVictory=win}
+enemy=function(){const F=S.fight;if(!F)return;F.round=(F.round||0)+1;F.prone=0;const guard=F.guard;F.guard=0;if(F.key==='boss'&&typeof F.win==='string'&&F.win.startsWith('delve:')&&window.HC&&HC.delve&&typeof HC.delve.checkBossPhase==='function')HC.delve.checkBossPhase(S);if(window.HC&&HC.bus)HC.bus.emit('combat:round',{key:F.key,round:F.round,hp:F.hp});
 if(F.key=='goblin'&&F.hp<3)return win('The goblin throws down its blade and flees.');
 if(F.key=='king'&&!F.phase&&F.hp<33){F.phase=1;F.hp+=12;say('The crown blazes. The king enters his second phase!')}
 if(F.far){F.far=0;return say(`${F.n} spends its turn closing the distance.`)}
