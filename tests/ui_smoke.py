@@ -142,8 +142,28 @@ def verify_viewport(browser, width, height):
     page.evaluate("HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); save(); draw()")
     assert 'Flooded Sanctum' in page.locator('#bar b').inner_text(), "HUD does not show the active dungeon as the sole current location"
     assert page.evaluate("!HC.delve.currentLocationLabel(S).includes(S.at)"), "Surface location is incorrectly shown as the current location while underground"
-    underground_combat = page.evaluate("""const old = window.d; window.d = () => 20; S.st[1] = 18; fight('wolf', ''); const ok = HC.combatRules.current(S).location.type === "dungeon"; S.fight = null; window.d = old; draw(); ok""")
-    assert underground_combat, "The shared combat engine must also start encounters underground"
+    underground_combat = page.evaluate("""(() => {
+        const old = window.d;
+        const rolls = [1, 20, 1, 1, 1];
+        window.d = (n) => n === 20 ? (rolls.shift() || 1) : 1;
+        S.st[1] = 18;
+        HC.delve.startCombatEncounter(S, { kind: 'boss', foeName: 'Test delve foe', id: 'ui-test-room' });
+        const c = HC.combatRules.current(S);
+        const result = {
+          initialized: !!c,
+          location: c && c.location.type,
+          actor: c && c.currentActor,
+          resources: c && c.resources,
+          enemyDamageResolved: S.hp < S.max
+        };
+        S.fight = null;
+        window.d = old;
+        draw();
+        return result;
+      })()""")
+    assert underground_combat["initialized"] and underground_combat["location"] == "dungeon", f"Dungeon encounters must initialize shared combat state: {underground_combat}"
+    assert underground_combat["actor"] == "hero" and underground_combat["resources"]["action"], f"Dungeon initiative did not hand off to the shared hero turn: {underground_combat}"
+    assert underground_combat["enemyDamageResolved"], f"Enemy-first dungeon initiative did not resolve through the shared engine: {underground_combat}"
     dungeon_entry = page.evaluate("""
       (() => {
         S.fight = null;
