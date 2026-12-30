@@ -93,6 +93,9 @@ test("Conditions persist for their duration and expire cleanly", () => {
   rules.start(s, { roll: () => 10 });
   assert.strictEqual(rules.applyCondition(s, "enemy", "grappled", 2), true);
   assert.deepStrictEqual(rules.tickConditions(s, "enemy"), []);
+  assert.strictEqual(rules.removeCondition(s, "enemy", "grappled"), true);
+  assert.strictEqual(rules.applyCondition(s, "enemy", "grappled", 2), true);
+  assert.deepStrictEqual(rules.tickConditions(s, "enemy"), []);
   assert.deepStrictEqual(rules.tickConditions(s, "enemy"), ["grappled"]);
   assert.strictEqual(rules.removeCondition(s, "enemy", "grappled"), false);
 });
