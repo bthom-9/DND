@@ -6,11 +6,17 @@ URL = (Path(__file__).resolve().parent.parent / "hollow-crown2.html").as_uri()
 
 
 def dismiss_dice_overlay(page):
-    """Resolve every queued tap-to-roll prompt before testing navigation."""
+    """Resolve queued rolls, including prompts rendered asynchronously."""
     dice = page.locator("#dice")
-    for _ in range(50):
+    hidden_streak = 0
+    for _ in range(100):
         if not dice.is_visible():
-            return
+            hidden_streak += 1
+            if hidden_streak >= 5:
+                return
+            page.wait_for_timeout(100)
+            continue
+        hidden_streak = 0
         roll = dice.get_by_role("button", name="Roll the die")
         if roll.is_visible():
             roll.click()
@@ -18,6 +24,7 @@ def dismiss_dice_overlay(page):
         cont = dice.get_by_role("button", name="Continue")
         if cont.is_visible():
             cont.click()
+            page.wait_for_timeout(100)
     assert not dice.is_visible(), "Queued dice prompts did not clear"
 
 
@@ -111,6 +118,8 @@ def verify_viewport(browser, width, height):
     assert page.locator("[data-hc-delve-map]").is_visible(), "Map tab should show the active dungeon, not the surface map"
     assert page.locator(".pix canvas").count() == 0, "Surface world map must not present the entrance as the current location while underground"
     page.evaluate("HC.delve.extract(S); save(); tab = 'Map'; draw()")
+    dismiss_dice_overlay(page)
+    # Extraction may enqueue a roll after the first overlay check; settle it before navigation.
     dismiss_dice_overlay(page)
     page.locator(".pix canvas").wait_for()
     assert page.locator(".pix canvas").is_visible(), "World map canvas should return after extraction"
