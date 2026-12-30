@@ -6,8 +6,8 @@
 "use strict";
 const css=document.createElement("style");
 css.textContent=`
-.hc-mode-screen{display:grid!important;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;min-height:100%;padding:4px 0 18px}
-.hc-mode-screen>#top,.hc-mode-screen>#list,.hc-mode-screen>#encounter,.hc-mode-screen>#support{width:100%;min-width:0;box-sizing:border-box;margin:0}
+.hc-mode-screen{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-areas:none!important;gap:12px;align-content:start;min-height:100%;padding:4px 0 18px}
+.hc-mode-screen>#top,.hc-mode-screen>#list,.hc-mode-screen>#encounter,.hc-mode-screen>#support{grid-area:auto!important;width:100%;min-width:0;box-sizing:border-box;margin:0}
 .hc-mode-screen>#top{background:linear-gradient(145deg,#202d25f2,#17221df2);border:1px solid #52604d;border-top:3px solid var(--hot);border-radius:14px;padding:clamp(14px,3vw,24px);box-shadow:var(--shadow)}
 .hc-mode-screen>#list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;background:#1a241e;border:1px solid var(--line);border-radius:14px;padding:14px;align-content:start}
 .hc-mode-screen>#list button{width:100%;min-height:50px;margin:0;text-align:left;border-radius:10px}
