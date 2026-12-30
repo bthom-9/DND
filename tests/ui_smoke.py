@@ -19,7 +19,8 @@ def verify_viewport(browser, width, height):
     assert page.locator("#list").is_visible(), "Action panel is not visible"
 
     page.evaluate("draft.scene = ['A test encounter begins.', [['Take the left passage', () => {}], ['Hold position', () => {}]]]; draw()")
-    assert "A test encounter begins." in page.locator("#top").inner_text(), "Dialogue text missing from narrative panel"
+    state = page.evaluate("({ tab, hasScene: !!draft.scene, sceneIsArray: Array.isArray(draft.scene), topExists: !!document.querySelector('#top'), topHasText: (document.querySelector('#top')?.innerText || '').includes('A test encounter begins.'), gridExists: !!document.querySelector('.hc-scene-grid'), legacyChoices: !!document.querySelector('#choices') })")
+    assert state["topHasText"], f"Dialogue text missing from narrative panel: {state}"
     assert page.locator("#choices").count() == 0, "Legacy split wrapper must not override the scene grid"
     assert page.locator("#list button", has_text="Take the left passage").is_visible()
     assert page.locator("#list button", has_text="Hold position").is_visible()
