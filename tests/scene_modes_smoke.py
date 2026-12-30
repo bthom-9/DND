@@ -1,0 +1,69 @@
+"""Exclusive scene-mode regression: Explore, Dialogue, and Combat never overlap."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+URL = (Path(__file__).resolve().parent.parent / "hollow-crown2.html").as_uri()
+
+
+def run_viewport(browser, width, height):
+    page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1)
+    errors = []
+    page.add_init_script("localStorage.clear(); localStorage.setItem('hc_dice', 'off')")
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(URL, wait_until="load")
+    page.locator("#m button", has_text="Roll stats").first.click()
+    page.locator("#m button", has_text="Begin adventure").first.click()
+
+    assert page.locator("[data-hc-mode='explore']").is_visible()
+    assert page.locator("#list", has_text="Where do you want to go?").is_visible()
+    assert page.locator("#list button", has_text="Inn & tavern").is_visible()
+    assert page.locator("#list button", has_text="Market").is_visible()
+    assert page.locator("#list button", has_text="Town square").is_visible()
+    assert page.locator("#list button", has_text="Speak with").count() == 0
+    assert page.locator("#list button", has_text="Look for work").count() == 0
+
+    # The inn only exposes inn-related actions.
+    page.locator("#list button", has_text="Inn & tavern").click()
+    assert page.locator("#list button", has_text="Rest at the inn").is_visible()
+    assert page.locator("#list button", has_text="Look for work").count() == 0
+    assert page.locator("#list button", has_text="Buy healing potion").count() == 0
+    page.locator("#list button", has_text="Back to areas").click()
+
+    # People, local stories, and quests appear only after selecting the town square.
+    page.locator("#list button", has_text="Town square").click()
+    assert page.locator("#list button", has_text="Speak with").is_visible()
+    assert page.locator("#list button", has_text="Look for work").is_visible()
+    assert page.locator("#list button", has_text="Rest at the inn").count() == 0
+    page.locator("#list button", has_text="Speak with").click()
+
+    assert page.locator("[data-hc-mode='dialogue']").is_visible()
+    assert page.locator(".hc-dialogue-portrait").is_visible()
+    assert page.locator(".hc-dialogue-text").is_visible()
+    assert page.locator("#list button", has_text="Say goodbye").is_visible()
+    assert page.locator("#list button", has_text="Inn & tavern").count() == 0
+    assert page.locator("#list button", has_text="Look for work").count() == 0
+
+    # A conversation that escalates to violence switches to a clean combat-only screen.
+    page.evaluate("S.fight = null; fight('bandit', '');")
+    assert page.locator("[data-hc-mode='combat']").is_visible()
+    assert page.locator("[data-hc-combat-rules]").is_visible()
+    assert page.locator("#list button", has_text="Attack with weapon").is_visible()
+    assert page.locator(".hc-area-grid").count() == 0
+    assert page.locator(".hc-dialogue-portrait").count() == 0
+    assert page.locator("#list button", has_text="Inn & tavern").count() == 0
+
+    page.evaluate("S.fight = null; draft.scene = null; draft.npc = null; draw()")
+    assert page.locator("[data-hc-mode='explore']").is_visible()
+    assert page.locator("#list", has_text="Where do you want to go?").is_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "Horizontal overflow"
+    assert not errors, errors
+    page.close()
+
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch()
+    run_viewport(browser, 390, 844)
+    run_viewport(browser, 1440, 900)
+    browser.close()
+
+print("PASS: exclusive Explore, Dialogue, and Combat screens on mobile and desktop")
