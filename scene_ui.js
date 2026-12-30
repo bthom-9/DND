@@ -141,7 +141,10 @@ function exploreMode(nodes){
  const delving=isDelving();
  let encounter=enc;
  if(!encounter){encounter=make("section");encounter.id="encounter"}
- const delvePanel=$("m").querySelector("[data-hc-delve]");
+ let delvePanel=$("m").querySelector("[data-hc-delve]");
+ if(delving&&!delvePanel&&window.HC&&HC.delve&&typeof HC.delve.renderPanelHtml==="function"){
+  const holder=document.createElement("div");holder.innerHTML=HC.delve.renderPanelHtml(S);delvePanel=holder.querySelector("[data-hc-delve]");
+ }
  if(delvePanel&&!encounter.contains(delvePanel))encounter.appendChild(delvePanel);
  const hasDelvePanel=!!delvePanel;
  if(delving||hasDelvePanel){
