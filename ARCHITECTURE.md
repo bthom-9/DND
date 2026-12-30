@@ -10,7 +10,7 @@ This document maps the entire game into **8 large feature pillars**, their subca
 Owns the runtime backbone, offline reliability, and spoiler-free content loading.
 - **Event bus & state schema** (`core_engine.js`): `HC.bus`, action-cost time engine, consequence flags ledger, unified inventory weights.
 - **Save integrity & migration** (`core_engine.js`, `phase4_polish.js`): Legacy v1 → v2 migration, `repair()`, checksummed save bundles, backup/restore.
-- **Offline PWA & caching** (`sw.js`, `manifest.webmanifest`, `index.html`): Service worker versioning (currently `hollow-crown-v47`), asset caching, offline fallback.
+- **Offline PWA & caching** (`sw.js`, `manifest.webmanifest`, `index.html`): Service worker versioning (currently `hollow-crown-v48`), asset caching, offline fallback.
 - **Sealed content vault & contributor rules** (`content_engine.js`, `content/pack_vault.js`, `CONTRIBUTING_LLMS.md`): Base64-sealed pack loader, auto-registration of hidden regions, NPCs, companions, quests, twists, and delve blueprints.
 
 ## 2. Combat, Tactics & Dungeon Delving
