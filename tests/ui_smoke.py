@@ -25,7 +25,9 @@ def verify_viewport(browser, width, height):
     assert page.locator("#list button", has_text="Take the left passage").is_visible()
     assert page.locator("#list button", has_text="Hold position").is_visible()
 
-    page.evaluate("HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke' }); save(); draw()")
+    page.evaluate("HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); save(); draw()")
+    assert 'Flooded Sanctum' in page.locator('#bar b').inner_text(), "HUD does not show the active dungeon as the sole current location"
+    assert page.evaluate("!HC.delve.currentLocationLabel(S).includes(S.at)"), "Surface location is incorrectly shown as the current location while underground"
     assert page.locator("#encounter [data-hc-delve]").is_visible(), "Dungeon panel is not in the encounter area"
     assert page.locator("#encounter [data-hc-delve-map]").is_visible(), "Dungeon map is missing"
 
