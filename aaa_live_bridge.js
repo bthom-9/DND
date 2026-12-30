@@ -85,11 +85,13 @@
         const stg = HC.wakingClock.stage(s);
         parts.push(`<span>Realm: <b>${esc(stg)}</b></span>`);
       }
-      if (HC.scars && s.at && typeof HC.scars.status === "function") {
+      const underground = !!(s.core && s.core.delve && s.core.delve.active);
+      // Surface-region status is not current-location context while the hero is underground.
+      if (!underground && HC.scars && s.at && typeof HC.scars.status === "function") {
         const sc = HC.scars.status(s, s.at);
         parts.push(`<span>${esc(s.at)}: <b>${esc(sc)}</b></span>`);
       }
-      if (HC.territory && s.at && typeof HC.territory.controller === "function") {
+      if (!underground && HC.territory && s.at && typeof HC.territory.controller === "function") {
         const ctrl = HC.territory.controller(s, s.at);
         if (ctrl) parts.push(`<span>Control: <b>${esc(ctrl)}</b></span>`);
       }
