@@ -73,6 +73,20 @@ test("Multi-route pace travel scales duration, risk, weather, and moves player",
   assert(res.timeSummary.minutes > 0);
 });
 
+test("Multi-day route travel invokes each daily world simulation tick", () => {
+  const s = freshState();
+  s.time.elapsed = 1200; // 20:00 on day one
+  s.time.minute = 1200;
+  s.day = 1;
+  const ticks = [];
+  HC.bus.on("world:day_ticked", (event) => ticks.push(event.day));
+
+  const res = HC.travel.execute(s, "Greyhall", "cautious");
+  assert.strictEqual(res.timeSummary.daysPassed, 1);
+  assert.deepStrictEqual(ticks, [2]);
+  assert.strictEqual(s.world.lastDay, 2);
+});
+
 test("Branching quest engine tracks stages, completes with flags, and fails on missed deadlines", () => {
   const s = freshState();
   HC.quests.start(s, {
