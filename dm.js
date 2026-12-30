@@ -32,8 +32,10 @@ function play(text){const t=text.toLowerCase().trim();if(!t||!S)return;tab='Stor
   const m=SAY.fight.find(x=>x[0].test(t));hit=spell||(m&&btns.find(b=>b.textContent.startsWith(m[1])))}
  else{const place=Object.keys(PLACES).find(p=>t.includes(p.toLowerCase()));
   if(place&&/go|travel|walk|head|ride|sail|journey|return/.test(t)){reply(text);draft.scene=null;if(near(S.at).includes(place))return travel(place);say(place===S.at?'You are already there.':`No road leads straight to ${place} from here. Your map shows the way.`);return draw()}
+  // Resolve typed skills/actions before fuzzy dialogue-choice matching.
+  if(window.doAction&&doAction(t,text))return;
   const w=words(t);btns.forEach(b=>{const l=words(b.textContent),n=w.filter(x=>l.some(y=>x.length>2&&y.startsWith(x.slice(0,5)))).length;if(n>best){best=n;hit=b}})}
- if((S.fight?!hit||/search|look|hide|help|ready/.test(t):best<2)&&window.doAction&&doAction(t,text))return;
+ if(S.fight&&(!hit||/search|look|hide|help|ready/.test(t))&&window.doAction&&doAction(t,text))return;
  if(hit){hit.click();msg.unshift(`<i>You: ${esc(text)}</i>`);return draw()}
  reply(text);
  if(S.fight){say('The Dungeon Master asks: do you attack, cast a spell, guard, fall back, study, shove, or flee?');return draw()}
