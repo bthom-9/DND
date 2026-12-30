@@ -129,7 +129,7 @@ const SP={'Fire Bolt':[0,'hit',1,10],'Eldritch Blast':[0,'hit',1,10],'Ray of Fro
 'Scorching Ray':[2,'hit',6,6],'Shatter':[2,'save',3,8],'Moonbeam':[2,'save',2,10],'Prayer of Healing':[2,'heal',2,8],
 'Fireball':[3,'save',8,6],'Lightning Bolt':[3,'save',8,6],'Call Lightning':[3,'save',3,10],'Spirit Guardians':[3,'save',3,8],'Vampiric Touch':[3,'hit',3,6]};
 var LIST={Bard:'Vicious Mockery,Healing Word,Cure Wounds,Thunderwave,Shatter',Cleric:'Sacred Flame,Cure Wounds,Healing Word,Guiding Bolt,Inflict Wounds,Shield of Faith,Prayer of Healing,Spirit Guardians',Druid:'Produce Flame,Poison Spray,Cure Wounds,Healing Word,Thunderwave,Moonbeam,Call Lightning',Paladin:'Cure Wounds,Shield of Faith',Ranger:'Cure Wounds',Sorcerer:'Fire Bolt,Ray of Frost,Magic Missile,Burning Hands,Thunderwave,Scorching Ray,Shatter,Fireball,Lightning Bolt',Warlock:'Eldritch Blast,Poison Spray,Burning Hands,Shatter,Vampiric Touch',Wizard:'Fire Bolt,Ray of Frost,Magic Missile,Burning Hands,Thunderwave,Scorching Ray,Shatter,Fireball,Lightning Bolt'};
-window.HC_COMBAT_DATA = { FOES, SP, LIST, C };
+window.HC_COMBAT_DATA = { FOES, SP, LIST, C, d, roll, say, save, prof, sm, check };
 const spells=()=>LIST[S.cls]?LIST[S.cls].split(','):[];
 function slotFor(n){const t=slots();for(let l=SP[n][0];l<=3;l++)if(t[l-1]>S.used[l-1])return l;return 0}
 function cast(n){const [lv,k,c,sd]=SP[n],F=S.fight,m=sm(C[S.cls][7]);let dice=c;if(lv){const l=slotFor(n);S.used[l-1]++}else if(S.lv>4)dice=2;
