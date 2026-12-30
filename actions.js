@@ -58,7 +58,7 @@ say(m);return done()}
 window.doAction=(t,text)=>{const reply=()=>{msg=[`<i>You: ${esc(text)}</i>`]};
 if(S.fight){reply();return combat(t)}
 reply();if(common(t))return true;
-const n=Object.keys(SK).find(k=>t.includes(k.toLowerCase()))||Object.keys(SK).find(k=>SK[k][1].test(t));if(!n)return false;
+const n=Object.keys(SK).find(k=>t.includes(k.toLowerCase()))||(/persua|convince|negotiat|bargain/.test(t)?'Persuasion':null)||Object.keys(SK).find(k=>SK[k][1].test(t));if(!n)return false;
 const key=`${S.at}|${n}|${S.day}`;S.tried??={};if(S.tried[key]){say('“You have learned all you can that way today. What else?”');return done()}S.tried[key]=1;
 const hard=/guard|locked|royal|vault|noble|sealed/.test(t),adv=S.pal&&/together|with help|help from|with my companion/.test(t);
 say(`You try it in ${PLACES[S.at]}.`);
