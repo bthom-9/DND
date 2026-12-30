@@ -172,8 +172,16 @@ def verify_viewport(browser, width, height):
       })()
     """)
     assert dungeon_entry == {"combat": True, "location": "dungeon"}, f"Direct dungeon encounter bypassed shared combat: {dungeon_entry}"
-    assert page.locator("#encounter [data-hc-delve]").is_visible(), "Dungeon panel is not in the encounter area"
-    assert page.locator("#encounter [data-hc-delve-map]").is_visible(), "Dungeon map is missing"
+    dungeon_ui_state = page.evaluate("""({
+      active: !!(S.core && S.core.delve && S.core.delve.active),
+      mode: window.HC_SCENE_UI && window.HC_SCENE_UI.mode,
+      rendererHasPanel: HC.delve.renderPanelHtml(S).includes('data-hc-delve='),
+      panelInMain: !!document.querySelector('#m [data-hc-delve]'),
+      panelInEncounter: !!document.querySelector('#encounter [data-hc-delve]'),
+      mapInMain: !!document.querySelector('#m [data-hc-delve-map]')
+    })""")
+    assert dungeon_ui_state["panelInMain"], f"Dungeon panel missing from Explore screen: {dungeon_ui_state}"
+    assert page.locator("#m [data-hc-delve-map]").is_visible(), f"Dungeon map is missing: {dungeon_ui_state}"
     page.get_by_role("button", name="Open menu").click()
     assert page.locator("#side button", has_text="Town").count() == 0, "Town navigation must be unavailable while underground"
     page.locator("#side button", has_text="Close").click()
