@@ -59,7 +59,7 @@ if(!S.fight&&P[S.at]&&/\b(talk|speak|chat|greet)/.test(t)){msg=[`<i>You: ${esc(t
 return act(t,text)};
 const prev=draw;
 draw=function(){prev();if(!S)return;
-if(tab=='Story'){const list=$('list');if(list&&P[S.at]&&!S.fight&&!S.dead&&!S.over&&!draft.scene&&!draft.ask){const b=document.createElement('button');b.textContent=`Speak with ${P[S.at][0]}`;b.onclick=()=>{msg=[];converse()};list.prepend(b);list.closest('details').open=true}speak()}
+if(tab=='Story'){const list=$('list');if(list&&P[S.at]&&!S.fight&&!S.dead&&!S.over&&!draft.scene&&!draft.ask){const b=document.createElement('button');b.textContent=`Speak with ${P[S.at][0]}`;b.onclick=()=>{msg=[];converse()};list.prepend(b);const details=list.closest('details');if(details)details.open=true}speak()}
 if(tab=='Save'){const b=document.createElement('button');b.textContent=`Speaking text: ${off()?'off':'on'}`;b.onclick=()=>{try{localStorage.setItem('hc_instant',off()?'0':'1')}catch(e){}draw()};$('m').appendChild(b)}};
 draw();
 })();
