@@ -68,6 +68,14 @@
       emit("combat:resource_used",{resource:r,round:c.round,actor:"hero"});
       return true;
     }
+    function move(s,feet) {
+      const c=active(s), amount=Math.floor(Number(feet)||0);
+      if (!c || c.currentActor!=="hero" || amount<=0 || amount>c.resources.movement) return false;
+      c.resources.movement-=amount;
+      emit("combat:movement",{feet:amount,remaining:c.resources.movement,round:c.round});
+      return true;
+    }
+    function interact(s) { return consume(s,"objectInteraction"); }
     function useReaction(s,kind) {
       const c=active(s);
       if (!canUse(s,"reaction") || c.reactionQueued) return false;
@@ -117,7 +125,7 @@
     }
     const rules = {
       __sharedRules:true, BONUS_ACTIONS, SAVE_ABILITIES, CONCENTRATION_SPELLS, abilityMod:mod,
-      start, current:active, canUse, consume, useReaction, applyCondition, removeCondition, tickConditions, endTurn,
+      start, current:active, canUse, consume, useReaction, move, interact, applyCondition, removeCondition, tickConditions, endTurn,
       beginHeroTurn(s) {
         const c=active(s); if (!c) return false;
         c.currentActor="hero"; resetResources(c); tickConditions(s,"hero");
@@ -150,6 +158,11 @@
       if (!c) return typeof legacyEnemy==="function" ? legacyEnemy() : undefined;
       const queued=c.reactionQueued, before=Number(s.hp)||0, boost=queued==="shield"?5:(queued==="brace"?2:0);
       if (boost) s.buff=(Number(s.buff)||0)+boost;
+      if (queued==="readied-attack" && F.hp>0 && typeof env.hit==="function" && data.C && data.C[s.cls]) {
+        c.reactionQueued=null;
+        env.hit(data.C[s.cls][2],env.sm(data.C[s.cls][1]),"Readied attack");
+        say("Your readied attack triggers as the enemy acts.");
+      }
       const round=c.round; F.round=round-1;
       try { if (typeof legacyEnemy==="function") legacyEnemy(); }
       finally {
@@ -377,7 +390,7 @@
         fn(); emit("combat:action",{action:kind,round:c.round});
         if (typeof env.save==="function") env.save(); if (typeof env.draw==="function") env.draw(); return true;
       };
-      if (/^dash\b/.test(q)) return action("dash",()=>{c.resources.movement=60;say("Dash: movement increased to 60 feet this turn.");});
+      if (/^dash\b/.test(q)) return action("dash",()=>{c.resources.movement+=30;say("Dash: gain 30 additional feet of movement this turn.");});
       if (/^disengage\b/.test(q)) return action("disengage",()=>{s.fight.disengaged=true;say("You Disengage; movement does not provoke opportunity attacks this turn.");});
       if (/^dodge\b/.test(q)) return action("dodge",()=>{s.fight.dodging=true;say("You Dodge; incoming attacks have disadvantage until your next turn.");});
       if (/^help\b/.test(q)) return action("help",()=>{s.fight.studied=1;say("You Help create an opening for your next attack.");});
@@ -385,7 +398,22 @@
       if (/^search\b/.test(q)) return action("search",()=>{const ok=typeof env.check==="function"?env.check(3,12,"Search"):false;if(ok)s.fight.studied=1;});
       if (/^grapple\b/.test(q)) return action("grapple",()=>{const ok=typeof env.check==="function"?env.check(0,13,"Grapple"):false;if(ok){rules.applyCondition(s,"enemy","grappled",1);say("The enemy is grappled.");}else say("The grapple fails.");});
       if (/^shove\b/.test(q)) return env.tactic("shove");
-      if (/^ready\b/.test(q)) return action("ready",()=>{s.fight.readied=true;say("You Ready an action; use your reaction when its trigger occurs.");});
+      if (/^ready\b/.test(q)) {
+        if (!canUse(s,"reaction")) { say("Your reaction has already been used this round."); return false; }
+        return action("ready",()=>{useReaction(s,"readied-attack");say("You Ready a weapon attack to trigger when the enemy next acts.");});
+      }
+      const moveMatch=q.match(/^move\s+(\d+)\s*(?:ft|feet)?$/);
+      if (moveMatch) {
+        const feet=Number(moveMatch[1]);
+        if (!move(s,feet)) { say("That movement exceeds the feet remaining this turn."); return false; }
+        say("You move "+feet+" feet. "+c.resources.movement+" feet remain.");
+        if (typeof env.save==="function") env.save(); if (typeof env.draw==="function") env.draw(); return true;
+      }
+      if (/^interact\b/.test(q)) {
+        if (!interact(s)) { say("Your object interaction has already been used this turn."); return false; }
+        say("You use your object interaction.");
+        if (typeof env.save==="function") env.save(); if (typeof env.draw==="function") env.draw(); return true;
+      }
       if (/^flee|^run\b/.test(q)) return env.turn("run");
       return typeof legacyAction==="function"?legacyAction(command,text):false;
     };
