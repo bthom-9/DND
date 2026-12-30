@@ -13,16 +13,12 @@ def run_viewport(browser, width, height):
     page.goto(URL, wait_until="load")
     page.locator("#m button", has_text="Roll stats").first.click()
     page.locator("#m button", has_text="Begin adventure").first.click()
-    # Bypass the one-time introduction scene; this test targets the in-world modes.
-    page.evaluate("S.intro = 1; draft = {}; tab = 'Story'; draw()")
+    # The adventure may open with an in-world conversation; finish it before testing Explore.
+    if page.locator("[data-hc-mode='dialogue']").count():
+        assert page.locator(".hc-dialogue-portrait").is_visible()
+        page.locator("#list button", has_text="Say goodbye").click()
 
-    initial_mode = page.evaluate("""({
-      tab, intro: S.intro, scene: Array.isArray(draft.scene),
-      npc: !!draft.npc, ask: !!draft.ask,
-      mode: window.HC_SCENE_UI && window.HC_SCENE_UI.mode,
-      screen: document.querySelector('[data-hc-mode]')?.getAttribute('data-hc-mode')
-    })""")
-    assert page.locator("[data-hc-mode='explore']").is_visible(), f"Initial in-world screen should be Explore: {initial_mode}"
+    assert page.locator("[data-hc-mode='explore']").is_visible()
     assert page.locator("#list", has_text="Where do you want to go?").is_visible()
     assert page.locator("#list button", has_text="Inn & tavern").is_visible()
     assert page.locator("#list button", has_text="Market").is_visible()
