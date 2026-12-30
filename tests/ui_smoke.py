@@ -125,7 +125,7 @@ def verify_viewport(browser, width, height):
     assert aliases["sprint"] == {"action": False, "movement": 60}, f"Sprint did not consume Dash action: {aliases}"
     assert aliases["withdraw"] == {"action": False, "disengaged": True}, f"Withdraw did not consume Disengage action: {aliases}"
 
-    page.evaluate("HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); save(); draw()")
+    page.evaluate("draft = {}; HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); save(); draw()")
     assert 'Flooded Sanctum' in page.locator('#bar b').inner_text(), "HUD does not show the active dungeon as the sole current location"
     assert page.evaluate("!HC.delve.currentLocationLabel(S).includes(S.at)"), "Surface location is incorrectly shown as the current location while underground"
     assert page.locator("[data-hc-mode='explore']").is_visible(), "Active dungeon should remain in Explore mode"
