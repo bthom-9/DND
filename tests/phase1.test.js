@@ -208,8 +208,9 @@ test("Canonical location resolver makes active dungeon exclusive while retaining
   const s = HC.save.repair({ at: "Mirewood", day: 2, journal: [], st: [10, 10, 10, 10, 10, 10], core: { delve: { active: true, place: "Mirewood", biomeLabel: "Flooded Sanctum" } } });
   const underground = HC.location.current(s, "Flooded Sanctum — Threshold");
   assert.strictEqual(underground.type, "dungeon");
-  assert.strictEqual(underground.area, "Mirewood");
-  assert.strictEqual(underground.label, "Mirewood — Flooded Sanctum — Threshold");
+  assert.strictEqual(underground.area, "Flooded Sanctum");
+  assert.strictEqual(underground.parentRegion, "Mirewood");
+  assert.strictEqual(underground.label, "Flooded Sanctum — Threshold");
   s.core.delve.active = false;
   const surface = HC.location.current(s, "Inn & Tavern");
   assert.strictEqual(surface.type, "surface");
