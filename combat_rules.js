@@ -389,6 +389,14 @@
       if (/^flee|^run\b/.test(q)) return env.turn("run");
       return typeof legacyAction==="function"?legacyAction(command,text):false;
     };
+
+    // Migrate saved fights created before the shared rules layer existed.
+    if (env.S && env.S.fight && !active(env.S)) {
+      const migrated=start(env.S,{enemyKey:env.S.fight.key});
+      if (migrated) { migrated.currentActor="hero"; migrated.deathSaveRolled=Number(env.S.hp)<=0 && !!env.S.deathSaves; env.S.fight.round=migrated.round; }
+      if (typeof env.save==="function") env.save();
+      if (typeof env.draw==="function") env.draw();
+    }
     return rules;
   }
   return attach;
