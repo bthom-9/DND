@@ -46,7 +46,7 @@ function play(text){const t=text.toLowerCase().trim();if(!t||!S)return;tab='Stor
  else say(pick(['Nothing comes of it, and the hour slips by.','You draw a few wary looks and learn nothing.','The trail goes cold for now.']));
  if(typeof advanceWorldTime=='function')advanceWorldTime(15,'');say('“What do you do next?”');save();draw()}
 const prev=draw;
-draw=function(){prev();const underground=!!(S&&S.core&&S.core.delve&&S.core.delve.active);if(!S||(tab!=='Story'&&!underground)||S.dead||draft.ask)return;const top=$('top'),list=$('list');if(!top||!list)return;
+draw=function(){const underground=!!(S&&S.core&&S.core.delve&&S.core.delve.active);if(underground&&tab!=='Story')tab='Story';prev();if(!S||(tab!=='Story'&&!underground)||S.dead||draft.ask)return;const top=$('top'),list=$('list');if(!top||!list)return;
  top.insertAdjacentHTML('afterbegin',art());
  const f=document.createElement('form'),inp=document.createElement('input'),send=document.createElement('button'),d=document.createElement('details');
  f.className='dm hc-dm-composer';
