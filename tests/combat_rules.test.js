@@ -76,6 +76,18 @@ test("Ending the turn runs the enemy callback and resets resources for the next 
   assert.strictEqual(s.fight.combat.resources.reaction, true);
 });
 
+test("Movement and object interaction have independent per-turn limits", () => {
+  const s = makeState("Emberford", false);
+  rules.start(s, { roll: () => 20 });
+  s.fight.combat.currentActor = "hero";
+  assert.strictEqual(rules.move(s, 20), true);
+  assert.strictEqual(s.fight.combat.resources.movement, 10);
+  assert.strictEqual(rules.move(s, 15), false);
+  assert.strictEqual(rules.interact(s), true);
+  assert.strictEqual(rules.interact(s), false);
+  assert.strictEqual(rules.canUse(s, "action"), true);
+});
+
 test("Conditions persist for their duration and expire cleanly", () => {
   const s = makeState("Emberford", false);
   rules.start(s, { roll: () => 10 });
