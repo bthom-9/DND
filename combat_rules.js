@@ -204,6 +204,15 @@
     };
 
     const legacyTurn=env.turn;
+    const legacyHit=env.hit;
+    if (typeof legacyHit==="function") env.hit=function() {
+      const s=env.S;
+      if (s && s.__suppressPalCompanion && s.__combatPal) {
+        const saved=s.pal; s.pal=s.__combatPal;
+        try { return legacyHit.apply(env,arguments); } finally { s.pal=saved; }
+      }
+      return legacyHit.apply(env,arguments);
+    };
     env.turn=function(action) {
       const s=env.S,F=s && s.fight;
       if (!F || !active(s)) return typeof legacyTurn==="function" ? legacyTurn(action) : undefined;
@@ -218,7 +227,10 @@
         if (data.SP[action][0]>0 && typeof env.slotFor==="function" && !env.slotFor(action)) { say("No spell slot of the required level remains."); return false; }
       }
       if (!consume(s,resource)) { say(resource==="action"?"Your action has already been used this turn.":"Your bonus action has already been used this turn."); return false; }
-      return typeof legacyTurn==="function" ? legacyTurn(action) : false;
+      const companion=s.pal;
+      s.__suppressPalCompanion=true; s.__combatPal=companion; s.pal="";
+      try { return typeof legacyTurn==="function" ? legacyTurn(action) : false; }
+      finally { s.pal=companion; delete s.__suppressPalCompanion; delete s.__combatPal; }
     };
 
     const legacyTactic=env.tactic;
