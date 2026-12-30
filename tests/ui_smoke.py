@@ -164,8 +164,6 @@ def verify_viewport(browser, width, height):
       })()
     """)
     assert dungeon_entry == {"combat": True, "location": "dungeon"}, f"Direct dungeon encounter bypassed shared combat: {dungeon_entry}"
-    # An enemy-first initiative roll can open the real dice modal; resolve it before menu clicks.
-    dismiss_dice_overlay(page)
     assert page.locator("#encounter [data-hc-delve]").is_visible(), "Dungeon panel is not in the encounter area"
     assert page.locator("#encounter [data-hc-delve-map]").is_visible(), "Dungeon map is missing"
     page.get_by_role("button", name="Open menu").click()
@@ -177,8 +175,6 @@ def verify_viewport(browser, width, height):
     assert page.locator("[data-hc-delve-map]").is_visible(), "Map tab should show the active dungeon, not the surface map"
     assert page.locator(".pix canvas").count() == 0, "Surface world map must not present the entrance as the current location while underground"
     page.evaluate("HC.delve.extract(S); save(); tab = 'Map'; draw()")
-    # Extraction may enqueue a roll after the first overlay check; settle it before navigation.
-    dismiss_dice_overlay(page)
     page.locator(".pix canvas").wait_for()
     assert page.locator(".pix canvas").is_visible(), "World map canvas should return after extraction"
     assert "Emberford" in page.locator("#bar b").inner_text(), "HUD should return to the surface location after extraction"
