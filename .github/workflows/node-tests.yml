@@ -23,3 +23,14 @@ jobs:
       - name: Run required regression suites
         run: |
           node tests/phase1.test.js && node tests/phase2.test.js && node tests/phase3.test.js && node tests/phase4.test.js && node tests/art_names.test.js && node tests/phase5_6.test.js && node tests/phase7_8.test.js && node tests/validate_content.js && node tests/aaa_v2.test.js && node tests/live_bridge.test.js && node tests/dungeon_delve.test.js && node tests/systems_v1.test.js && node tests/stat_integration.test.js && node tests/trade_economy.test.js
+      - name: Build release audit archive
+        run: zip -q -r hollow-crown-audit.zip . -x ".git/*" "hollow-crown-audit.zip"
+      - name: Verify archive integrity
+        run: unzip -tq hollow-crown-audit.zip
+      - name: Upload verified archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: hollow-crown-audit
+          path: hollow-crown-audit.zip
+          if-no-files-found: error
+          retention-days: 7
