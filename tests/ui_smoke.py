@@ -129,10 +129,12 @@ def verify_viewport(browser, width, height):
     assert 'Flooded Sanctum' in page.locator('#bar b').inner_text(), "HUD does not show the active dungeon as the sole current location"
     assert page.evaluate("!HC.delve.currentLocationLabel(S).includes(S.at)"), "Surface location is incorrectly shown as the current location while underground"
     underground_combat = page.evaluate("""(() => {
-        const old = window.d;
-        const rolls = [1, 20, 20, 1, 1];
-        window.d = (n) => n === 20 ? (rolls.shift() || 1) : 1;
-        S.st[1] = 18;
+        const old = window.d, oldRandom = Math.random, oldBuff = S.buff;
+        const rolls = [1, 20];
+        window.d = (n) => n === 20 ? (rolls.shift() || 10) : 1;
+        // The legacy enemy roller reads Math.random directly; make its attack deterministic.
+        Math.random = () => 0.5;
+        S.st[1] = 18; S.buff = -10;
         HC.delve.startCombatEncounter(S, { kind: 'boss', foeName: 'Test delve foe', id: 'ui-test-room' });
         const c = HC.combatRules.current(S);
         const result = {
@@ -143,7 +145,7 @@ def verify_viewport(browser, width, height):
           enemyDamageResolved: S.hp < S.max
         };
         S.fight = null;
-        window.d = old;
+        S.buff = oldBuff; window.d = old; Math.random = oldRandom;
         draw();
         return result;
       })()""")
