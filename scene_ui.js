@@ -68,7 +68,7 @@ function setMenuVisibility(mode){
 }
 function screenShell(mode,nodes){
  const m=$("m");m.replaceChildren();
- const screen=make("div","hc-mode-screen "+(mode==="dialogue"?"hc-dialogue-screen":mode==="combat"?"hc-combat-screen":"hc-explore-screen"));
+ const screen=make("div","hc-scene-grid hc-mode-screen "+(mode==="dialogue"?"hc-dialogue-screen":mode==="combat"?"hc-combat-screen":"hc-explore-screen"));
  screen.id="scene-layout";screen.dataset.hcMode=mode;
  nodes.forEach(n=>{if(n)screen.appendChild(n)});
  m.appendChild(screen);setMenuVisibility(mode);
@@ -80,6 +80,7 @@ function panelNodes(){
 }
 function dialogueMode(nodes){
  const {top,list}=nodes;if(!top||!list)return;
+ if(typeof top.onclick==="function")top.click();
  const source=Array.isArray(draft.scene)?draft.scene:[String(draft.scene||""),[]];
  const line=String(source[0]||"");
  const existing=top.querySelector("[data-hc-scene-dialogue],.hc-scene-dialogue")||make("p","hc-dialogue-text",line);
