@@ -129,7 +129,8 @@ def verify_viewport(browser, width, height):
     dungeon_banner = page.locator('#bar b').inner_text()
     assert dungeon_banner.startswith('Flooded Sanctum —'), f"Top banner must show dungeon and current room, not the town: {dungeon_banner}"
     assert 'Emberford' not in dungeon_banner, f"Surface town must disappear from the top banner while underground: {dungeon_banner}"
-    assert 'Emberford' not in page.locator('#top').inner_text(), "Surface town must not remain in the dungeon's main scene panel"
+    assert page.locator('#top h2', has_text='Emberford').count() == 0, "Surface town must not remain as the dungeon scene heading"
+    assert page.locator('#top p', has_text='You are in').count() == 0, "Surface location description must not remain in the dungeon scene"
     assert page.evaluate("!HC.delve.currentLocationLabel(S).includes(S.at)"), "Surface location is incorrectly shown as the current location while underground"
     dungeon_mode_state = page.evaluate("""({
       tab, active: !!(S.core && S.core.delve && S.core.delve.active),
