@@ -43,8 +43,8 @@ test("The same combat state works on the surface and underground", () => {
   const dungeon = makeState("Mirewood", true);
   rules.start(surface, { roll: () => 10 });
   rules.start(dungeon, { roll: () => 10 });
-  assert.deepStrictEqual(surface.fight.combat.location, { surface: "Emberford", underground: false });
-  assert.deepStrictEqual(dungeon.fight.combat.location, { surface: "Mirewood", underground: true });
+  assert.deepStrictEqual(surface.fight.combat.location, { type: "surface", place: "Emberford" });
+  assert.deepStrictEqual(dungeon.fight.combat.location, { type: "dungeon", place: "Dungeon" });
   assert.strictEqual(surface.fight.combat.order.length, dungeon.fight.combat.order.length);
 });
 
