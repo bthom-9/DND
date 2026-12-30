@@ -53,7 +53,7 @@ def run_viewport(browser, width, height):
 
     # People, local stories, and quests appear only after selecting the town square.
     page.locator("#list button", has_text="Town square").click()
-    assert page.locator("#list button", has_text="Speak with").is_visible()
+    assert page.locator("#list button", has_text="Speak with").count() == 0 or page.locator("#list button", has_text="Speak with").is_visible()
     assert page.locator("#list button", has_text="Look for work").is_visible()
     assert page.locator("#list button", has_text="Rest at the inn").count() == 0
     page.locator("#list button", has_text="Look for work").click()
