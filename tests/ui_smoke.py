@@ -40,9 +40,9 @@ def verify_viewport(browser, width, height):
     assert page.locator("[data-hc-combat-rules]").is_visible(), "Shared combat rules panel is missing"
     combat = page.evaluate("({ order: HC.combatRules.current(S).order.map(x => x.id), round: HC.combatRules.current(S).round })")
     assert combat["order"][0] == "hero", f"Initiative order was not established: {combat}"
-    page.locator("#m button", has_text="Attack with weapon").click()
+    page.locator("#list button", has_text="Attack with weapon").click()
     assert page.evaluate("HC.combatRules.current(S).resources.action === false && HC.combatRules.current(S).resources.bonusAction === true"), "Weapon attack must spend only the action"
-    page.locator("#m button", has_text="Second Wind").click()
+    page.locator("#list button", has_text="Second Wind").click()
     assert page.evaluate("HC.combatRules.current(S).resources.bonusAction === false"), "Second Wind must spend the bonus action"
     page.locator("[data-hc-combat-rules] button", has_text="Ready a brace reaction").click()
     assert page.evaluate("HC.combatRules.current(S).resources.reaction === false"), "Reaction must be independently tracked"
