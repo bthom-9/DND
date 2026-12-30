@@ -128,7 +128,13 @@ def verify_viewport(browser, width, height):
     page.evaluate("draft = {}; HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); save(); draw()")
     assert 'Flooded Sanctum' in page.locator('#bar b').inner_text(), "HUD does not show the active dungeon as the sole current location"
     assert page.evaluate("!HC.delve.currentLocationLabel(S).includes(S.at)"), "Surface location is incorrectly shown as the current location while underground"
-    assert page.locator("[data-hc-mode='explore']").is_visible(), "Active dungeon should remain in Explore mode"
+    dungeon_mode_state = page.evaluate("""({
+      tab, active: !!(S.core && S.core.delve && S.core.delve.active),
+      fight: !!S.fight, scene: Array.isArray(draft.scene), ask: !!draft.ask,
+      mode: window.HC_SCENE_UI && window.HC_SCENE_UI.mode,
+      screen: document.querySelector('[data-hc-mode]')?.getAttribute('data-hc-mode')
+    })""")
+    assert page.locator("[data-hc-mode='explore']").is_visible(), f"Active dungeon should remain in Explore mode: {dungeon_mode_state}"
     assert page.locator("#m [data-hc-delve]").is_visible(), "Active dungeon panel is missing from Explore"
     assert page.locator("#m [data-hc-delve-map]").is_visible(), "Dungeon map is missing from Explore"
     page.get_by_role("button", name="Open menu").click()
