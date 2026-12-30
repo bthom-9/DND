@@ -127,6 +127,8 @@
       __sharedRules:true, BONUS_ACTIONS, SAVE_ABILITIES, CONCENTRATION_SPELLS, abilityMod:mod,
       start, current:active, canUse, consume, useReaction, move, interact, applyCondition, removeCondition, tickConditions, endTurn,
       beginEncounter(s, opts) {
+        opts=opts||{};
+        if (opts.enemyStats && data.FOES && opts.enemyKey) data.FOES[opts.enemyKey]=opts.enemyStats;
         const c=start(s,opts);
         if (!c) return null;
         if (c.order[0].id==="enemy") {
