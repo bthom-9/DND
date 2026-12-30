@@ -18,7 +18,7 @@ def verify_viewport(browser, width, height):
     assert page.locator("#top").is_visible(), "Narrative panel is not visible"
     assert page.locator("#list").is_visible(), "Action panel is not visible"
 
-    page.evaluate("scene('A test encounter begins.', [['Take the left passage', () => {}], ['Hold position', () => {}]])")
+    page.evaluate("draft.scene = ['A test encounter begins.', [['Take the left passage', () => {}], ['Hold position', () => {}]]]; draw()")
     assert "A test encounter begins." in page.locator("#top").inner_text(), "Dialogue text missing from narrative panel"
     assert page.locator("#list button", has_text="Take the left passage").is_visible()
     assert page.locator("#list button", has_text="Hold position").is_visible()
