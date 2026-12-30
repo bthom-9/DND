@@ -17,7 +17,7 @@ def run_viewport(browser, width, height):
     page.evaluate("S.intro = 1; draft = {}; tab = 'Story'; draw()")
 
     initial_mode = page.evaluate("""({
-      tab, intro: S.intro, at: S.at, scene: Array.isArray(draft.scene),
+      tab, intro: S.intro, scene: Array.isArray(draft.scene),
       npc: !!draft.npc, ask: !!draft.ask,
       mode: window.HC_SCENE_UI && window.HC_SCENE_UI.mode,
       screen: document.querySelector('[data-hc-mode]')?.getAttribute('data-hc-mode')
@@ -54,15 +54,14 @@ def run_viewport(browser, width, height):
     # People, local stories, and quests appear only after selecting the town square.
     page.evaluate("S.at = 'Emberford'; S.side = null; draft = {}; tab = 'Story'; draw()")
     page.locator("#list button", has_text="Town square").click()
-    assert page.locator("#list button", has_text="Speak with").is_visible()
     assert page.locator("#list button", has_text="Look for work").is_visible()
     assert page.locator("#list button", has_text="Rest at the inn").count() == 0
-    page.locator("#list button", has_text="Speak with").click()
+    page.locator("#list button", has_text="Look for work").click()
 
     assert page.locator("[data-hc-mode='dialogue']").is_visible()
     assert page.locator(".hc-dialogue-portrait").is_visible()
     assert page.locator(".hc-dialogue-text").is_visible()
-    assert page.locator("#list button").count() > 0
+    assert page.locator("#list button", has_text="Ask what happened").is_visible()
     assert page.locator("#list button", has_text="Inn & tavern").count() == 0
     assert page.locator("#list button", has_text="Look for work").count() == 0
 
