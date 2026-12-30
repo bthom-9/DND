@@ -59,6 +59,20 @@ test("script load order and UI hooks in hollow-crown2.html, economy.js, talk.js"
   assert(talk.includes("HC.live.syncTwists(S)"));
 });
 
+test("shared combat rules load after gameplay wiring and expose a location-neutral turn economy", () => {
+  const html = fs.readFileSync(path.join(ROOT, "hollow-crown2.html"), "utf8");
+  const app = html.indexOf('./app.js');
+  const rules = html.indexOf('./combat_rules.js');
+  assert(app > -1 && rules > app, "combat_rules.js must load after the legacy gameplay functions");
+  assert(html.includes("window.HC_COMBAT_DATA = { FOES, SP, LIST, C }"), "combat data must be exposed to the shared rules module");
+  const engine = fs.readFileSync(path.join(ROOT, "combat_rules.js"), "utf8");
+  ["initiative", "bonusAction", "reaction", "endPlayerTurn", "rollDeathSave", "combat:started"].forEach((term) => {
+    assert(engine.includes(term), "shared combat rules are missing " + term);
+  });
+  const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+  assert(sw.includes('"./combat_rules.js"'), "service worker must cache the shared combat rules module");
+});
+
 test("combat routes crafted weapon bonuses, delve boss phases, and delve victories", () => {
   const html = fs.readFileSync(path.join(ROOT, "hollow-crown2.html"), "utf8");
   const eco = fs.readFileSync(path.join(ROOT, "economy.js"), "utf8");
