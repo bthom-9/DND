@@ -31,6 +31,7 @@ def run_viewport(browser, width, height):
     assert page.locator("#list button", has_text="Inn & tavern").is_visible()
     assert page.locator("#list button", has_text="Market").is_visible()
     assert page.locator("#list button", has_text="Town square").is_visible()
+    assert page.locator("#bar b").inner_text().startswith("Emberford"), "Top banner must show the current surface location"
     assert page.locator("#list button", has_text="Speak with").count() == 0
     assert page.locator("#list button", has_text="Look for work").count() == 0
     assert page.locator("[data-hc-delve-cta]").count() == 0, "Undiscovered dungeons must not offer an entry prompt"
@@ -50,6 +51,7 @@ def run_viewport(browser, width, height):
 
     # The inn only exposes inn-related actions.
     page.locator("#list button", has_text="Inn & tavern").click()
+    assert page.locator("#bar b").inner_text().startswith("Emberford — Inn & Tavern"), "Top banner must show the selected local interior"
     assert page.locator("#list button", has_text="Rest at the inn").is_visible()
     assert page.locator("#list button", has_text="Look for work").count() == 0
     assert page.locator("#list button", has_text="Buy healing potion").count() == 0
@@ -58,6 +60,7 @@ def run_viewport(browser, width, height):
     # People, local stories, and quests appear only after selecting the town square.
     page.evaluate("S.at = 'Emberford'; S.side = null; draft = {}; tab = 'Story'; draw()")
     page.locator("#list button", has_text="Town square").click()
+    assert page.locator("#bar b").inner_text().startswith("Emberford — Town Square"), "Town-square context must be reflected in the top banner"
     assert page.locator("#list button", has_text="Look for work").is_visible()
     assert page.locator("#list button", has_text="Rest at the inn").count() == 0
     page.locator("#list button", has_text="Look for work").click()
@@ -65,6 +68,7 @@ def run_viewport(browser, width, height):
     assert page.locator("[data-hc-mode='dialogue']").is_visible()
     assert page.locator(".hc-dialogue-portrait").is_visible()
     assert page.locator(".hc-dialogue-text").is_visible()
+    assert page.locator("#bar b").inner_text().startswith("Emberford — Town Square"), "Dialogue must preserve its originating location context"
     assert page.locator("#list button", has_text="Ask what happened").is_visible()
     assert page.locator("#list button", has_text="Inn & tavern").count() == 0
     assert page.locator("#list button", has_text="Look for work").count() == 0
