@@ -280,8 +280,9 @@
       const key = String(place || s.at || "");
       if (!key) return { ok: false, error: "No location is selected." };
       s.discoveredDelves = Array.isArray(s.discoveredDelves) ? s.discoveredDelves : [];
-      if (!s.discoveredDelves.includes(key)) s.discoveredDelves.push(key);
-      return { ok: true, place: key, alreadyKnown: s.discoveredDelves.filter((x) => x === key).length > 1 };
+      const alreadyKnown = s.discoveredDelves.includes(key);
+      if (!alreadyKnown) s.discoveredDelves.push(key);
+      return { ok: true, place: key, alreadyKnown };
     }
 
     function start(s, opts) {
