@@ -10,14 +10,14 @@ This document maps the entire game into **8 large feature pillars**, their subca
 Owns the runtime backbone, offline reliability, and spoiler-free content loading.
 - **Event bus & state schema** (`core_engine.js`): `HC.bus`, action-cost time engine, consequence flags ledger, unified inventory weights.
 - **Save integrity & migration** (`core_engine.js`, `phase4_polish.js`): Legacy v1 → v2 migration, `repair()`, checksummed save bundles, backup/restore.
-- **Offline PWA & caching** (`sw.js`, `manifest.webmanifest`, `index.html`): Service worker versioning (currently `hollow-crown-v45`), asset caching, offline fallback.
+- **Offline PWA & caching** (`sw.js`, `manifest.webmanifest`, `index.html`): Service worker versioning (currently `hollow-crown-v46`), asset caching, offline fallback.
 - **Sealed content vault & contributor rules** (`content_engine.js`, `content/pack_vault.js`, `CONTRIBUTING_LLMS.md`): Base64-sealed pack loader, auto-registration of hidden regions, NPCs, companions, quests, twists, and delve blueprints.
 
 ## 2. Combat, Tactics & Dungeon Delving
 Owns every risk/reward fight, tactical action, and subterranean expedition.
 - **Core turn-based combat** (`combat_rules.js`, `economy.js`, `phase3_gameplay.js`): Shared location-independent initiative, turn order, action/bonus-action/reaction economy, spell-slot and spell resolution, item actions, conditions, concentration checks, death saves, AI archetypes, and mercy/spare flags.
 - **Tactical action bar** (`aaa_live_bridge.js`): Live **Guard / Shove / Feint** buttons and unlocked class milestone triggers inside `S.fight`.
-- **Dungeon delve engine** (`dungeon_delve.js`): Seeded branching DAG maps, 4 biomes, SVG fog-of-war map, **Light / Noise / Unbanked Haul** tension, safe extraction & flee penalties.
+- **Dungeon delve engine** (`dungeon_delve.js`): Seeded branching DAG maps, 4 biomes, SVG fog-of-war map, **Light / Noise / Unbanked Haul** tension, safe extraction & flee penalties; local Wisdom searches persist discovered entrances and gate entry prompts until known.
 - **Delver’s multitool & puzzles** (`dungeon_delve.js`): Torch, Lockpick, Crowbar, Chalk, Rope with stat-backed checks, tool combos, and 4 bespoke puzzle archetypes (*Sunken Flagstones*, *Brass Glyph Dial*, *Counterweight Valves*, *Sooted Mirrors*).
 - **Boss phases & stalking patrol AI** (`dungeon_delve.js`): BFS patrol hunter, Hide/Block Passage counterplay, 2nd-phase boss escalations, biome relics, and `clearedDelves` memory.
 
@@ -54,14 +54,14 @@ Owns who travels with you, how they react, and their personal stories.
 Owns everything the player sees, hears, and adjusts.
 - **Pixel art maps & portraits** (`maps.js`, `faces.js`, `hollow-crown2.html`): World map with fog-of-war (`isRegionVisible`), compass rose, weather FX, event badges, 80×90 contextual NPC portraits.
 - **Interior headers & seasonal particles** (`atmosphere_fx.js`): State-driven SVG headers (`tavern`, `shop`, `ruin`, `camp`, `road`), seasonal snow/leaf/blossom/firefly overlays, `prefers-reduced-motion` guards.
-- **HUD, settings & UI shell** (`ui.js`, `aaa_live_bridge.js`, `aaa_presentation.js`): Compact Season/Realm/Scar HUD strip, Difficulty presets (*Story / Classic / Hardcore*), 3-layer volume mixer, typewriter pacing.
+- **HUD, settings & UI shell** (`ui.js`, `scene_ui.js`, `aaa_live_bridge.js`, `aaa_presentation.js`): Exclusive Explore / Dialogue / Combat screens; location-area navigation; character-portrait conversations; combat-only action menus; compact Season/Realm/Scar HUD strip, Difficulty presets (*Story / Classic / Hardcore*), 3-layer volume mixer, typewriter pacing.
 - **Hybrid audio engine** (`phase8_ux_audio.js`, `audio/README.md`): Web Audio synth fallback, mood crossfades (`town`, `road`, `dungeon`, `tense`, `danger`), drop-in `./audio/<mood>.mp3` support.
 
 ## 8. QA, Validation & Release Engineering
 Owns automated safety nets and cross-team integration checks.
 - **Unit & integration suites** (`tests/phase1.test.js` – `phase7_8.test.js`, `aaa_v2.test.js`, `live_bridge.test.js`, `dungeon_delve.test.js`, `systems_v1.test.js`, `stat_integration.test.js`, `trade_economy.test.js`): Syntax checks, SW cache checks, load order, gameplay math, and UI render markers.
 - **Non-spoiler vault validator** (`tests/validate_content.js`): Validates references/IDs/factions inside `content/pack_vault.js` while printing **counts and PASS/FAIL only**.
-- **Browser E2E smoke tests** (`tests/smoke.py`): Local Playwright verification of live click-through flows, mobile sizing, and save/reload persistence.
+- **Browser E2E smoke tests** (`tests/ui_smoke.py`, `tests/scene_modes_smoke.py`): Local Playwright verification of live click-through flows, mobile sizing, and save/reload persistence.
 
 ---
 

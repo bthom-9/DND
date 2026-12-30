@@ -41,6 +41,25 @@ test("hollow-crown2.html loads dungeon_delve.js, economy.js restocks kit, and sw
   assert(sw.includes('"./dungeon_delve.js"'));
 });
 
+test("dungeon entry prompt is hidden until a local entrance is discovered and persists in saves", () => {
+  const HC = makeHC();
+  const s = { at: "Emberford", day: 1, hp: 20, max: 20, gold: 0, xp: 0, st: [10, 10, 10, 10, 10, 10], journal: [] };
+  assert.strictEqual(HC.delve.isEntranceDiscovered(s, s.at), false);
+  assert.strictEqual(HC.delve.renderPanelHtml(s), "");
+  const found = HC.delve.discoverEntrance(s, s.at);
+  assert.strictEqual(found.ok, true);
+  assert.strictEqual(found.alreadyKnown, false);
+  assert.strictEqual(HC.delve.isEntranceDiscovered(s, s.at), true);
+  const panel = HC.delve.renderPanelHtml(s);
+  assert(panel.includes('data-hc-delve-cta="1"'));
+  assert(panel.includes("Enter discovered dungeon"));
+  const duplicate = HC.delve.discoverEntrance(s, s.at);
+  assert.strictEqual(duplicate.alreadyKnown, true);
+  assert.deepStrictEqual(s.discoveredDelves, ["Emberford"]);
+  const restored = JSON.parse(JSON.stringify(s));
+  assert.strictEqual(HC.delve.isEntranceDiscovered(restored, "Emberford"), true);
+});
+
 test("deterministic seeded DAG connects entrance to boss with zero orphans", () => {
   const HC = makeHC();
   const s1 = { at: "Emberford", day: 3, hp: 30, max: 30, gold: 50, xp: 0, st: [12, 14, 12, 14, 12, 10], journal: [] };

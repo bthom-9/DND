@@ -125,9 +125,26 @@ def verify_viewport(browser, width, height):
     assert aliases["sprint"] == {"action": False, "movement": 60}, f"Sprint did not consume Dash action: {aliases}"
     assert aliases["withdraw"] == {"action": False, "disengaged": True}, f"Withdraw did not consume Disengage action: {aliases}"
 
-    page.evaluate("HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); save(); draw()")
+    page.evaluate("draft = {}; HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); save(); draw()")
     assert 'Flooded Sanctum' in page.locator('#bar b').inner_text(), "HUD does not show the active dungeon as the sole current location"
     assert page.evaluate("!HC.delve.currentLocationLabel(S).includes(S.at)"), "Surface location is incorrectly shown as the current location while underground"
+    dungeon_mode_state = page.evaluate("""({
+      tab, active: !!(S.core && S.core.delve && S.core.delve.active),
+      fight: !!S.fight, scene: Array.isArray(draft.scene), ask: !!draft.ask,
+      mode: window.HC_SCENE_UI && window.HC_SCENE_UI.mode,
+      screen: document.querySelector('[data-hc-mode]')?.getAttribute('data-hc-mode')
+    })""")
+    assert dungeon_mode_state["active"] and dungeon_mode_state["mode"] in ("explore", "dialogue"), f"Invalid underground scene mode: {dungeon_mode_state}"
+    if dungeon_mode_state["mode"] == "dialogue":
+        assert page.locator("[data-hc-mode='dialogue']").is_visible(), "Dungeon conversation must use the exclusive Dialogue screen"
+        assert page.locator("#m [data-hc-delve]").count() == 0, "Dungeon map must not overlap Dialogue"
+        assert page.locator("#bar button[aria-label='Open menu']").is_hidden(), "Navigation must be hidden during Dialogue"
+    else:
+        assert page.locator("#m [data-hc-delve]").is_visible(), "Active dungeon panel is missing from Explore"
+        assert page.locator("#m [data-hc-delve-map]").is_visible(), "Dungeon map is missing from Explore"
+        page.get_by_role("button", name="Open menu").click()
+        assert page.locator("#side button", has_text="Town").count() == 0, "Town navigation must be unavailable while underground"
+        page.locator("#side button", has_text="Close").click()
     underground_combat = page.evaluate("""(() => {
         const old = window.d, oldRandom = Math.random, oldBuff = S.buff;
         const initiativeRolls = [1, 20];
@@ -167,13 +184,13 @@ def verify_viewport(browser, width, height):
         const location = combat && S.fight.combat.location.type;
         S.fight = null;
         Object.assign(room, original);
+        draft = {};
         draw();
         return { combat, location };
       })()
     """)
     assert dungeon_entry == {"combat": True, "location": "dungeon"}, f"Direct dungeon encounter bypassed shared combat: {dungeon_entry}"
-    assert page.locator("#encounter [data-hc-delve]").is_visible(), "Dungeon panel is not in the encounter area"
-    assert page.locator("#encounter [data-hc-delve-map]").is_visible(), "Dungeon map is missing"
+    page.evaluate("tab = 'Map'; draw()")
     page.get_by_role("button", name="Open menu").click()
     assert page.locator("#side button", has_text="Town").count() == 0, "Town navigation must be unavailable while underground"
     page.locator("#side button", has_text="Close").click()

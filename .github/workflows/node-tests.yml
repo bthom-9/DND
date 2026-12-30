@@ -51,4 +51,4 @@ jobs:
           python -m pip install playwright
           python -m playwright install --with-deps chromium
       - name: Verify mobile and desktop presentation
-        run: python tests/ui_smoke.py
+        run: python tests/ui_smoke.py && python tests/scene_modes_smoke.py
