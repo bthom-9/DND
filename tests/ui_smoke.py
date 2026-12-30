@@ -126,6 +126,11 @@ def verify_viewport(browser, width, height):
     assert aliases["withdraw"] == {"action": False, "disengaged": True}, f"Withdraw did not consume Disengage action: {aliases}"
 
     page.evaluate("draft = {}; HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); save(); draw()")
+    assert page.locator("[data-hc-mode='explore'] .hc-dm-composer").is_visible(), "Free-text DM composer must remain available while exploring a dungeon"
+    page.locator("[data-hc-mode='explore'] .hc-dm-composer input").fill("I use arcana to inspect the runes")
+    page.locator("[data-hc-mode='explore'] .hc-dm-composer button[type='submit']").click()
+    assert page.evaluate("!!S.tried && Object.keys(S.tried).some(k => k.includes('|Arcana|'))"), "Typed dungeon exploration action did not reach the offline DM skill resolver"
+    assert page.locator("[data-hc-mode='explore'] .hc-dm-composer").is_visible(), "Dungeon DM composer disappeared after a typed action"
     dungeon_banner = page.locator('#bar b').inner_text()
     assert dungeon_banner.startswith('Flooded Sanctum —'), f"Top banner must show dungeon and current room, not the town: {dungeon_banner}"
     assert 'Emberford' not in dungeon_banner, f"Surface town must disappear from the top banner while underground: {dungeon_banner}"
