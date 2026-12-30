@@ -44,6 +44,8 @@ def verify_viewport(browser, width, height):
     assert combat["order"][0] == "hero", f"Initiative order was not established: {combat}"
     page.evaluate("turn('atk')")
     assert page.evaluate("HC.combatRules.current(S).resources.action === false && HC.combatRules.current(S).resources.bonusAction === true"), "Weapon attack must spend only the action"
+    page.evaluate("turn('potion')")
+    assert page.evaluate("S.potions === 1 && HC.combatRules.current(S).resources.action === false"), "An item cannot bypass an already spent action"
     page.evaluate("turn('wind')")
     assert page.evaluate("HC.combatRules.current(S).resources.bonusAction === false"), "Second Wind must spend the bonus action"
     page.evaluate("S.hp = S.max")
@@ -52,6 +54,8 @@ def verify_viewport(browser, width, height):
     page.evaluate("HC.combatRules.endPlayerTurn(S); save(); draw()")
     next_turn = page.evaluate("({ round: HC.combatRules.current(S).round, action: HC.combatRules.current(S).resources.action, bonus: HC.combatRules.current(S).resources.bonusAction, reaction: HC.combatRules.current(S).resources.reaction })")
     assert next_turn == {"round": 2, "action": True, "bonus": True, "reaction": True}, f"Turn resources did not refresh correctly: {next_turn}"
+    page.evaluate("turn('potion')")
+    assert page.evaluate("S.potions === 0 && HC.combatRules.current(S).resources.action === false"), "Using a potion must consume the action"
     spell_economy = page.evaluate("""
         const old = window.d; window.d = () => 20;
         S.fight = null; S.cls = 'Wizard'; S.lv = 5; S.st = [10, 14, 10, 16, 10, 10];
@@ -61,11 +65,16 @@ def verify_viewport(browser, width, height):
         const actionResult = { action: HC.combatRules.current(S).resources.action, level3SlotsUsed: S.used[2] };
         turn('Shield');
         const reactionResult = { reaction: HC.combatRules.current(S).resources.reaction, level1SlotsUsed: S.used[0], queued: HC.combatRules.current(S).reactionQueued };
+        if (Array.isArray(S.items)) S.items = S.items.filter(x => x !== "Phoenix Feather");
+        S.hp = 0; S.deathSaves = { successes: 0, failures: 0, stable: false };
+        HC.combatRules.rollDeathSave(S);
+        const deathResult = { hp: S.hp, deathSaves: S.deathSaves };
         S.fight = null; window.d = old; draw();
-        return { actionResult, reactionResult };
+        return { actionResult, reactionResult, deathResult };
     """)
     assert spell_economy["actionResult"] == {"action": False, "level3SlotsUsed": 1}, f"Spell action/slot accounting failed: {spell_economy}"
     assert spell_economy["reactionResult"] == {"reaction": False, "level1SlotsUsed": 1, "queued": "shield"}, f"Shield reaction/slot accounting failed: {spell_economy}"
+    assert spell_economy["deathResult"] == {"hp": 1, "deathSaves": None}, f"Natural 20 death save did not restore 1 HP: {spell_economy}"
     page.evaluate("S.fight = null; S.hp = S.max; S.dead = 0; S.buff = 0; S.deathSaves = null; window.d = window.__oldCombatD; delete window.__oldCombatD; draw()")
 
     page.evaluate("HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); save(); draw()")
