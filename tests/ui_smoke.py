@@ -25,6 +25,32 @@ def verify_viewport(browser, width, height):
     assert page.locator("#list button", has_text="Take the left passage").is_visible()
     assert page.locator("#list button", has_text="Hold position").is_visible()
 
+    # Shared combat rules: initiative, independent action/bonus/reaction resources, and explicit turn end.
+    page.evaluate("""
+        const oldD = window.d;
+        window.__combatRolls = [20, 1, 10, 1, 1];
+        window.d = (n) => n === 20 ? (window.__combatRolls.shift() || 10) : 1;
+        draft.scene = null; draft.ask = null; tab = 'Story';
+        S.fight = null; S.dead = 0; S.cls = 'Fighter'; S.lv = 5;
+        S.st = [16, 16, 14, 10, 10, 10]; S.hp = 10; S.max = 20;
+        S.potions = 1; S.wind = 1; S.used = [0, 0, 0, 0, 0];
+        S.party = []; S.pal = ''; S.deathSaves = null;
+        fight('wolf', '');
+    """)
+    assert page.locator("[data-hc-combat-rules]").is_visible(), "Shared combat rules panel is missing"
+    combat = page.evaluate("({ order: HC.combatRules.current(S).order.map(x => x.id), round: HC.combatRules.current(S).round })")
+    assert combat["order"][0] == "hero", f"Initiative order was not established: {combat}"
+    page.locator("#m button", has_text="Attack with weapon").click()
+    assert page.evaluate("HC.combatRules.current(S).resources.action === false && HC.combatRules.current(S).resources.bonusAction === true"), "Weapon attack must spend only the action"
+    page.locator("#m button", has_text="Second Wind").click()
+    assert page.evaluate("HC.combatRules.current(S).resources.bonusAction === false"), "Second Wind must spend the bonus action"
+    page.locator("[data-hc-combat-rules] button", has_text="Ready a brace reaction").click()
+    assert page.evaluate("HC.combatRules.current(S).resources.reaction === false"), "Reaction must be independently tracked"
+    page.locator("[data-hc-combat-rules] button", has_text="End turn").click()
+    next_turn = page.evaluate("({ round: HC.combatRules.current(S).round, action: HC.combatRules.current(S).resources.action, bonus: HC.combatRules.current(S).resources.bonusAction, reaction: HC.combatRules.current(S).resources.reaction })")
+    assert next_turn == {"round": 2, "action": True, "bonus": True, "reaction": True}, f"Turn resources did not refresh correctly: {next_turn}"
+    page.evaluate("S.fight = null; S.hp = S.max; S.dead = 0; S.buff = 0; S.deathSaves = null; window.d = oldD; draw()")
+
     page.evaluate("HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); save(); draw()")
     assert 'Flooded Sanctum' in page.locator('#bar b').inner_text(), "HUD does not show the active dungeon as the sole current location"
     assert page.evaluate("!HC.delve.currentLocationLabel(S).includes(S.at)"), "Surface location is incorrectly shown as the current location while underground"
