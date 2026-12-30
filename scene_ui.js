@@ -174,7 +174,7 @@ function exploreMode(nodes){
  const back=make("button","hc-area-back","← Back to areas");back.addEventListener("click",()=>{selectedArea=null;draw()});list.appendChild(back);
  list.appendChild(make("h2","hc-screen-title",names[selectedArea]||"Explore"));
  if(selectedArea==="entrance"){
-  if(cta){const entrance=cta.cloneNode(true);const original=cta.querySelector("button"),copy=entrance.querySelector("button");if(original&&copy)copy.addEventListener("click",()=>original.click());list.appendChild(entrance)}
+  if(cta){list.appendChild(cta)}
   else list.appendChild(make("p","dim","There is no discovered entrance here."));
  }else{
   buckets[selectedArea].forEach(b=>list.appendChild(b));
