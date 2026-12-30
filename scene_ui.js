@@ -44,7 +44,7 @@ css.textContent=`
 @media(max-width:520px){.hc-area-grid{grid-template-columns:minmax(0,1fr)}.hc-combat-group>div{grid-template-columns:minmax(0,1fr)}.hc-combat-head{grid-template-columns:minmax(0,1fr)}}
 `;
 document.head.appendChild(css);
-let areaPlace=null,selectedArea=null;
+let areaPlace=null,selectedArea=null,wasDelving=false;
 const $=id=>document.getElementById(id);
 const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 const isDelving=()=>!!(S&&S.core&&S.core.delve&&S.core.delve.active);
@@ -100,7 +100,7 @@ function dialogueMode(nodes){
 }
 function combatMode(nodes){
  const {top,list,enc,support}=nodes;if(!top||!list)return;
- const F=S.fight||{},enemy=String(F.n||F.key||"Opponent"),maxEnemy=Math.max(1,Number(F.top)||Number(F.hp)||1),enemyHp=Math.max(0,Number(F.hp)||0);
+ const F=S.fight||{},enemy=String(F.n||F.key||"Opponent"),foeData=window.HC_COMBAT_DATA&&window.HC_COMBAT_DATA.FOES&&window.HC_COMBAT_DATA.FOES[F.key],maxEnemy=Math.max(1,Number(F.top)||(foeData&&Number(foeData[1]))||Number(F.hp)||1),enemyHp=Math.max(0,Number(F.hp)||0);
  const head=make("div","hc-combat-head");
  const h=make("h2","",enemy);const hp=make("div","hc-combat-hp",enemyHp+" / "+maxEnemy+" HP");head.append(h,hp);
  const bar=make("div","hc-combat-track");const fill=make("i");fill.style.width=Math.max(0,Math.min(100,enemyHp/maxEnemy*100))+"%";bar.appendChild(fill);
