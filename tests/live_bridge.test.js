@@ -88,7 +88,7 @@ test("combat routes crafted weapon bonuses, delve boss phases, and delve victori
   assert(eco.includes("HC.combat.resolveVictory=win"), "delve-aware win handler must be exposed to the base combat loop");
   assert(html.includes("HC.combat.resolveVictory"));
   const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-  assert(sw.includes("hollow-crown-v46"), "changed PWA assets must invalidate the previous service-worker cache");
+  assert(sw.includes("hollow-crown-v47"), "changed PWA assets must invalidate the previous service-worker cache");
   assert(eco.includes("if(a=='feint')"), "Feint button must have a working tactic handler");
   assert(eco.includes("const foe=FOES[F.key];if(F.key!='king'&&foe&&F.hp<foe[1]/2)"), "delve enemy keys must not dereference missing ordinary foes");
 });
