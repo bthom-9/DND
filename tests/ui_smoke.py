@@ -125,10 +125,10 @@ def verify_viewport(browser, width, height):
     assert aliases["sprint"] == {"action": False, "movement": 60}, f"Sprint did not consume Dash action: {aliases}"
     assert aliases["withdraw"] == {"action": False, "disengaged": True}, f"Withdraw did not consume Disengage action: {aliases}"
 
-    page.evaluate("draft = {}; HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); draft.scene = null; draft.npc = null; save(); draw()")
+    page.evaluate("draft = {}; HC.delve.start(S, { place: S.at, seed: 'ui-presentation-smoke', biome: 'sanctum' }); save(); draw()")
+    dismiss_dialogue(page)
     # Force the scene adapter to recreate the composer if the legacy renderer omitted it.
     page.evaluate("document.querySelector('#m .hc-dm-composer')?.remove(); draw()")
-    print("DUNGEON_SCENE_DIAG", page.evaluate("""({ mode: window.HC_SCENE_UI && window.HC_SCENE_UI.mode, sceneType: Array.isArray(draft.scene) ? "array" : typeof draft.scene, sceneNull: draft.scene === null, ask: !!draft.ask, active: !!(S.core && S.core.delve && S.core.delve.active), total: document.querySelectorAll(".hc-dm-composer").length, inExplore: document.querySelectorAll("[data-hc-mode=explore] .hc-dm-composer").length, inDialogue: document.querySelectorAll("[data-hc-mode=dialogue] .hc-dm-composer").length })"""))
     assert page.locator("[data-hc-mode='explore'] .hc-dm-composer").is_visible(), "Free-text DM composer must remain available while exploring a dungeon"
     page.locator("[data-hc-mode='explore'] .hc-dm-composer input").fill("I use arcana to inspect the runes")
     page.locator("[data-hc-mode='explore'] .hc-dm-composer button[type='submit']").click()
