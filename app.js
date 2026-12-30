@@ -91,7 +91,14 @@ if(S){const info=document.createElement('div');info.innerHTML=`<h3>${esc(S.name)
 [...$('n').children,...($('sheet')?.children||[])].filter(b=>b.textContent!='More').forEach(b=>button(b.textContent,()=>{open(false);b.click();$('m').scrollTop=0},side));
 button('Print character sheet / PDF',printSheet,side);button(`Tap-to-roll dice: ${pref('hc_dice')=='off'?'off':'on'}`,()=>{setPref('hc_dice',pref('hc_dice')=='off'?'on':'off');draw()},side);
 if(tab=='Hero')m.appendChild(details(S.cls,()=>{S.sheet=sheetData(S.cls);S.skills=skillsFor(S.cls);save();draw()}));
-const top=$('top');if(tab=='Story'&&top&&!m.querySelector('.hc-scene-grid')){const c=document.createElement('div');c.id='choices';c.append(...[...m.children].filter(x=>x!==top));m.appendChild(c);m.classList.add('split')}
+const top=$('top'),list=$('list');
+if(tab=='Story'&&top&&Array.isArray(draft.scene)){
+ const dialogue=String(draft.scene[0]||'');
+ if(dialogue&&!top.textContent.includes(dialogue)){const p=document.createElement('p');p.className='hc-scene-dialogue';p.textContent=dialogue;top.appendChild(p)}
+ const options=Array.isArray(draft.scene[1])?draft.scene[1]:[];
+ if(list)options.forEach(choice=>{const label=String(choice&&choice[0]||'').trim();if(!label||[...list.querySelectorAll('button')].some(b=>b.textContent.trim()===label))return;const b=document.createElement('button');b.type='button';b.textContent=label;if(typeof choice[1]==='function')b.onclick=choice[1];list.appendChild(b)});
+}
+if(tab=='Story'&&top&&!m.querySelector('.hc-scene-grid')){const c=document.createElement('div');c.id='choices';c.append(...[...m.children].filter(x=>x!==top));m.appendChild(c);m.classList.add('split')}
 findRolls()}};
 draw();
 })();
