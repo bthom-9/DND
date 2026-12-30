@@ -91,7 +91,7 @@ if(S){const info=document.createElement('div');info.innerHTML=`<h3>${esc(S.name)
 [...$('n').children,...($('sheet')?.children||[])].filter(b=>b.textContent!='More').forEach(b=>button(b.textContent,()=>{open(false);b.click();$('m').scrollTop=0},side));
 button('Print character sheet / PDF',printSheet,side);button(`Tap-to-roll dice: ${pref('hc_dice')=='off'?'off':'on'}`,()=>{setPref('hc_dice',pref('hc_dice')=='off'?'on':'off');draw()},side);
 if(tab=='Hero')m.appendChild(details(S.cls,()=>{S.sheet=sheetData(S.cls);S.skills=skillsFor(S.cls);save();draw()}));
-const top=$('top');if(tab=='Story'&&top){const c=document.createElement('div');c.id='choices';c.append(...[...m.children].filter(x=>x!==top));m.appendChild(c);m.classList.add('split')}
+const top=$('top');if(tab=='Story'&&top&&!m.querySelector('.hc-scene-grid')){const c=document.createElement('div');c.id='choices';c.append(...[...m.children].filter(x=>x!==top));m.appendChild(c);m.classList.add('split')}
 findRolls()}};
 draw();
 })();
