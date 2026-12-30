@@ -5,6 +5,16 @@ from playwright.sync_api import sync_playwright
 URL = (Path(__file__).resolve().parent.parent / "hollow-crown2.html").as_uri()
 
 
+def dismiss_dialogue(page):
+    for _ in range(6):
+        if not page.locator("[data-hc-mode='dialogue']").count():
+            return
+        choices = page.locator("#list button")
+        if not choices.count():
+            return
+        choices.last.click()
+
+
 def verify_viewport(browser, width, height):
     errors = []
     page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1)
