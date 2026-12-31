@@ -993,7 +993,7 @@ test("Tactician archetypes enter phase two once and retain the phase combat bonu
 
 test("Coward archetypes flee at critical health without awarding a kill",()=>{
   const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
-  c.order=c.order.filter(a=>a.id!=="enemy:1");delete c.actorResources["enemy:1"];delete m.units["enemy:1"];
+  c.order=c.order.filter(a=>a.id!=="enemy:1");delete c.actorResources["enemy:1"];delete m.units["enemy:1"];s.fight.enemies=s.fight.enemies.filter(e=>e.id!=="enemy:1");
   s.fight.enemies[0].hp=4;r.rules.selectTarget(s,"enemy:0");
   r.HC.combat={evaluateAI:enc=>enc.hp/enc.maxHp<=0.25?{action:"flee"}:{action:"attack"}};
   assert.strictEqual(r.rules.endPlayerTurn(s),true);
@@ -1005,7 +1005,7 @@ test("Coward archetypes flee at critical health without awarding a kill",()=>{
 
 test("Raider offers terms, rejection spends its turn, and later turns resume combat",()=>{
   const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
-  c.order=c.order.filter(a=>a.id!=="enemy:1");delete c.actorResources["enemy:1"];delete m.units["enemy:1"];
+  c.order=c.order.filter(a=>a.id!=="enemy:1");delete c.actorResources["enemy:1"];delete m.units["enemy:1"];s.fight.enemies=s.fight.enemies.filter(e=>e.id!=="enemy:1");
   m.units.hero.x=1;m.units.hero.y=4;m.units["enemy:0"].x=4;m.units["enemy:0"].y=4;
   s.fight.enemies[0].hp=8;r.rules.selectTarget(s,"enemy:0");
   r.HC.combat={evaluateAI:enc=>enc.hp/enc.maxHp<=0.4?{action:"offer_terms",text:"The bandit offers to talk terms."}:{action:"attack"}};
@@ -1024,7 +1024,7 @@ test("Raider offers terms, rejection spends its turn, and later turns resume com
 
 test("Accepting raider terms removes the enemy without XP or a victory reward",()=>{
   const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
-  c.order=c.order.filter(a=>a.id!=="enemy:1");delete c.actorResources["enemy:1"];delete m.units["enemy:1"];
+  c.order=c.order.filter(a=>a.id!=="enemy:1");delete c.actorResources["enemy:1"];delete m.units["enemy:1"];s.fight.enemies=s.fight.enemies.filter(e=>e.id!=="enemy:1");
   s.fight.enemies[0].hp=8;r.rules.selectTarget(s,"enemy:0");
   r.HC.combat={evaluateAI:()=>({action:"offer_terms",text:"The bandit yields."})};
   assert.strictEqual(r.rules.endPlayerTurn(s),true);
