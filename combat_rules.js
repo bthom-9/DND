@@ -17,6 +17,9 @@
     "Lightning Bolt":1, "Call Lightning":1, "Spirit Guardians":4
   };
   const CONCENTRATION_SPELLS = new Set(["Shield of Faith", "Moonbeam", "Call Lightning", "Spirit Guardians", "Vampiric Touch"]);
+  // These instantaneous spells affect every living foe in the encounter.
+  // Spatial placement is not yet represented by the current combat model.
+  const AREA_SAVE_SPELLS = new Set(["Shatter", "Fireball", "Lightning Bolt"]);
   const mod = n => Math.floor(((Number(n) || 10) - 10) / 2);
 
   function attach(HC, env) {
@@ -545,11 +548,24 @@
         } else say(name+" misses.");
       } else if (kind==="save") {
         const abilityIndex=Object.prototype.hasOwnProperty.call(SAVE_ABILITIES,name)?SAVE_ABILITIES[name]:1;
-        const saveMod=F.saveMods && Number(F.saveMods[abilityIndex]) || 0;
         const dc=8+(typeof env.prof==="function"?env.prof():2)+castingMod;
-        const natural=roll20(), total=natural+saveMod, full=rollDamage(dice,sides)+bonus;
-        const amount=total>=dc?Math.floor(full/2):full;
-        F.hp=Math.max(0,F.hp-amount); say(name+": "+amount+" damage"+(amount<full?" after a successful save.":"."));
+        const area=AREA_SAVE_SPELLS.has(name);
+        const targets=area?enemyList(s).filter(e=>!e.defeated&&Number(e.hp)>0):[selectEnemy(s,F.targetEnemyId)].filter(Boolean);
+        const full=rollDamage(dice,sides)+bonus;
+        const originalTarget=F.targetEnemyId;
+        targets.forEach(target=>{
+          if(!s.fight)return;
+          const natural=roll20(),saveMod=target.saveMods&&Number(target.saveMods[abilityIndex])||0;
+          const total=natural+saveMod,success=total>=dc,amount=success?Math.floor(full/2):full;
+          selectEnemy(s,target.id);s.fight.hp=Math.max(0,Number(s.fight.hp)-amount);syncTarget(s);
+          emit("combat:spell_target_resolved",{spell:name,target:target.id,saveAbility:abilityIndex,natural,total,dc,success,damage:amount,area});
+          say(name+" hits "+target.n+": "+amount+" damage"+(success?" after a successful save.":"."));
+          finishDefeated(s);
+        });
+        if(s.fight){
+          const stillSelected=enemyList(s).find(e=>e.id===originalTarget&&!e.defeated&&Number(e.hp)>0);
+          if(stillSelected)selectEnemy(s,originalTarget);
+        }
       }
       if(CONCENTRATION_SPELLS.has(name))startConcentration(s,name);
       emit("combat:spell_cast",{name:name,level:level,slotLevel:slot,kind:kind});
