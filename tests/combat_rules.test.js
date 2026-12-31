@@ -1085,4 +1085,42 @@ test("Departed party slots do not shift active companion combatant IDs",()=>{
   assert.strictEqual(m.units["companion:0"],undefined);
 });
 
+
+test("Goblin ranged archetype fires from bow range without closing to melee",()=>{
+  const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
+  s.fight.enemies=s.fight.enemies.slice(0,1);c.order=c.order.filter(a=>a.id==="hero"||a.id==="enemy:0");c.turnIndex=0;c.currentActor="hero";
+  m.units.hero.x=1;m.units.hero.y=4;m.units["enemy:0"].x=8;m.units["enemy:0"].y=4;
+  const before={x:m.units["enemy:0"].x,y:m.units["enemy:0"].y};
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  const attack=r.events.find(e=>e.name==="combat:enemy_attack");
+  assert.ok(attack);
+  assert.strictEqual(attack.payload.attackType,"ranged");
+  assert.strictEqual(attack.payload.weapon,"shortbow");
+  assert.strictEqual(attack.payload.range,80);
+  assert.strictEqual(attack.payload.distance,35);
+  assert.deepStrictEqual({x:m.units["enemy:0"].x,y:m.units["enemy:0"].y},before);
+});
+
+test("Ranged archetype switches to melee when its target is within five feet",()=>{
+  const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
+  s.fight.enemies=s.fight.enemies.slice(0,1);c.order=c.order.filter(a=>a.id==="hero"||a.id==="enemy:0");c.turnIndex=0;c.currentActor="hero";
+  m.units.hero.x=1;m.units.hero.y=4;m.units["enemy:0"].x=2;m.units["enemy:0"].y=4;
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  const attack=r.events.find(e=>e.name==="combat:enemy_attack");
+  assert.ok(attack);
+  assert.strictEqual(attack.payload.attackType,"melee");
+  assert.strictEqual(attack.payload.distance,5);
+});
+
+test("Ranged enemy cannot shoot through a wall",()=>{
+  const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
+  s.fight.enemies=s.fight.enemies.slice(0,1);c.order=c.order.filter(a=>a.id==="hero"||a.id==="enemy:0");c.turnIndex=0;c.currentActor="hero";
+  m.units.hero.x=1;m.units.hero.y=4;m.units["enemy:0"].x=8;m.units["enemy:0"].y=4;
+  m.walls.push({x:4,y:4});
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  assert.strictEqual(r.events.some(e=>e.name==="combat:enemy_attack"),false);
+  const move=r.events.find(e=>e.name==="combat:enemy_tactical_move");
+  assert.ok(move);assert.strictEqual(move.payload.visible,false);
+});
+
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");
