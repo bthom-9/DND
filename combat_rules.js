@@ -635,7 +635,9 @@
       if(!c)return typeof legacyEnemy==="function"?legacyEnemy():undefined;
       const actor=c.order[c.turnIndex],target=selectEnemy(s,actor&&actor.id&&actor.id.indexOf("enemy:")===0?actor.id:c.targetEnemyId);
       if(!target)return;
-      const actorId=actor&&actor.id||"enemy:0",combatTarget=chooseEnemyTarget(s,actorId);
+      const actorId=actor&&actor.id||"enemy:0";
+      if(isIncapacitated(s,actorId)){emit("combat:enemy_turn_skipped",{actor:actorId,reason:"incapacitated"});tickConditions(s,actorId);return;}
+      const combatTarget=chooseEnemyTarget(s,actorId);
       if(!combatTarget)return;
       const queued=c.reactionQueued,boost=queued==="shield"?5:(queued==="brace"?2:0);
       const grappledAtTurnStart=!!(c.conditions[actorId]&&c.conditions[actorId].grappled||c.conditions.enemy&&c.conditions.enemy.grappled);
