@@ -606,6 +606,9 @@
     if (typeof legacyHit==="function") env.hit=function(die,bonus,label) {
       const s=env.S,c=active(s);
       if (!c || !s.fight) return legacyHit.apply(this,arguments);
+      const text=String(label||"").toLowerCase(),ranged=/ranged|bow|crossbow|sling|javelin|thrown/.test(text),range=ranged?60:5;
+      const target=c.targetEnemyId||s.fight.targetEnemyId,spatial=targetCheck(s,target,range,"hero");
+      if(!spatial.ok){say(spatial.reason+" Weapon reach: "+range+" feet.");emit("combat:attack_rejected",{actor:"hero",target,range,distance:spatial.distance,reason:spatial.reason});return false;}
       const hidden=!!(c.conditions.hero && c.conditions.hero.hidden);
       const helped=!!c.helpAdvantage;
       const proneTarget=!!(c.conditions.enemy && c.conditions.enemy.prone);
