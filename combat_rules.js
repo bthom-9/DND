@@ -536,7 +536,7 @@
       });
       if (/^hide\b/.test(q)) return action("hide",()=>{
         const stealth=roll20()+playerSkillBonus(s,"Stealth")+(typeof env.gear==="function"?Number(env.gear("chk"))||0:0);
-        const passive=FOE_PASSIVE_PERCEPTION[F.key]||10;
+        const passive=FOE_PASSIVE_PERCEPTION[s.fight.key]||10;
         const success=stealth>=passive;
         emit("combat:hide_check",{roll:stealth,passivePerception:passive,success});
         if(success) {
