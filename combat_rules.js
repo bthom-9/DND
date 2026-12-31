@@ -476,15 +476,16 @@
     function enemyOpportunityAttack(s,enemyId) {
       const c=active(s),enemy=enemyList(s).find(e=>e.id===enemyId&&!e.defeated&&Number(e.hp)>0),resource=c&&c.actorResources&&c.actorResources[enemyId];
       if(!c||!enemy||!resource||resource.reaction!==true)return false;
-      const conditions=c.conditions&&c.conditions[enemyId]||{};
-      if(["incapacitated","paralyzed","petrified","stunned","unconscious"].some(k=>conditions[k]))return false;
+      if(isIncapacitated(s,enemyId))return false;
       resource.reaction=false;
       const foe=data.FOES&&data.FOES[enemy.key],bonus=foe?Number(foe[3])||0:Number(enemy.atk)||0;
-      const first=roll20(),disadvantage=!!(c.conditions.hero&&c.conditions.hero.prone)||!!c.dodgeDisadvantage,second=disadvantage?roll20():first,natural=disadvantage?Math.min(first,second):first;
+      const mode=conditionAttackMode(s,enemyId,"hero",{distance:5,ranged:false,disadvantage:!!c.dodgeDisadvantage});
+      const first=roll20(),second=mode.advantage||mode.disadvantage?roll20():first,natural=mode.advantage?Math.max(first,second):mode.disadvantage?Math.min(first,second):first;
+      c.dodgeDisadvantage=false;
       const heroAC=typeof env.ac==="function"?(Number(env.ac())||10):10,hit=natural===20||(natural!==1&&natural+bonus>=heroAC);
       let damage=0;
-      if(hit){const dice=Math.max(1,foe?Number(foe[4])||1:Number(enemy.damageDice)||1)*(natural===20?2:1),sides=Math.max(2,foe?Number(foe[5])||6:Number(enemy.damageSides)||6),extra=foe?Number(foe[6])||0:Number(enemy.damageBonus)||0;damage=(typeof env.roll==="function"?env.roll(dice,sides):dice)+extra;if(s.rage)damage=Math.floor(damage/2);takeDamage(s,damage,"opportunity:"+enemy.key);if(Number(s.hp)<=0&&typeof env.dying==="function")env.dying();}
-      emit("combat:enemy_opportunity_attack",{actor:enemyId,rolls:disadvantage?[first,second]:[first],disadvantage,attackBonus:bonus,heroAC,hit,damage});
+      if(hit){const dice=Math.max(1,foe?Number(foe[4])||1:Number(enemy.damageDice)||1)*(natural===20||mode.critical?2:1),sides=Math.max(2,foe?Number(foe[5])||6:Number(enemy.damageSides)||6),extra=foe?Number(foe[6])||0:Number(enemy.damageBonus)||0;damage=(typeof env.roll==="function"?env.roll(dice,sides):dice)+extra;if(s.rage)damage=Math.floor(damage/2);takeDamage(s,damage,"opportunity:"+enemy.key);if(Number(s.hp)<=0&&typeof env.dying==="function")env.dying();}
+      emit("combat:enemy_opportunity_attack",{actor:enemyId,rolls:mode.advantage||mode.disadvantage?[first,second]:[first],advantage:mode.advantage,disadvantage:mode.disadvantage,critical:mode.critical,attackBonus:bonus,heroAC,hit,damage});
       say(enemy.n+(hit?" strikes you as you retreat for "+damage+" damage.":" misses its opportunity attack."));
       return {hit,damage};
     }
