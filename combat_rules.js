@@ -600,6 +600,7 @@
       HC.tactics.moveTo=function(s,x,y,actorId){
         const c=active(s),actor=actorId||"hero";
         if(c&&c.pendingOpportunityAttack)return {ok:false,reason:"Resolve the pending opportunity attack first."};
+        if(c&&(isIncapacitated(s,actor)||isMovementBlocked(s,actor)))return {ok:false,reason:isIncapacitated(s,actor)?"This combatant is incapacitated and cannot move.":"This combatant's movement is restricted by a condition."};
         const mover=HC.tactics.unit(s,actor),before=mover?{x:mover.x,y:mover.y}:null;
         const threatened=actor.indexOf("enemy:")===0&&mover&&HC.tactics.unit(s,"hero")&&HC.tactics.distance(s,"hero",actor)<=5;
         const heroThreats=actor==="hero"&&mover?c.order.filter(a=>a.id.indexOf("enemy:")===0&&HC.tactics.unit(s,a.id)&&HC.tactics.distance(s,a.id,"hero")<=5).map(a=>a.id):[];
