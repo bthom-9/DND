@@ -498,6 +498,16 @@
       start,current:active,canUse,consume,useReaction,disengage,dash,resolveOpportunityAttack,move,interact,applyCondition,removeCondition,tickConditions,endTurn,
       startConcentration,endConcentration,checkConcentration,takeDamage,takeCompanionDamage,restoreCompanions,useHealingPotion,
       selectTarget(s,id){const e=selectEnemy(s,id);if(!e)return false;emit("combat:target_selected",{target:e.id,name:e.n});return e;},
+      castHealingSpell(s,name,targetId){
+        const c=active(s),sp=data.SP&&data.SP[name];
+        if(!c||!sp||sp[1]!=="heal"||Number(s.hp)<=0)return false;
+        const previous=c.healingTargetId;c.healingTargetId=targetId||"hero";
+        let result=false;
+        try{result=typeof env.cast==="function"?env.cast(name):false;}
+        finally{if(previous===undefined)delete c.healingTargetId;else c.healingTargetId=previous;}
+        if(result){if(typeof env.save==="function")env.save();if(typeof env.draw==="function")env.draw();}
+        return result;
+      },
       resolveEnemyOffer(s,accept){
         const c=active(s),offer=c&&c.pendingEnemyOffer;
         if(!c||!offer)return {ok:false,reason:"There is no enemy offer to resolve."};
@@ -843,7 +853,8 @@
       if (!known) { say("That spell is not known to this character."); return false; }
       const spatial=spellTargetCheck(s,name);
       if(!spatial.ok){say(spatial.reason+" "+name+" has a range of "+spatial.range+" feet.");emit("combat:spell_rejected",{name,reason:spatial.reason,range:spatial.range,distance:spatial.distance});return false;}
-      if (!spellActionReserved && !canUse(s,"action")) { say("Your action has already been used this turn."); return false; }
+      const spellResource=BONUS_ACTIONS.has(name)?"bonusAction":"action";
+      if (!spellActionReserved && !canUse(s,spellResource)) { say(spellResource==="action"?"Your action has already been used this turn.":"Your bonus action has already been used this turn."); return false; }
       const level=sp[0],kind=sp[1],base=sp[2],sides=sp[3]||0;
       const c=active(s);
       if (level>0 && (c.bonusActionSpellCast || (BONUS_ACTIONS.has(name) && c.leveledSpellCast))) {
@@ -857,7 +868,7 @@
         if (!slot) { say("No spell slot of the required level remains."); return false; }
       }
       // Validate all spell prerequisites before spending the action or slot.
-      if (!spellActionReserved && !consume(s,"action")) return false;
+      if (!spellActionReserved && !consume(s,spellResource)) return false;
       if (level>0) { s.used[slot-1]=(s.used[slot-1]||0)+1; c.leveledSpellCast=true; }
       if (BONUS_ACTIONS.has(name)) c.bonusActionSpellCast=true;
       const ability=data.C && data.C[s.cls] ? data.C[s.cls][7] : 5;
@@ -868,10 +879,21 @@
       const rollDamage=(n,d)=>typeof env.roll==="function"?env.roll(n,d):Array.from({length:n},()=>Math.floor(Math.random()*d)+1).reduce((a,b)=>a+b,0);
       const bonus=typeof env.gear==="function"?env.gear("spell"):0;
       if (kind==="heal") {
-        const amount=Math.max(0,rollDamage(dice,sides)+castingMod);
-        s.hp=Math.min(Number(s.max)||amount,(Number(s.hp)||0)+amount);
-        if (s.hp>0) s.deathSaves=null;
-        say(name+" restores "+amount+" HP.");
+        const amount=Math.max(0,rollDamage(dice,sides)+castingMod),healingTarget=c.healingTargetId||"hero";
+        if(healingTarget==="hero"){
+          const before=Number(s.hp)||0;s.hp=Math.min(Number(s.max)||amount,before+amount);
+          if(s.hp>0)s.deathSaves=null;
+          emit("combat:healing_spell_target_resolved",{spell:name,target:"hero",amount:Math.max(0,s.hp-before),hp:s.hp,maxHp:s.max});
+          say(name+" restores "+Math.max(0,s.hp-before)+" HP to you.");
+        }else{
+          const idx=Number(String(healingTarget).split(":")[1]),member=s.party&&s.party[idx];
+          if(!member)return false;
+          ensureCompanionVitals(s,member);
+          const before=Number(member.hp)||0;member.hp=Math.min(Number(member.maxHp)||amount,before+amount);member.combatStatus="active";
+          const unit=c.tacticalMap&&c.tacticalMap.units&&c.tacticalMap.units[healingTarget];if(unit)unit.kind="companion";
+          emit("combat:healing_spell_target_resolved",{spell:name,target:healingTarget,amount:Math.max(0,member.hp-before),hp:member.hp,maxHp:member.maxHp});
+          say(name+" restores "+Math.max(0,member.hp-before)+" HP to "+member.name+".");
+        }
       } else if (kind==="buff") {
         s.buff=(Number(s.buff)||0)+2; say(name+" grants +2 AC.");
       } else if (kind==="auto") {
