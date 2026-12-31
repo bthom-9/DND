@@ -140,15 +140,17 @@ function makeDodgeRuntime(rolls, useSurfaceFoe) {
     fight: { key: "test-foe", n: "Test Foe", hp: 50, atk: 4, damageDice: 1, damageSides: 6 }
   };
   const data = useSurfaceFoe ? { FOES: { "test-foe": ["Test Foe",50,12,4,1,6,2,50] } } : {};
+  const rollQueue = [];
   const env = {
     document: {}, S: state, HC_COMBAT_DATA: data,
-    d: () => rolls.shift() ?? 10, ac: () => 10,
+    d: () => rollQueue.shift() ?? 10, ac: () => 10,
     roll: () => 5, say: () => {}, save: () => {}, draw: () => {},
     enemy: () => { throw new Error("legacy enemy resolver should not be called"); }
   };
   const emitted = [];
   const localRules = attachCombatRules({bus:{emit:(name,payload)=>emitted.push({name,payload})}}, env);
   localRules.beginEncounter(state, {enemyKey:"test-foe",enemyDex:-20,roll:()=>20});
+  rollQueue.push(...rolls);
   return {state,env,rules:localRules,emitted};
 }
 
