@@ -88,6 +88,19 @@ test("Combat ends only after every enemy is defeated",()=>{
   assert.strictEqual(s.fight,null);
 });
 
+test("Multi-enemy encounters preserve surface and dungeon location context",()=>{
+  for(const underground of [false,true]){
+    const s=makeState("Emberford",underground);
+    s.fight.enemies=[
+      {id:"enemy:0",key:"wolf",n:"Wolf",hp:12,max:12},
+      {id:"enemy:1",key:"goblin",n:"Goblin",hp:7,max:7}
+    ];
+    const c=rules.start(s,{roll:()=>20});
+    assert.strictEqual(c.location.type,underground?"dungeon":"surface");
+    assert.strictEqual(c.order.filter(x=>x.id.startsWith("enemy:")).length,2);
+  }
+});
+
 test("Every surviving enemy gets one turn in initiative order",()=>{
   const s=makeState("Emberford",false);
   s.fight.enemies=[
