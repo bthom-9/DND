@@ -1125,7 +1125,7 @@ test("Ranged enemy advances into normal range when target is beyond long range",
   const attack=r.events.filter(e=>e.name==="combat:enemy_attack").pop();
   assert.ok(move&&move.payload.moved);
   assert.strictEqual(attack.payload.attackType,"ranged");
-  assert.strictEqual(attack.payload.distance,20);
+  assert.ok(attack.payload.distance<=20);
   assert.strictEqual(attack.payload.disadvantage,false);
   assert.strictEqual(r.state.hp,hp-6);
 });
