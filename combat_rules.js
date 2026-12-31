@@ -31,25 +31,72 @@
     const state = () => env.S || null;
     const active = s => s && s.fight && s.fight.combat ? s.fight.combat : null;
     const dex = s => mod(s && s.st && s.st[1]);
-    function resetResources(c) {
-      c.resources = { action:true, bonusAction:true, reaction:true, movement:30, objectInteraction:true };
-      c.reactionQueued = null;
-      c.leveledSpellCast = false;
-      c.bonusActionSpellCast = false;
-      c.turnNumber = (c.turnNumber || 0) + 1;
+    function resetResources(c,actor) {
+      actor=actor||c.currentActor||"hero";const r={action:true,bonusAction:true,reaction:true,movement:30,objectInteraction:true};
+      c.actorResources=c.actorResources||{};c.actorResources[actor]=r;c.resources=r;
+      if(actor==="hero"){c.reactionQueued=null;c.leveledSpellCast=false;c.bonusActionSpellCast=false;}
+      c.turnNumber=(c.turnNumber||0)+1;return r;
+    }
+    function companionActors(s,opts) {
+      return (Array.isArray(s.party)?s.party:[]).filter(p=>p&&p.name&&p.status!=="departed"&&p.active!==false)
+        .map((p,i)=>({id:"companion:"+i,name:p.name,companionName:p.name,companionIndex:i,
+          initiative:roll20(opts.roll)+(Number.isFinite(p.dexterity)?mod(p.dexterity):1),
+          dexterity:Number.isFinite(p.dexterity)?mod(p.dexterity):1}));
+    }
+    function finishDefeated(s) {
+      if(!s||!s.fight||Number(s.fight.hp)>0)return false;
+      const F=s.fight,win=F.win,key=F.key,name=F.n;
+      if(typeof win==="string"&&win.startsWith("delve:")&&HC.combat&&typeof HC.combat.resolveVictory==="function")HC.combat.resolveVictory(name+" falls.");
+      else {s.fight=null;say(name+" falls.");const foe=data.FOES&&data.FOES[key];
+        if(foe&&typeof env.xp==="function")env.xp(foe[7]);if(typeof env.roll==="function")s.gold=(Number(s.gold)||0)+env.roll(3,6);
+        if(typeof env.note==="function")env.note("Defeated "+name+".");if(typeof env.d==="function"&&env.d(100)>97&&typeof env.loot==="function")env.loot();
+        if(typeof env.after==="function")env.after(win);}
+      return true;
+    }
+    function companionAttack(s,actor) {
+      const c=active(s),F=s&&s.fight,member=s&&s.party&&s.party[actor.companionIndex],r=c&&c.actorResources&&c.actorResources[actor.id];
+      if(!c||!F||!member||Number(F.hp)<=0||!r||!r.action)return false;r.action=false;
+      if(actor.companionName==="Brannoc"&&Number(s.hp)<(Number(s.max)||1)/2) {
+        const amount=(typeof env.d==="function"?env.d(8):5)+2;s.hp=Math.min(Number(s.max)||s.hp,s.hp+amount);
+        say(actor.name+" restores "+amount+" HP.");emit("combat:companion_action",{actor:actor.id,action:"heal",amount});return true;
+      }
+      const helped=!!(c.helpAdvantageFor&&c.helpAdvantageFor[actor.id]),prone=!!(c.conditions.enemy&&c.conditions.enemy.prone),adv=helped||prone;
+      const a=roll20(),b=adv?roll20():a,natural=Math.max(a,b),bonus=Number(member.attackBonus)||3;
+      const ac=Number(F.ac)||(data.FOES&&data.FOES[F.key]?Number(data.FOES[F.key][2]):10);
+      const hit=natural===20||(natural!==1&&natural+bonus>=ac),dice=Math.max(1,Number(member.damageDice)||1),sides=Math.max(2,Number(member.damageSides)||6);
+      const damage=hit?((typeof env.roll==="function"?env.roll(dice*(natural===20?2:1),sides):dice)+(Number(member.damageBonus)||3)):0;
+      if(hit)F.hp=Math.max(0,Number(F.hp)-damage);if(helped)delete c.helpAdvantageFor[actor.id];
+      say(actor.name+(hit?" hits "+F.n+" for "+damage+" damage.":" misses "+F.n+"."));
+      emit("combat:companion_attack",{actor:actor.id,target:"enemy",rolls:adv?[a,b]:[a],advantage:adv,source:helped?"help":(prone?"prone_target":null),hit,damage});
+      finishDefeated(s);return true;
+    }
+    function advanceActor(c) {
+      c.turnIndex=(Number(c.turnIndex)||0)+1;if(c.turnIndex>=c.order.length){c.turnIndex=0;c.round++;}
+      c.currentActor=c.order[c.turnIndex].id;resetResources(c,c.currentActor);return c.currentActor;
+    }
+    function runNonHeroActors(s,enemyTurn) {
+      const c=active(s);let guard=0;
+      while(c&&s.fight&&c.currentActor!=="hero"&&guard++<c.order.length+1) {
+        const actor=c.order[c.turnIndex];if(actor.id.indexOf("companion:")===0)companionAttack(s,actor);
+        else if(actor.id==="enemy"&&typeof enemyTurn==="function")enemyTurn(c);
+        if(!s.fight)return true;advanceActor(c);
+      }
+      if(s.fight&&c.currentActor==="hero"){tickConditions(s,"hero");s.fight.round=c.round;emit("combat:turn_started",{actor:"hero",round:c.round,resources:Object.assign({},c.resources)});}
+      return true;
     }
     function start(s, opts) {
       if (!s || !s.fight) return null;
       opts = opts || {};
       const key = opts.enemyKey || s.fight.key || "enemy";
       const edex = Number.isFinite(opts.enemyDex) ? opts.enemyDex : (ENEMY_DEX[key] || 0);
-      const order = [
-        {id:"hero",name:s.name || "You",initiative:roll20(opts.roll)+dex(s),dexterity:dex(s)},
-        {id:"enemy",name:s.fight.n || key,initiative:roll20(opts.roll)+edex,dexterity:edex}
-      ].sort((a,b) => b.initiative-a.initiative || b.dexterity-a.dexterity || (a.id==="hero" ? -1 : 1));
+      const order=[
+        {id:"hero",name:s.name||"You",initiative:roll20(opts.roll)+dex(s),dexterity:dex(s)},
+        ...companionActors(s,opts),
+        {id:"enemy",name:s.fight.n||key,initiative:roll20(opts.roll)+edex,dexterity:edex}
+      ].sort((a,b)=>b.initiative-a.initiative||b.dexterity-a.dexterity||(a.id==="hero"?-1:(a.id==="enemy"?1:-1)));
       const c = {
-        version:1, round:1, turnNumber:0, order:order, currentActor:order[0].id,
-        resources:null, reactionQueued:null,
+        version:2,round:1,turnNumber:0,order:order,turnIndex:0,currentActor:order[0].id,
+        resources:null,actorResources:{},helpAdvantageFor:{},reactionQueued:null,
         location:(function(){
           const underground=!!(s.core && s.core.delve && s.core.delve.active);
           const detail=underground && HC.delve && HC.delve.currentLocationLabel ? HC.delve.currentLocationLabel(s) : null;
@@ -62,8 +109,7 @@
         concentration:null, conditions:{hero:{},enemy:{}},
         startedAt:Number(s.time && s.time.elapsed) || 0
       };
-      resetResources(c);
-      s.fight.combat = c;
+      s.fight.combat=c;resetResources(c,c.currentActor);
       s.fight.round = 1;
       emit("combat:started",{key:s.fight.key,round:1,initiative:order.map(a=>({id:a.id,initiative:a.initiative})),location:Object.assign({},c.location)});
       return c;
@@ -116,20 +162,7 @@
       return expired;
     }
     function endTurn(s,enemyTurn) {
-      const c=active(s);
-      if (!c || c.currentActor!=="hero") return false;
-      const enemyFirst=c.order[0].id==="enemy";
-      if (enemyFirst) c.round++;
-      c.currentActor="enemy";
-      if (typeof enemyTurn==="function") enemyTurn(c);
-      if (!s.fight) return true;
-      if (!enemyFirst) c.round++;
-      s.fight.round=c.round;
-      c.currentActor="hero";
-      resetResources(c);
-      tickConditions(s,"hero");
-      emit("combat:turn_started",{actor:"hero",round:c.round,resources:Object.assign({},c.resources)});
-      return true;
+      const c=active(s);if(!c||c.currentActor!=="hero")return false;advanceActor(c);return runNonHeroActors(s,enemyTurn);
     }
     const FOE_ABILITIES = {
       goblin:{str:8,dex:14}, wolf:{str:12,dex:15}, skeleton:{str:10,dex:14},
@@ -172,33 +205,22 @@
         if (opts.enemyStats && data.FOES && opts.enemyKey) data.FOES[opts.enemyKey]=opts.enemyStats;
         const c=start(s,opts);
         if (!c) return null;
-        if (c.order[0].id==="enemy") {
-          executingEnemy=true;
-          try { if (typeof env.enemy==="function") env.enemy(); }
-          finally { executingEnemy=false; }
-          if (s.fight) {
-            c.currentActor="hero";
-            resetResources(c);
-            // If the opening enemy turn drops the hero, the first death save belongs
-            // to the hero's next turn, not immediately after the enemy attack.
-            c.deathSaveRolled=false;
-          }
-        } else {
-          c.currentActor="hero";
-        }
-        if (s.fight) {
-          s.fight.round=c.round;
-          emit("combat:turn_started",{actor:"hero",round:c.round,resources:Object.assign({},c.resources)});
-        }
+        if(c.currentActor!=="hero")runNonHeroActors(s,()=>{executingEnemy=true;try{if(typeof env.enemy==="function")env.enemy();}finally{executingEnemy=false;}});
+        if(s.fight&&c.currentActor==="hero"){c.deathSaveRolled=false;s.fight.round=c.round;emit("combat:turn_started",{actor:"hero",round:c.round,resources:Object.assign({},c.resources)});}
         if (typeof env.save==="function") env.save();
         if (typeof env.draw==="function") env.draw();
         return c;
       },
       beginHeroTurn(s) {
-        const c=active(s); if (!c) return false;
-        c.currentActor="hero"; resetResources(c); tickConditions(s,"hero");
-        emit("combat:turn_started",{actor:"hero",round:c.round,resources:Object.assign({},c.resources)});
-        return true;
+        const c=active(s);if(!c)return false;const i=c.order.findIndex(a=>a.id==="hero");if(i<0)return false;
+        c.turnIndex=i;c.currentActor="hero";resetResources(c,"hero");tickConditions(s,"hero");return true;
+      },
+      help(s,helperId,targetId) {
+        const c=active(s);if(!c||c.currentActor!==helperId||helperId===targetId)return false;
+        if(!c.order.some(a=>a.id===helperId)||!c.order.some(a=>a.id===targetId))return false;
+        const r=c.actorResources&&c.actorResources[helperId];if(!r||!r.action)return false;
+        r.action=false;c.helpAdvantageFor=c.helpAdvantageFor||{};c.helpAdvantageFor[targetId]=true;
+        emit("combat:help",{helper:helperId,target:targetId,round:c.round});return true;
       },
       attack(s,target,opts) {
         const c=active(s); if (!c || target!=="enemy") return {ok:false,reason:"Invalid target."};
@@ -546,10 +568,14 @@
       if (/^(dash|sprint)\b/.test(q)) return action("dash",()=>{c.resources.movement+=30;say("Dash: gain 30 additional feet of movement this turn.");});
       if (/^(disengage|withdraw)\b/.test(q)) return action("disengage",()=>{s.fight.disengaged=true;say("You Disengage; movement does not provoke opportunity attacks this turn.");});
       if (/^dodge\b/.test(q)) return action("dodge",()=>{c.dodgeDisadvantage=true;s.fight.dodging=true;say("You Dodge; incoming attacks have disadvantage until your next turn.");});
-      if (/^help\b/.test(q)) return action("help",()=>{
-        c.helpAdvantage=true;
-        say("You Help set up your next weapon attack. Roll with advantage.");
-      });
+      const helpMatch=q.match(/^help(?:\s+(.+))?$/);
+      if(helpMatch) {
+        const name=(helpMatch[1]||"").trim().toLowerCase(),target=c.order.find(a=>a.id.indexOf("companion:")===0&&a.name.toLowerCase()===name);
+        if(!target){say("Help requires a different active ally by name.");return false;}
+        if(!rules.help(s,"hero",target.id)){say("You cannot Help that ally now.");return false;}
+        say("You Help "+target.name+". Their next attack has advantage.");
+        if(typeof env.save==="function")env.save();if(typeof env.draw==="function")env.draw();return true;
+      }
       if (/^hide\b/.test(q)) return action("hide",()=>{
         const stealth=roll20()+playerSkillBonus(s,"Stealth")+(typeof env.gear==="function"?Number(env.gear("chk"))||0:0);
         const passive=FOE_PASSIVE_PERCEPTION[s.fight.key]||10;
@@ -609,7 +635,7 @@
     // Migrate saved fights created before the shared rules layer existed.
     if (env.S && env.S.fight && !active(env.S)) {
       const migrated=start(env.S,{enemyKey:env.S.fight.key});
-      if (migrated) { migrated.currentActor="hero"; migrated.deathSaveRolled=Number(env.S.hp)<=0 && !!env.S.deathSaves; env.S.fight.round=migrated.round; }
+      if(migrated){migrated.turnIndex=Math.max(0,migrated.order.findIndex(a=>a.id==="hero"));migrated.currentActor="hero";resetResources(migrated,"hero");migrated.deathSaveRolled=Number(env.S.hp)<=0&&!!env.S.deathSaves;env.S.fight.round=migrated.round;}
       if (typeof env.save==="function") env.save();
       if (typeof env.draw==="function") env.draw();
     }
