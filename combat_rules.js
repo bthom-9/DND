@@ -91,7 +91,7 @@
       const ac=Number(target.ac)||(data.FOES&&data.FOES[target.key]?Number(data.FOES[target.key][2]):10);
       const hit=natural===20||(natural!==1&&natural+bonus>=ac),dice=Math.max(1,Number(member.damageDice)||1),sides=Math.max(2,Number(member.damageSides)||6);
       const damage=hit?((typeof env.roll==="function"?env.roll(dice*(natural===20?2:1),sides):dice)+(Number(member.damageBonus)||3)):0;
-      if(hit){target.hp=Math.max(0,Number(target.hp)-damage);selectEnemy(s,target.id);}if(helped)delete c.helpAdvantageFor[actor.id];
+      if(hit){target.hp=Math.max(0,Number(target.hp)-damage);F.hp=target.hp;}if(helped)delete c.helpAdvantageFor[actor.id];
       say(actor.name+(hit?" hits "+target.n+" for "+damage+" damage.":" misses "+target.n+"."));
       emit("combat:companion_attack",{actor:actor.id,target:target.id,rolls:adv?[a,b]:[a],advantage:adv,source:helped?"help":(prone?"prone_target":null),hit,damage});
       finishDefeated(s);return true;
@@ -298,7 +298,7 @@
         const e=selectEnemy(s,target==="enemy"?c.targetEnemyId:target);if(!e)return {ok:false,reason:"Target is defeated."};
         opts=opts||{};const natural=roll20(opts.roll),total=natural+(Number(opts.attackBonus)||0),ac=Number(opts.ac)||Number(e.ac)||10;
         const hit=natural===20||(natural!==1&&total>=ac),damage=hit?Math.max(0,Number(opts.damage)||0):0;
-        if(hit){e.hp=Math.max(0,e.hp-damage);selectEnemy(s,e.id);finishDefeated(s);}
+        if(hit){e.hp=Math.max(0,e.hp-damage);s.fight.hp=e.hp;finishDefeated(s);}
         return {ok:true,target:e.id,natural,total,hit,critical:natural===20,damage};
       },
       savingThrow(s,index,dc,opts) {
