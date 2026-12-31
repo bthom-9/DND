@@ -972,36 +972,46 @@
     if (typeof legacyHit==="function") env.hit=function(die,bonus,label) {
       const s=env.S,c=active(s);
       if (!c || !s.fight) return legacyHit.apply(this,arguments);
+      if(isIncapacitated(s,"hero")){say("You cannot attack while incapacitated.");emit("combat:attack_rejected",{actor:"hero",reason:"incapacitated"});return false;}
       const text=String(label||"").toLowerCase(),ranged=/ranged|bow|crossbow|sling|javelin|thrown/.test(text),range=ranged?60:5;
       const target=c.targetEnemyId||s.fight.targetEnemyId,spatial=targetCheck(s,target,range,"hero");
       if(!spatial.ok){say(spatial.reason+" Weapon reach: "+range+" feet.");emit("combat:attack_rejected",{actor:"hero",target,range,distance:spatial.distance,reason:spatial.reason});return false;}
-      const hidden=!!(c.conditions.hero && c.conditions.hero.hidden);
-      const helped=!!c.helpAdvantage;
-      const proneTarget=!!(c.conditions.enemy && c.conditions.enemy.prone);
-      const advantage=hidden||helped||proneTarget,coverBonus=spatial.cover==="three-quarters"?5:spatial.cover==="half"?2:0,originalAC=env.ac;
+      const hidden=!!(c.conditions.hero&&c.conditions.hero.hidden),helped=!!c.helpAdvantage;
+      const mode=conditionAttackMode(s,"hero",target,{ranged,distance:spatial.distance,advantage:hidden||helped});
+      const coverBonus=spatial.cover==="three-quarters"?5:spatial.cover==="half"?2:0,originalAC=env.ac,originalD=env.d,originalRoll=env.roll;
       const runLegacyHit=()=>{
         if(coverBonus&&typeof originalAC==="function")env.ac=function(){return (Number(originalAC.apply(this,arguments))||10)+coverBonus;};
         try{return legacyHit.apply(this,arguments);}finally{if(typeof originalAC==="function")env.ac=originalAC;}
       };
-      if (!advantage) return runLegacyHit();
-      if (helped) c.helpAdvantage=false;
-      if (hidden) removeCondition(s,"hero","hidden");
-      const originalD=env.d;
-      let first=true;
-      env.d=function(sides) {
-        if (first && Number(sides)===20) {
+      if(helped)c.helpAdvantage=false;
+      if(hidden)removeCondition(s,"hero","hidden");
+      if(!mode.advantage&&!mode.disadvantage&&!mode.critical)return runLegacyHit();
+      let attackNatural=null,first=true;
+      env.d=function(sides){
+        if(first&&Number(sides)===20){
           first=false;
-          const a=typeof originalD==="function"?originalD(20):roll20();
-          const b=typeof originalD==="function"?originalD(20):roll20();
-          return Math.max(a,b);
+          if(mode.critical){const n=typeof originalD==="function"?originalD(20):roll20();attackNatural=n;return n;}
+          if(mode.advantage||mode.disadvantage){
+            const a=typeof originalD==="function"?originalD(20):roll20(),b=typeof originalD==="function"?originalD(20):roll20();
+            attackNatural=mode.advantage?Math.max(a,b):Math.min(a,b);return attackNatural;
+          }
         }
         return typeof originalD==="function"?originalD(sides):Math.floor(Math.random()*sides)+1;
       };
-      try {
-        const source=hidden?"hide":(helped?"help":"prone_target");
-        emit("combat:advantage_used",{source,attack:"weapon"});
+      let criticalDamagePending=!!mode.critical;
+      if(typeof originalRoll==="function")env.roll=function(count,sides){
+        const dice=Math.max(1,Number(count)||1),rolledCount=criticalDamagePending&&attackNatural!==20?dice*2:dice;
+        criticalDamagePending=false;return originalRoll(rolledCount,sides);
+      };
+      try{
+        if(mode.advantage)emit("combat:advantage_used",{source:hidden?"hide":(helped?"help":"condition"),attack:"weapon"});
+        if(mode.disadvantage)emit("combat:disadvantage_applied",{source:"condition",attack:"weapon"});
+        if(mode.critical)emit("combat:critical_condition",{target,condition:conditionsFor(s,target).paralyzed?"paralyzed":"unconscious"});
         return runLegacyHit();
-      } finally { env.d=originalD;if(typeof originalAC==="function")env.ac=originalAC; }
+      }finally{
+        env.d=originalD;if(typeof originalRoll==="function")env.roll=originalRoll;
+        if(typeof originalAC==="function")env.ac=originalAC;
+      }
     };
 
     const legacyStory=env.story;
