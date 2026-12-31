@@ -20,7 +20,7 @@
   // These instantaneous spells affect every living foe in the encounter.
   // Spatial placement is not yet represented by the current combat model.
   const AREA_SAVE_SPELLS = new Set(["Shatter", "Fireball", "Lightning Bolt"]);
-  const SPELL_RANGES = Object.freeze({"Burning Hands":15,"Cure Wounds":5,"Guiding Bolt":120,"Inflict Wounds":5,"Magic Missile":120,"Fire Bolt":120,"Eldritch Blast":120,"Produce Flame":30,"Sacred Flame":60,"Vicious Mockery":60,"Poison Spray":10,"Shatter":60,"Moonbeam":120,"Fireball":150,"Lightning Bolt":100,"Call Lightning":120,"Spirit Guardians":15,"Vampiric Touch":5});
+  const SPELL_RANGES = Object.freeze({"Burning Hands":15,"Cure Wounds":5,"Healing Word":60,"Prayer of Healing":30,"Guiding Bolt":120,"Inflict Wounds":5,"Magic Missile":120,"Fire Bolt":120,"Eldritch Blast":120,"Produce Flame":30,"Sacred Flame":60,"Vicious Mockery":60,"Poison Spray":10,"Shatter":60,"Moonbeam":120,"Fireball":150,"Lightning Bolt":100,"Call Lightning":120,"Spirit Guardians":15,"Vampiric Touch":5});
   const mod = n => Math.floor(((Number(n) || 10) - 10) / 2);
 
   function attach(HC, env) {
@@ -43,8 +43,23 @@
     }
     function spellTargetCheck(s,name) {
       const sp=data.SP&&data.SP[name];
-      if(!sp||!["auto","hit","save"].includes(sp[1])||!HC.tactics)return {ok:true,targets:null};
-      const range=SPELL_RANGES[name]||120,c=active(s),area=AREA_SAVE_SPELLS.has(name);
+      if(!sp)return {ok:true,targets:null};
+      const range=SPELL_RANGES[name]||120,c=active(s);
+      if(sp[1]==="heal"){
+        const target=c&&c.healingTargetId||"hero";
+        if(target==="hero"){
+          const hp=Number(s.hp)||0,max=Number(s.max)||hp;
+          return {ok:hp<max,targets:hp<max?["hero"]:[],range,reason:hp>=max?"You are already at full HP.":null};
+        }
+        const idx=Number(String(target).split(":")[1]),member=s.party&&s.party[idx];
+        if(!member||!c||!c.order.some(a=>a.id===target)||member.status==="departed")return {ok:false,targets:[],range,reason:"That companion cannot be reached in this combat."};
+        ensureCompanionVitals(s,member);
+        if(Number(member.hp)>=Number(member.maxHp))return {ok:false,targets:[],range,reason:member.name+" is already at full HP."};
+        const check=targetCheck(s,target,range,"hero");
+        return Object.assign({targets:check.ok?[target]:[],range},check);
+      }
+      if(!["auto","hit","save"].includes(sp[1])||!HC.tactics)return {ok:true,targets:null};
+      const area=AREA_SAVE_SPELLS.has(name);
       if(area){const targets=enemyList(s).filter(e=>!e.defeated&&Number(e.hp)>0&&targetCheck(s,e.id,range,"hero").ok);return {ok:targets.length>0,targets,range,reason:"No living enemy is within range and line of sight."};}
       const target=c&&c.targetEnemyId||s.fight&&s.fight.targetEnemyId,check=targetCheck(s,target,range,"hero");
       return Object.assign({targets:check.ok?[target]:[],range},check);
