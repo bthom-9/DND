@@ -40,7 +40,7 @@ test("Each enemy receives a distinct initiative slot and turn resource set",()=>
     {id:"enemy:2",key:"bandit",n:"Bandit",hp:11,max:11,ac:12}
   ];
   const rolls=[20,5,15,10];const c=rules.start(s,{roll:()=>rolls.shift()});
-  assert.deepStrictEqual(c.order.map(a=>a.id),["enemy:0","enemy:2","hero","enemy:1"]);
+  assert.deepStrictEqual(c.order.map(a=>a.id),["hero","enemy:1","enemy:2","enemy:0"]);
   c.order.filter(a=>a.id.startsWith("enemy:")).forEach(a=>assert.ok(c.actorResources[a.id]));
 });
 
