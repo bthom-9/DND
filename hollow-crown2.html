@@ -54,7 +54,7 @@ function hit(die,bonus,label){const F=S.fight,f=FOES[F.key],r=d(20);if(r==20||(r
 function turn(act){const F=S.fight,c=C[S.cls],s=0;
 if(act=='atk'){hit(c[2],sm(c[1]),'You attack');if(S.cls=='Monk')hit(4,sm(1),'Flurry');if(S.lv>4&&['Barbarian','Fighter','Monk','Paladin','Ranger'].includes(S.cls))hit(c[2],sm(c[1]),'Extra attack')}
 else if(act=='rage'){S.rage=1;say('You rage: more damage, incoming damage halved.')}
-else if(act=='wind'){const n=d(10)+S.lv;S.hp=Math.min(S.max,S.hp+n);S.wind=0;say(`Second Wind restores ${n} HP.`)}
+else if(act=='wind'){const n=d(10)+S.lv;S.hp=Math.min(S.max,S.hp+n);if(S.hp>0&&typeof HC!=="undefined"&&HC.combatRules)HC.combatRules.removeCondition(S,"hero","unconscious");S.wind=0;say(`Second Wind restores ${n} HP.`)}
 else if(act=='potion'){if(typeof HC!=="undefined"&&HC.combatRules&&typeof HC.combatRules.useHealingPotion==="function"){HC.combatRules.useHealingPotion(S,'hero',true);return}const n=roll(2,4)+2;S.potions--;S.hp=Math.min(S.max,S.hp+n);say(`The potion restores ${n} HP.`)}
 else if(act=='run'){if(check(1,12,'Escape')){S.fight=null;return go()}}
 else cast(act);
