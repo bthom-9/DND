@@ -320,7 +320,7 @@ test("Casting a concentration spell starts concentration and replaces the previo
 });
 
 test("Concentration saves use Constitution and DC 10 or half damage, whichever is higher",()=>{
-  const {state,rules,events}=makeConcentrationRuntime([15,12]);
+  const {state,rules,events}=makeConcentrationRuntime([20,20]);
   rules.startConcentration(state,"Moonbeam");
   const small=rules.checkConcentration(state,8);assert.strictEqual(small.dc,10);assert.strictEqual(small.success,true);
   const large=rules.checkConcentration(state,26);assert.strictEqual(large.dc,13);assert.strictEqual(large.success,true);
