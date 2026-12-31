@@ -10,6 +10,10 @@
   "use strict";
   const ENEMY_DEX = { goblin:2, wolf:2, skeleton:0, bandit:1, orc:1, ogre:-1, golem:-1, king:2 };
   const BONUS_ACTIONS = new Set(["rage", "wind", "Healing Word"]);
+  const INCAPACITATING_CONDITIONS = new Set(["incapacitated","paralyzed","petrified","stunned","unconscious"]);
+  const MOVEMENT_BLOCKING_CONDITIONS = new Set(["grappled","restrained","paralyzed","petrified","stunned","unconscious"]);
+  const ATTACK_DISADVANTAGE_CONDITIONS = new Set(["blinded","poisoned","restrained","frightened"]);
+  const ATTACK_ADVANTAGE_CONDITIONS = new Set(["blinded","restrained","paralyzed","stunned","unconscious","petrified"]);
   const REACTION_SPELLS = new Set(["Shield"]);
   const SAVE_ABILITIES = {
     "Burning Hands":1, "Thunderwave":2, "Sacred Flame":1, "Vicious Mockery":5,
@@ -34,6 +38,25 @@
     const roll20 = fn => typeof fn === "function" ? fn() : (typeof env.d === "function" ? env.d(20) : Math.floor(Math.random()*20)+1);
     const state = () => env.S || null;
     const active = s => s && s.fight && s.fight.combat ? s.fight.combat : null;
+    function conditionsFor(s,actorId) {
+      const c=active(s);return c&&c.conditions&&(c.conditions[actorId]||(actorId==="enemy"?c.conditions.enemy:null))||{};
+    }
+    function hasCondition(s,actorId,names) {
+      const conditions=conditionsFor(s,actorId);
+      return (Array.isArray(names)?names:[names]).some(name=>!!conditions[name]);
+    }
+    function isIncapacitated(s,actorId) { return hasCondition(s,actorId,Array.from(INCAPACITATING_CONDITIONS)); }
+    function isMovementBlocked(s,actorId) { return hasCondition(s,actorId,Array.from(MOVEMENT_BLOCKING_CONDITIONS)); }
+    function conditionAttackMode(s,attackerId,targetId,opts) {
+      opts=opts||{};
+      const attacker=conditionsFor(s,attackerId),target=conditionsFor(s,targetId),distance=Number(opts.distance)||0,ranged=!!opts.ranged;
+      let advantage=Array.from(ATTACK_ADVANTAGE_CONDITIONS).some(name=>!!target[name]);
+      let disadvantage=Array.from(ATTACK_DISADVANTAGE_CONDITIONS).some(name=>!!attacker[name]);
+      if(target.prone){if(ranged&&distance>5)disadvantage=true;else if(!ranged&&distance<=5)advantage=true;}
+      if(opts.advantage)advantage=true;if(opts.disadvantage)disadvantage=true;
+      const critical=!!(!ranged&&distance<=5&&(target.paralyzed||target.unconscious));
+      return {advantage:advantage&&!disadvantage,disadvantage:disadvantage&&!advantage,critical};
+    }
     function targetCheck(s,targetId,range,actorId) {
       if(!HC.tactics||typeof HC.tactics.canTarget!=="function")return {ok:true,range:Number(range)||5,distance:null,cover:"none"};
       const actor=actorId||"hero",from=HC.tactics.unit(s,actor),to=HC.tactics.unit(s,targetId);
