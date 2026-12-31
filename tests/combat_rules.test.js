@@ -424,6 +424,14 @@ test("Area spells make independent saves for every living enemy and share one da
   assert.strictEqual(state.fight.combat.targetEnemyId,"enemy:0","living original target should remain selected");
 });
 
+test("Area spell targeting reconciles legacy selected-enemy HP before snapshotting foes",()=>{
+  const {state,env}=makeAreaSpellRuntime([15,5],50);
+  state.fight.hp=100;
+  env.turn("Fireball");
+  assert.strictEqual(state.fight.enemies[0].hp,88);
+  assert.strictEqual(state.fight.enemies[1].hp,26);
+});
+
 test("An area spell can defeat multiple enemies and finish the encounter exactly once",()=>{
   const runtime=makeAreaSpellRuntime([1,1],8),{state,env}=runtime;
   assert.strictEqual(env.turn("Shatter"),true);
