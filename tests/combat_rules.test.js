@@ -414,10 +414,11 @@ test("Area spells make independent saves for every living enemy and share one da
   const runtime=makeAreaSpellRuntime([15,5],50),{state,env,events}=runtime;
   assert.strictEqual(env.turn("Fireball"),true);
   const foes=state.fight.enemies;
+  const resolved=events.filter(e=>e.name==="combat:spell_target_resolved");
+  assert.deepStrictEqual(resolved.map(e=>e.payload.natural),[15,5],JSON.stringify(resolved));
   assert.strictEqual(foes[0].hp,38,"successful save should halve the shared damage roll");
   assert.strictEqual(foes[1].hp,26,"failed save should take full damage");
   assert.strictEqual(runtime.damageRolls,1,"spell damage should be rolled once and reused across targets");
-  const resolved=events.filter(e=>e.name==="combat:spell_target_resolved");
   assert.deepStrictEqual(resolved.map(e=>e.payload.target),["enemy:0","enemy:1"]);
   assert.deepStrictEqual(resolved.map(e=>e.payload.success),[true,false]);
   assert.strictEqual(state.fight.combat.targetEnemyId,"enemy:0","living original target should remain selected");
