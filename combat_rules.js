@@ -403,7 +403,7 @@
       const c=active(s);
       if(!c||!name)return false;
       const key=target==="enemy"?(c.targetEnemyId||"enemy"):target;
-      const valid=key==="hero"||String(key).startsWith("enemy:")||(/^companion:\\d+$/.test(String(key))&&s.party&&s.party[Number(String(key).split(":")[1])]);
+      const valid=key==="hero"||String(key).startsWith("enemy:")||(/^companion:\d+$/.test(String(key))&&s.party&&s.party[Number(String(key).split(":")[1])]);
       if(!valid)return false;
       c.conditions[key]=c.conditions[key]||{};
       c.conditions[key][name]={rounds:Math.max(1,Math.floor(Number(rounds)||1)),data:data||null};
