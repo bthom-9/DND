@@ -904,7 +904,8 @@ test("Dash cannot be used while an opportunity attack decision is pending",()=>{
 });
 
 test("Enemy tactical approach uses pathfinding and stops within five-foot melee reach",()=>{
-  const r=makeSpatialRuntime(),m=r.state.fight.combat.tacticalMap;
+  const r=makeSpatialRuntime(),c=r.state.fight.combat,m=c.tacticalMap;
+  c.turnIndex=c.order.findIndex(a=>a.id==="enemy:0");c.currentActor="enemy:0";c.resources=c.actorResources["enemy:0"];
   m.units.hero.x=1;m.units.hero.y=4;m.units["enemy:0"].x=4;m.units["enemy:0"].y=4;
   const result=r.HC.tactics.approach(r.state,"enemy:0","hero",5);
   assert.strictEqual(result.ok,true);assert.strictEqual(result.moved,true);
@@ -913,7 +914,8 @@ test("Enemy tactical approach uses pathfinding and stops within five-foot melee 
   assert.ok(r.events.some(e=>e.name==="combat:position_changed"&&e.payload.actor==="enemy:0"));
 });
 test("Enemy tactical approach routes around obstacles rather than moving through them",()=>{
-  const r=makeSpatialRuntime(),m=r.state.fight.combat.tacticalMap;
+  const r=makeSpatialRuntime(),c=r.state.fight.combat,m=c.tacticalMap;
+  c.turnIndex=c.order.findIndex(a=>a.id==="enemy:0");c.currentActor="enemy:0";c.resources=c.actorResources["enemy:0"];
   m.units.hero.x=2;m.units.hero.y=4;m.units["enemy:0"].x=8;m.units["enemy:0"].y=4;
   m.walls=Array.from({length:8},(_,y)=>({x:6,y}));
   const result=r.HC.tactics.approach(r.state,"enemy:0","hero",5);
