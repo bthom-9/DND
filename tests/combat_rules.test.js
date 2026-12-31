@@ -1085,4 +1085,57 @@ test("Departed party slots do not shift active companion combatant IDs",()=>{
   assert.strictEqual(m.units["companion:0"],undefined);
 });
 
+
+function rangedEnemyRuntime(normalRange,longRange,enemyX){
+  const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
+  c.order=c.order.filter(a=>a.id!=="enemy:1");delete c.actorResources["enemy:1"];delete m.units["enemy:1"];
+  s.fight.enemies=s.fight.enemies.filter(e=>e.id!=="enemy:1");
+  s.fight.enemies[0].key="goblin";r.rules.selectTarget(s,"enemy:0");
+  r.env.HC_COMBAT_DATA.FOES.goblin=["Goblin",7,15,4,1,6,2,50,normalRange,longRange,"ranged"];
+  m.units.hero.x=1;m.units.hero.y=4;m.units["enemy:0"].x=enemyX;m.units["enemy:0"].y=4;
+  return r;
+}
+
+test("Ranged enemy attacks within normal weapon range without closing to melee",()=>{
+  const r=rangedEnemyRuntime(30,60,7),hp=r.state.hp;
+  assert.strictEqual(r.rules.endPlayerTurn(r.state),true);
+  const attack=r.events.filter(e=>e.name==="combat:enemy_attack").pop();
+  assert.strictEqual(attack.payload.attackType,"ranged");
+  assert.strictEqual(attack.payload.range,30);assert.strictEqual(attack.payload.distance,30);
+  assert.strictEqual(attack.payload.disadvantage,false);
+  assert.strictEqual(r.state.hp,hp-6);
+  assert.strictEqual(r.events.some(e=>e.name==="combat:enemy_tactical_move"),false);
+});
+
+test("Ranged enemy attacks at long range with disadvantage",()=>{
+  const r=rangedEnemyRuntime(30,60,10),hp=r.state.hp;
+  assert.strictEqual(r.rules.endPlayerTurn(r.state),true);
+  const attack=r.events.filter(e=>e.name==="combat:enemy_attack").pop();
+  assert.strictEqual(attack.payload.attackType,"ranged");
+  assert.strictEqual(attack.payload.distance,45);
+  assert.strictEqual(attack.payload.disadvantage,true);
+  assert.deepStrictEqual(attack.payload.rolls,[15,15]);
+  assert.strictEqual(r.state.hp,hp-6);
+});
+
+test("Ranged enemy advances into normal range when target is beyond long range",()=>{
+  const r=rangedEnemyRuntime(20,30,10),hp=r.state.hp;
+  assert.strictEqual(r.rules.endPlayerTurn(r.state),true);
+  const move=r.events.find(e=>e.name==="combat:enemy_tactical_move");
+  const attack=r.events.filter(e=>e.name==="combat:enemy_attack").pop();
+  assert.ok(move&&move.payload.moved);
+  assert.strictEqual(attack.payload.attackType,"ranged");
+  assert.ok(attack.payload.distance<=20);
+  assert.strictEqual(attack.payload.disadvantage,false);
+  assert.strictEqual(r.state.hp,hp-6);
+});
+
+test("Ranged enemy cannot fire through a complete wall barrier",()=>{
+  const r=rangedEnemyRuntime(30,60,8),s=r.state,m=s.fight.combat.tacticalMap,hp=s.hp;
+  m.units.hero.x=2;m.walls=Array.from({length:8},(_,y)=>({x:6,y}));
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  assert.strictEqual(s.hp,hp);
+  assert.strictEqual(r.events.some(e=>e.name==="combat:enemy_attack"),false);
+  assert.strictEqual(r.HC.tactics.lineOfSight(s,"enemy:0","hero"),false);
+});
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");
