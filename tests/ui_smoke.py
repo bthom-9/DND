@@ -180,12 +180,17 @@ def verify_viewport(browser, width, height):
           { roll: () => initiativeRolls.shift() || 20 }
         );
         const c = HC.combatRules.current(S);
+        const enemy = HC.tactics && HC.tactics.unit(S, 'enemy:0');
+        const hero = HC.tactics && HC.tactics.unit(S, 'hero');
+        const distance = enemy && hero ? Math.max(Math.abs(enemy.x - hero.x), Math.abs(enemy.y - hero.y)) : Infinity;
         const result = {
           initialized: !!c,
           location: c && c.location.type,
           actor: c && c.currentActor,
           resources: c && c.resources,
-          enemyDamageResolved: S.hp < hpBefore
+          enemyAdvanced: distance < 9,
+          enemyRemainedOutOfReach: distance > 1,
+          enemyDamageNotAppliedOutOfReach: S.hp === hpBefore
         };
         S.fight = null;
         S.buff = oldBuff; window.d = old; Math.random = oldRandom;
@@ -194,7 +199,7 @@ def verify_viewport(browser, width, height):
       })()""")
     assert underground_combat["initialized"] and underground_combat["location"] == "dungeon", f"Dungeon encounters must initialize shared combat state: {underground_combat}"
     assert underground_combat["actor"] == "hero" and underground_combat["resources"]["action"], f"Dungeon initiative did not hand off to the shared hero turn: {underground_combat}"
-    assert underground_combat["enemyDamageResolved"], f"Enemy-first dungeon initiative did not resolve through the shared engine: {underground_combat}"
+    assert underground_combat["enemyAdvanced"] and underground_combat["enemyRemainedOutOfReach"] and underground_combat["enemyDamageNotAppliedOutOfReach"], f"Enemy-first dungeon initiative must advance tactically without an out-of-reach melee strike: {underground_combat}"
     dungeon_entry = page.evaluate("""
       (() => {
         S.fight = null;
