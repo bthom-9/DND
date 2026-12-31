@@ -855,4 +855,25 @@ test("A hero reaction refreshes at the start of the hero's next turn",()=>{
   assert.strictEqual(r.rules.beginHeroTurn(r.state),true);
   assert.strictEqual(c.actorResources.hero.reaction,true);
 });
+
+test("Hostile creature spends its reaction when the hero leaves its reach",()=>{
+  const r=makeOpportunityRuntime(),c=r.state.fight.combat;
+  c.currentActor="hero";c.resources=c.actorResources.hero;
+  const hp=r.state.hp;
+  const moved=r.HC.tactics.moveTo(r.state,4,4,"hero");
+  assert.strictEqual(moved.ok,true);
+  assert.strictEqual(c.actorResources["enemy:0"].reaction,false);
+  assert.strictEqual(r.state.hp,hp-4);
+  assert.ok(r.events.some(e=>e.name==="combat:enemy_opportunity_attack"&&e.payload.hit));
+});
+test("Hero Disengage prevents hostile opportunity attacks",()=>{
+  const r=makeOpportunityRuntime(),c=r.state.fight.combat;
+  c.currentActor="hero";c.resources=c.actorResources.hero;
+  assert.strictEqual(r.rules.disengage(r.state,"hero"),true);
+  const hp=r.state.hp;
+  r.HC.tactics.moveTo(r.state,4,4,"hero");
+  assert.strictEqual(c.actorResources["enemy:0"].reaction,true);
+  assert.strictEqual(r.state.hp,hp);
+  assert.strictEqual(r.events.some(e=>e.name==="combat:enemy_opportunity_attack"),false);
+});
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");
