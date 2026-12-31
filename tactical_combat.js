@@ -5,7 +5,7 @@
  if(root&&root.HC&&root.document)api.attach(root.HC,root);
 })(typeof globalThis!=="undefined"?globalThis:this,function(){
  "use strict";
- const WIDTH=12,HEIGHT=8,CELL_FEET=5,WALLS=[{x:5,y:0},{x:5,y:1},{x:5,y:2}],COVER=[{x:7,y:2},{x:7,y:3},{x:8,y:5},{x:8,y:6}];
+ const WIDTH=12,HEIGHT=8,CELL_FEET=5,WALLS=[{x:5,y:0},{x:5,y:1},{x:5,y:2}],COVER=[{x:7,y:2},{x:7,y:3},{x:8,y:5},{x:8,y:6},{x:9,y:2}];
  const key=(x,y)=>x+","+y,inside=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&x<WIDTH&&y<HEIGHT;
  function attach(HC,env){
   env=env||(typeof window!=="undefined"?window:globalThis);
