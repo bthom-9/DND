@@ -272,6 +272,44 @@ function makeManeuverRuntime(rolls) {
   return {state,env,rules:localRules,emitted};
 }
 
+function makeSpellActionRuntime() {
+  const state={name:"Test Mage",at:"Emberford",cls:"Sorcerer",st:[10,14,10,10,10,16],hp:10,max:20,lv:5,used:[0,0,0,0,0],
+    fight:{key:"wolf",n:"Wolf",hp:50,ac:13}};
+  const data={
+    SP:{"Healing Word":[1,"heal",1,4],"Fireball":[3,"hit",8,6],"Fire Bolt":[0,"hit",1,10]},
+    LIST:{Sorcerer:"Healing Word,Fireball,Fire Bolt"},
+    C:{Sorcerer:[6,5,4,10,9,[2,5],[],5]},
+    FOES:{wolf:["Wolf",11,13,4,2,4,2,50]}
+  };
+  const env={document:{},S:state,HC_COMBAT_DATA:data,d:()=>15,roll:()=>4,prof:()=>2,sm:()=>3,gear:()=>0,
+    slots:()=>[2,2,0],turn:action=>env.cast(action),say:()=>{},save:()=>{},draw:()=>{},enemy:()=>{}};
+  const localRules=attachCombatRules({bus:{emit:()=>{}}},env);
+  localRules.beginEncounter(state,{enemyKey:"wolf",enemyDex:-20,roll:()=>20});
+  return {state,env,rules:localRules};
+}
+
+test("Bonus-action leveled spell blocks another leveled spell but permits an action cantrip", () => {
+  const {state,env}=makeSpellActionRuntime();
+  assert.strictEqual(env.turn("Healing Word"),true);
+  assert.strictEqual(state.fight.combat.resources.bonusAction,false);
+  assert.strictEqual(state.fight.combat.resources.action,true);
+  const usedAfterBonus=state.used.reduce((a,b)=>a+b,0);
+  assert.strictEqual(env.turn("Fireball"),false);
+  assert.strictEqual(state.used.reduce((a,b)=>a+b,0),usedAfterBonus);
+  assert.strictEqual(state.fight.combat.resources.action,true);
+  assert.strictEqual(env.turn("Fire Bolt"),true);
+  assert.strictEqual(state.fight.combat.resources.action,false);
+});
+
+test("A leveled action spell blocks a bonus-action leveled spell without consuming its slot", () => {
+  const {state,env}=makeSpellActionRuntime();
+  assert.strictEqual(env.turn("Fireball"),true);
+  const usedAfterAction=state.used.reduce((a,b)=>a+b,0);
+  assert.strictEqual(env.turn("Healing Word"),false);
+  assert.strictEqual(state.used.reduce((a,b)=>a+b,0),usedAfterAction);
+  assert.strictEqual(state.fight.combat.resources.bonusAction,true);
+});
+
 test("Grapple uses an opposed Athletics contest and applies a persistent condition", () => {
   const {state,env,emitted}=makeManeuverRuntime([20,1]);
   assert.strictEqual(env.doAction("grapple"),true);
