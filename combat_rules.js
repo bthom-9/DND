@@ -625,7 +625,8 @@
           const dodging=!!c.dodgeDisadvantage;
           const enemyConditions=c.conditions[actorId]||c.conditions.enemy||{},targetConditions=c.conditions[combatTarget.id]||{};
           const prone=!!enemyConditions.prone,hiddenTarget=!!targetConditions.hidden;
-          const rangedThreat=attackType==="ranged"&&HC.tactics&&typeof HC.tactics.distance==="function"&&c.order.some(a=>a.id!==actorId&&(a.id==="hero"||a.id.indexOf("companion:")===0)&&HC.tactics.unit(s,a.id)&&HC.tactics.distance(s,actorId,a.id)<=5);\n          const disadvantage=dodging||prone||hiddenTarget||rangedThreat;
+          const rangedThreat=attackType==="ranged"&&HC.tactics&&typeof HC.tactics.distance==="function"&&c.order.some(a=>a.id!==actorId&&(a.id==="hero"||a.id.indexOf("companion:")===0)&&HC.tactics.unit(s,a.id)&&HC.tactics.distance(s,actorId,a.id)<=5);
+          const disadvantage=dodging||prone||hiddenTarget||rangedThreat;
           const first=roll20(), second=disadvantage?roll20():first, natural=Math.min(first,second);
           c.dodgeDisadvantage=false; F.dodging=false;
           const targetBaseAC=combatTarget.id==="hero"?(typeof env.ac==="function"?(Number(env.ac())||10):10):(Number(combatTarget.member&&combatTarget.member.ac)||12);
