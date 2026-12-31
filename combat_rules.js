@@ -547,6 +547,9 @@
           if (name==="Vampiric Touch") s.hp=Math.min(s.max,s.hp+Math.floor(amount/2));
         } else say(name+" misses.");
       } else if (kind==="save") {
+        // Legacy callers may still write the selected foe's HP directly to S.fight.
+        // Reconcile that alias before taking the multi-target snapshot.
+        syncTarget(s);
         const abilityIndex=Object.prototype.hasOwnProperty.call(SAVE_ABILITIES,name)?SAVE_ABILITIES[name]:1;
         const dc=8+(typeof env.prof==="function"?env.prof():2)+castingMod;
         const area=AREA_SAVE_SPELLS.has(name);
