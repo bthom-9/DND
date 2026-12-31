@@ -150,10 +150,10 @@
       return {ok:true,damage,hp:member.hp,unconscious:member.hp<=0};
     }
     function useHealingPotion(s,targetId) {
-      const c=active(s),target=targetId||"hero";
+      const c=active(s),target=targetId||"hero",potionCount=Math.max(0,Number(s&&s.potions)||0);
       if(!c||c.currentActor!=="hero"||!c.resources||c.resources.action!==true)return {ok:false,reason:"A potion requires your action on your turn."};
       if(Number(s.hp)<=0)return {ok:false,reason:"You cannot use an item while unconscious."};
-      if(Number(s.potions)<=0)return {ok:false,reason:"No healing potions remain."};
+      if(potionCount<=0)return {ok:false,reason:"No healing potions remain."};
       let member=null,before=0,maxHp=0;
       if(target==="hero"){before=Number(s.hp)||0;maxHp=Number(s.max)||before;if(before>=maxHp)return {ok:false,reason:"You are already at full HP."};}
       else{
@@ -165,7 +165,7 @@
       if(!consume(s,"action"))return {ok:false,reason:"Your action is unavailable."};
       const rolled=typeof env.roll==="function"?env.roll(2,4):rollDamage(2,4),healing=Math.max(1,Number(rolled)||0)+2;
       const actual=Math.min(maxHp-before,healing);
-      s.potions=Math.max(0,Number(s.potions)-1);
+      s.potions=potionCount-1;
       if(target==="hero"){
         s.hp=Math.min(maxHp,before+healing);if(s.hp>0)s.deathSaves=null;
       }else{
