@@ -136,7 +136,7 @@
         concentration:null,conditions:{hero:{}},targetEnemyId:(foes.find(e=>!e.defeated&&Number(e.hp)>0)||{}).id||null,
         startedAt:Number(s.time && s.time.elapsed) || 0
       };
-      s.fight.combat=c;selectEnemy(s,c.targetEnemyId);
+      s.fight.combat=c;selectEnemy(s,c.targetEnemyId);if(HC.tactics&&typeof HC.tactics.initialize==="function")HC.tactics.initialize(s);
       c.order.forEach(actor=>{c.actorResources[actor.id]={action:true,bonusAction:true,reaction:true,movement:30,objectInteraction:true};});
       c.resources=c.actorResources[c.currentActor];resetResources(c,c.currentActor);
       s.fight.round = 1;

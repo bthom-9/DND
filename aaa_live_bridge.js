@@ -128,7 +128,7 @@
           buttons.push(`<button type="button" onclick="if(window.HC&&HC.progression&&typeof HC.progression.useAbility==='function'){HC.progression.useAbility(S,'${esc(ab.id)}');if(typeof draw==='function')draw();}">${esc(ab.name || ab.id)}${left}</button>`);
         });
       }
-      return `<div data-hc-combat="1" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${buttons.join("")}</div>`;
+      return `<div data-hc-combat="1" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${buttons.join("")}</div>` + (HC.tactics&&typeof HC.tactics.renderHtml==="function"?HC.tactics.renderHtml(s):"");
     }
 
     // 8. Campfire vignette helper for road rests
