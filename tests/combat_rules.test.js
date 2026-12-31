@@ -150,4 +150,55 @@ test("An enemy knocking the hero unconscious does not trigger an immediate death
   assert.strictEqual(state.fight.combat.deathSaveRolled, false);
 });
 
+
+function makeSpellRuntime(slotCounts) {
+  const state = makeState("Emberford", false);
+  state.cls = "Wizard";
+  state.lv = 5;
+  state.used = [0,0,0,0,0];
+  const data = {
+    SP: { "Magic Missile":[1,"auto",1,4], "Fire Bolt":[0,"auto",1,10] },
+    LIST: { Wizard:"Magic Missile,Fire Bolt" },
+    C: { Wizard:[0,0,0,0,0,0,0,3] },
+    FOES: {}
+  };
+  const env = {
+    document: {}, S:state, HC_COMBAT_DATA:data,
+    roll:() => 4, sm:() => 3, prof:() => 2,
+    say:() => {}, save:() => {}, draw:() => {}
+  };
+  const localHC = {
+    bus:{emit:() => {}},
+    spells:{slotsFor:() => slotCounts.slice()}
+  };
+  const localRules = attachCombatRules(localHC,env);
+  localRules.beginEncounter(state,{enemyKey:"wolf",roll:() => 20});
+  return {state,env,rules:localRules};
+}
+
+test("Direct spell casting consumes exactly one action and one spell slot", () => {
+  const {state,env} = makeSpellRuntime([2,0,0]);
+  assert.strictEqual(env.cast("Magic Missile"),true);
+  assert.strictEqual(state.fight.combat.resources.action,false);
+  assert.strictEqual(state.used[0],1);
+  assert.strictEqual(state.fight.hp,7);
+  assert.strictEqual(env.cast("Magic Missile"),false);
+  assert.strictEqual(state.used[0],1);
+  assert.strictEqual(state.fight.hp,7);
+});
+
+test("A spell with no available slot spends neither action nor slot", () => {
+  const {state,env} = makeSpellRuntime([0,0,0]);
+  assert.strictEqual(env.cast("Magic Missile"),false);
+  assert.strictEqual(state.fight.combat.resources.action,true);
+  assert.deepStrictEqual(state.used,[0,0,0,0,0]);
+});
+
+test("Direct cantrip casting consumes an action but no spell slot", () => {
+  const {state,env} = makeSpellRuntime([0,0,0]);
+  assert.strictEqual(env.cast("Fire Bolt"),true);
+  assert.strictEqual(state.fight.combat.resources.action,false);
+  assert.deepStrictEqual(state.used,[0,0,0,0,0]);
+});
+
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");
