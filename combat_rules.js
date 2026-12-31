@@ -989,6 +989,22 @@
       const safeOffer=offer?String(offer.text||offer.name+" offers terms.").replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch])):"";
       const offerHtml=offer?'<aside data-hc-enemy-offer="1" style="margin:8px 0;padding:10px;border:1px solid var(--accent,#b89a63);border-radius:8px"><strong>'+safeOffer+'</strong><p><button type="button" onclick="HC.combatRules.resolveEnemyOffer(S,true)">Accept terms</button> <button type="button" onclick="HC.combatRules.resolveEnemyOffer(S,false)">Reject</button></p></aside>':"";
       const reaction=c.resources.reaction?"Ready a brace reaction (+2 AC, house rule)":"Reaction used";
+      const healingSpellButtons=[],knownSpells=(data.LIST&&data.LIST[s.cls]||"").split(",");
+      if(c.currentActor==="hero"&&Number(s.hp)>0){
+        ["Cure Wounds","Healing Word"].forEach(spell=>{
+          const resource=BONUS_ACTIONS.has(spell)?"bonusAction":"action",sp= data.SP&&data.SP[spell];
+          if(!knownSpells.includes(spell)||!sp||!c.resources[resource]||typeof env.slotFor!=="function"||!env.slotFor(spell))return;
+          if(sp[0]>0&&(c.bonusActionSpellCast||(BONUS_ACTIONS.has(spell)&&c.leveledSpellCast)))return;
+          (Array.isArray(s.party)?s.party:[]).forEach((p,i)=>{
+            const id="companion:"+i;
+            if(!p||!p.name||p.status==="departed"||!c.order.some(a=>a.id===id)||Number(p.hp)>=Number(p.maxHp))return;
+            const check=targetCheck(s,id,SPELL_RANGES[spell]||120,"hero");if(!check.ok)return;
+            const name=String(p.name).replace(/[&<>"]/g,"");
+            healingSpellButtons.push('<button type="button" data-hc-heal-spell="'+spell+'" data-hc-heal-target="'+id+'" onclick="HC.combatRules.castHealingSpell(S,\\''+spell+'\\',\\''+id+'\\')">'+spell+' on '+name+' ('+(Number(p.hp)||0)+'/'+(Number(p.maxHp)||0)+')</button>');
+          });
+        });
+      }
+      const healingSpellHtml=healingSpellButtons.length?'<p data-hc-healing-spells="1">Healing spells: '+healingSpellButtons.join(" ")+'</p>':"";
       const potionTargets=[];
       if(c.currentActor==="hero"&&c.resources.action&&Number(s.hp)>0&&Number(s.potions)>0){
         if(Number(s.hp)<Number(s.max))potionTargets.push({id:"hero",name:"you",hp:Number(s.hp),max:Number(s.max)});
