@@ -379,6 +379,24 @@ function makeSpellActionRuntime() {
   return {state,env,rules:localRules};
 }
 
+function makeAreaSpellRuntime(rolls=[15,5],enemyHp=50) {
+  const state={name:"Test Mage",at:"Emberford",cls:"Sorcerer",st:[10,14,10,10,10,16],hp:20,max:20,lv:5,used:[0,0,0,0,0],
+    fight:{key:"wolf",n:"Wolf",hp:enemyHp,max:enemyHp,ac:13,win:"area:test",enemies:[
+      {id:"enemy:0",key:"wolf",n:"Wolf",hp:enemyHp,max:enemyHp,ac:13,saveMods:{1:0}},
+      {id:"enemy:1",key:"goblin",n:"Goblin",hp:enemyHp,max:enemyHp,ac:15,saveMods:{1:0}}
+    ]}};
+  const data={SP:{"Fireball":[3,"save",8,6],"Shatter":[2,"save",3,8],"Lightning Bolt":[3,"save",8,6],"Inflict Wounds":[1,"hit",3,10]},
+    LIST:{Sorcerer:"Fireball,Shatter,Lightning Bolt,Inflict Wounds"},C:{Sorcerer:[6,5,4,10,9,[2,5],[],5]},
+    FOES:{wolf:["Wolf",enemyHp,13,4,1,6,0,50],goblin:["Goblin",enemyHp,15,2,1,6,0,50]}};
+  const queue=rolls.slice(),events=[];let damageRolls=0,xp=0,after=0;
+  const env={document:{},S:state,HC_COMBAT_DATA:data,d:()=>queue.shift()??10,roll:n=>{damageRolls++;return n*3;},
+    prof:()=>2,sm:()=>3,gear:()=>0,slots:()=>[2,2,2],turn:action=>env.cast(action),say:()=>{},save:()=>{},draw:()=>{},
+    enemy:()=>{},xp:()=>{xp++;},after:()=>{after++;}};
+  const local=attachCombatRules({bus:{emit:(name,payload)=>events.push({name,payload})},spells:{slotsFor:()=>[2,2,2]}},env);
+  local.beginEncounter(state,{enemyKey:"wolf",enemyDex:-20,roll:()=>20});
+  return {state,env,rules:local,events,queue,get damageRolls(){return damageRolls;},get xp(){return xp;},get after(){return after;}};
+}
+
 function makeConcentrationRuntime(rolls=[15,5],classSaves=[2]) {
   const state=makeState("Emberford",false);state.cls="Wizard";state.lv=5;state.used=[0,0,0,0,0];
   const data={SP:{"Moonbeam":[2,"save",2,10],"Spirit Guardians":[3,"save",3,8],"Fire Bolt":[0,"hit",1,10]},
@@ -390,6 +408,35 @@ function makeConcentrationRuntime(rolls=[15,5],classSaves=[2]) {
   local.beginEncounter(state,{enemyKey:"wolf",enemyDex:-20,roll:()=>20});
   return {state,env,rules:local,events,queue};
 }
+
+test("Area spells make independent saves for every living enemy and share one damage roll",()=>{
+  const {state,env,events,damageRolls}=makeAreaSpellRuntime([15,5],50);
+  assert.strictEqual(env.turn("Fireball"),true);
+  const foes=state.fight.enemies;
+  assert.strictEqual(foes[0].hp,38,"successful save should halve the shared damage roll");
+  assert.strictEqual(foes[1].hp,26,"failed save should take full damage");
+  assert.strictEqual(damageRolls,1,"spell damage should be rolled once and reused across targets");
+  const resolved=events.filter(e=>e.name==="combat:spell_target_resolved");
+  assert.deepStrictEqual(resolved.map(e=>e.payload.target),["enemy:0","enemy:1"]);
+  assert.deepStrictEqual(resolved.map(e=>e.payload.success),[true,false]);
+  assert.strictEqual(state.fight.combat.targetEnemyId,"enemy:0","living original target should remain selected");
+});
+
+test("An area spell can defeat multiple enemies and finish the encounter exactly once",()=>{
+  const {state,env,xp,after}=makeAreaSpellRuntime([1,1],10);
+  assert.strictEqual(env.turn("Shatter"),true);
+  assert.strictEqual(state.fight,null);
+  assert.strictEqual(xp,2,"each defeated enemy should award XP once");
+  assert.strictEqual(after,1,"encounter victory should resolve once after the final enemy falls");
+});
+
+test("Non-area saving-throw spells remain single-target",()=>{
+  const {state,env}=makeAreaSpellRuntime([5,5],50);
+  state.fight.enemies[1].hp=50;
+  env.turn("Shatter");
+  assert.strictEqual(state.fight.enemies[0].hp,41);
+  assert.strictEqual(state.fight.enemies[1].hp,50);
+});
 
 test("Casting a concentration spell starts concentration and replaces the previous spell",()=>{
   const {state,env,events}=makeConcentrationRuntime();
