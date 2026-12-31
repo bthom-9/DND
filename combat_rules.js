@@ -457,6 +457,21 @@
         }
         // A grappled foe spends its action attempting to escape; it cannot also attack.
         if (!grapple) {
+        // Enemy turns use the tactical grid: close to melee range before attacking.
+        // If terrain or movement prevents reaching the hero, spend the turn repositioning
+        // instead of resolving an impossible melee strike from across the map.
+        let canAttackFromHere=true;
+        const actorId=actor&&actor.id||"enemy:0";
+        if(HC.tactics&&typeof HC.tactics.unit==="function"&&HC.tactics.unit(s,actorId)&&HC.tactics.unit(s,"hero")){
+          if(HC.tactics.distance(s,actorId,"hero")>5){
+            const movement=HC.tactics.approach(s,actorId,"hero",5);
+            const distance=HC.tactics.distance(s,actorId,"hero");
+            canAttackFromHere=distance<=5;
+            emit("combat:enemy_tactical_move",{actor:actorId,target:"hero",moved:!!(movement&&movement.ok&&movement.moved),distance,remainingMovement:c.actorResources&&c.actorResources[actorId]?c.actorResources[actorId].movement:0,reason:movement&&movement.reason||null});
+            if(!canAttackFromHere)say(F.n+" advances but cannot reach you through the terrain.");
+          }
+        }
+        if(canAttackFromHere){
         // Resolve both surface and delve foes through the shared attack path.
         // Dodge imposes disadvantage on the next enemy attack (two d20, lower kept).
         const foe=data.FOES && data.FOES[F.key];
@@ -481,6 +496,7 @@
         } else say(F.n+" misses.");
         if (Number(s.hp)<=0 && typeof env.dying==="function") env.dying();
         enemyAttacked=true;
+        }
         } else say(F.n+" spends its action trying to escape your grapple.");
       } finally {
         if (boostApplied) s.buff=Math.max(0,(Number(s.buff)||0)-boost);
