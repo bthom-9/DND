@@ -286,6 +286,8 @@
       return true;
     };
     const legacyTurn=env.turn;
+    // The turn wrapper reserves the action before the legacy handler calls env.cast.
+    let spellActionReserved = false;
     env.turn=function(action) {
       const s=env.S,F=s && s.fight;
       if (!F || !active(s)) return typeof legacyTurn==="function" ? legacyTurn(action) : undefined;
@@ -302,9 +304,11 @@
         if (data.SP[action][0]>0 && typeof env.slotFor==="function" && !env.slotFor(action)) { say("No spell slot of the required level remains."); return false; }
       }
       if (!consume(s,resource)) { say(resource==="action"?"Your action has already been used this turn.":"Your bonus action has already been used this turn."); return false; }
-      // Keep the companion attached: the legacy action handler applies companion
-      // healing/attacks after the player's action, while enemy() remains gated below.
-      return typeof legacyTurn==="function" ? legacyTurn(action) : false;
+      // Preserve companion and enemy-turn processing. A spell's delegated env.cast
+      // inherits the action already consumed by this wrapper.
+      spellActionReserved=!!(data.SP && data.SP[action]);
+      try { return typeof legacyTurn==="function" ? legacyTurn(action) : false; }
+      finally { spellActionReserved=false; }
     };
 
     const legacyTactic=env.tactic;
@@ -330,16 +334,20 @@
     env.cast=function(name) {
       const s=env.S,F=s && s.fight,sp=data.SP && data.SP[name];
       if (!F || !sp) return false;
+      if (REACTION_SPELLS.has(name)) return rules.castReactionSpell(s,name);
       const known=data.LIST && data.LIST[s.cls] && data.LIST[s.cls].split(",").includes(name);
       if (!known) { say("That spell is not known to this character."); return false; }
+      if (!spellActionReserved && !canUse(s,"action")) { say("Your action has already been used this turn."); return false; }
       const level=sp[0],kind=sp[1],base=sp[2],sides=sp[3]||0;
       s.used=Array.isArray(s.used)?s.used:[0,0,0,0,0];
       let slot=0;
       if (level>0) {
         slot=env.slotFor(name);
         if (!slot) { say("No spell slot of the required level remains."); return false; }
-        s.used[slot-1]=(s.used[slot-1]||0)+1;
       }
+      // Validate all spell prerequisites before spending the action or slot.
+      if (!spellActionReserved && !consume(s,"action")) return false;
+      if (level>0) s.used[slot-1]=(s.used[slot-1]||0)+1;
       const ability=data.C && data.C[s.cls] ? data.C[s.cls][7] : 5;
       const castingMod=typeof env.sm==="function"?env.sm(ability):0;
       const extra=Math.max(0,slot-level);
