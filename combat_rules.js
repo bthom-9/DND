@@ -10,6 +10,10 @@
   "use strict";
   const ENEMY_DEX = { goblin:2, wolf:2, skeleton:0, bandit:1, orc:1, ogre:-1, golem:-1, king:2 };
   const BONUS_ACTIONS = new Set(["rage", "wind", "Healing Word"]);
+  const INCAPACITATING_CONDITIONS = new Set(["incapacitated","paralyzed","petrified","stunned","unconscious"]);
+  const MOVEMENT_BLOCKING_CONDITIONS = new Set(["grappled","restrained","paralyzed","petrified","stunned","unconscious"]);
+  const ATTACK_DISADVANTAGE_CONDITIONS = new Set(["blinded","poisoned","restrained","frightened"]);
+  const ATTACK_ADVANTAGE_CONDITIONS = new Set(["blinded","restrained","paralyzed","stunned","unconscious","petrified"]);
   const REACTION_SPELLS = new Set(["Shield"]);
   const SAVE_ABILITIES = {
     "Burning Hands":1, "Thunderwave":2, "Sacred Flame":1, "Vicious Mockery":5,
@@ -34,6 +38,30 @@
     const roll20 = fn => typeof fn === "function" ? fn() : (typeof env.d === "function" ? env.d(20) : Math.floor(Math.random()*20)+1);
     const state = () => env.S || null;
     const active = s => s && s.fight && s.fight.combat ? s.fight.combat : null;
+    function conditionsFor(s,actorId) {
+      const c=active(s);return c&&c.conditions&&(c.conditions[actorId]||(actorId==="enemy"?c.conditions.enemy:null))||{};
+    }
+    function hasCondition(s,actorId,names) {
+      const conditions=conditionsFor(s,actorId);
+      return (Array.isArray(names)?names:[names]).some(name=>!!conditions[name]);
+    }
+    function isIncapacitated(s,actorId) {
+      if(actorId==="hero"&&Number(s&&s.hp)<=0)return true;
+      if(String(actorId).startsWith("companion:")){const p=s&&s.party&&s.party[Number(String(actorId).split(":")[1])];if(!p||Number(p.hp)<=0)return true;}
+      return hasCondition(s,actorId,Array.from(INCAPACITATING_CONDITIONS));
+    }
+    function isMovementBlocked(s,actorId) { return isIncapacitated(s,actorId)||hasCondition(s,actorId,Array.from(MOVEMENT_BLOCKING_CONDITIONS)); }
+    function conditionAttackMode(s,attackerId,targetId,opts) {
+      opts=opts||{};
+      const attacker=conditionsFor(s,attackerId),target=conditionsFor(s,targetId),distance=Number(opts.distance)||0,ranged=!!opts.ranged;
+      let advantage=Array.from(ATTACK_ADVANTAGE_CONDITIONS).some(name=>!!target[name]);
+      let disadvantage=Array.from(ATTACK_DISADVANTAGE_CONDITIONS).some(name=>!!attacker[name])||!!attacker.prone;
+      if(ranged&&distance<=5)disadvantage=true;
+      if(target.prone){if(ranged&&distance>5)disadvantage=true;else if(!ranged&&distance<=5)advantage=true;}
+      if(opts.advantage)advantage=true;if(opts.disadvantage)disadvantage=true;
+      const critical=!!(!ranged&&distance<=5&&(target.paralyzed||target.unconscious));
+      return {advantage:advantage&&!disadvantage,disadvantage:disadvantage&&!advantage,critical};
+    }
     function targetCheck(s,targetId,range,actorId) {
       if(!HC.tactics||typeof HC.tactics.canTarget!=="function")return {ok:true,range:Number(range)||5,distance:null,cover:"none"};
       const actor=actorId||"hero",from=HC.tactics.unit(s,actor),to=HC.tactics.unit(s,targetId);
@@ -183,9 +211,9 @@
       const actual=Math.min(maxHp-before,healing);
       s.potions=potionCount-1;
       if(target==="hero"){
-        s.hp=Math.min(maxHp,before+healing);if(s.hp>0)s.deathSaves=null;
+        s.hp=Math.min(maxHp,before+healing);if(s.hp>0){s.deathSaves=null;removeCondition(s,"hero","unconscious");}
       }else{
-        member.hp=Math.min(maxHp,before+healing);member.combatStatus="active";
+        member.hp=Math.min(maxHp,before+healing);member.combatStatus="active";removeCondition(s,target,"unconscious");
         const unit=c.tacticalMap&&c.tacticalMap.units&&c.tacticalMap.units[target];if(unit)unit.kind="companion";
       }
       emit("combat:healing_potion_used",{actor:"hero",target,amount:actual,rolled:healing,hp:target==="hero"?s.hp:member.hp,maxHp});
@@ -248,23 +276,24 @@
     }
     function companionAttack(s,actor) {
       const c=active(s),F=s&&s.fight,member=s&&s.party&&s.party[actor.companionIndex],r=c&&c.actorResources&&c.actorResources[actor.id],target=F&&selectEnemy(s,c.targetEnemyId||F.targetEnemyId);
-      if(!c||!F||!target||!member||!r||!r.action)return false;
+      if(!c||!F||!target||!member||!r||!r.action||isIncapacitated(s,actor.id))return false;
       if(actor.companionName==="Brannoc"&&Number(s.hp)<(Number(s.max)||1)/2) {
         r.action=false;
-        const amount=(typeof env.d==="function"?env.d(8):5)+2;s.hp=Math.min(Number(s.max)||s.hp,s.hp+amount);
+        const amount=(typeof env.d==="function"?env.d(8):5)+2;s.hp=Math.min(Number(s.max)||s.hp,s.hp+amount);if(s.hp>0)removeCondition(s,"hero","unconscious");
         say(actor.name+" restores "+amount+" HP.");emit("combat:companion_action",{actor:actor.id,action:"heal",amount});return true;
       }
       const spatial=targetCheck(s,target.id,5,actor.id);
       if(!spatial.ok){say(spatial.reason+" Companion attacks require 5-foot reach.");emit("combat:attack_rejected",{actor:actor.id,target:target.id,reason:spatial.reason,range:5,distance:spatial.distance});return false;}
       r.action=false;
-      const helped=!!(c.helpAdvantageFor&&c.helpAdvantageFor[actor.id]),prone=!!((c.conditions[target.id]||c.conditions.enemy||{}).prone),adv=helped||prone;
-      const a=roll20(),b=adv?roll20():a,natural=Math.max(a,b),bonus=Number(member.attackBonus)||3;
+      const helped=!!(c.helpAdvantageFor&&c.helpAdvantageFor[actor.id]),prone=!!conditionsFor(s,target.id).prone;
+      const mode=conditionAttackMode(s,actor.id,target.id,{distance:spatial.distance,ranged:false,advantage:helped});
+      const a=roll20(),b=mode.advantage||mode.disadvantage?roll20():a,natural=mode.critical?20:mode.advantage?Math.max(a,b):mode.disadvantage?Math.min(a,b):a,bonus=Number(member.attackBonus)||3;
       const baseAC=Number(target.ac)||(data.FOES&&data.FOES[target.key]?Number(data.FOES[target.key][2]):10),coverBonus=spatial.cover==="three-quarters"?5:spatial.cover==="half"?2:0,ac=baseAC+coverBonus;
       const hit=natural===20||(natural!==1&&natural+bonus>=ac),dice=Math.max(1,Number(member.damageDice)||1),sides=Math.max(2,Number(member.damageSides)||6);
-      const damage=hit?((typeof env.roll==="function"?env.roll(dice*(natural===20?2:1),sides):dice)+(Number(member.damageBonus)||3)):0;
+      const damage=hit?((typeof env.roll==="function"?env.roll(dice*(natural===20||mode.critical?2:1),sides):dice)+(Number(member.damageBonus)||3)):0;
       if(hit){target.hp=Math.max(0,Number(target.hp)-damage);F.hp=target.hp;}if(helped)delete c.helpAdvantageFor[actor.id];
       say(actor.name+(hit?" hits "+target.n+" for "+damage+" damage.":" misses "+target.n+"."));
-      emit("combat:companion_attack",{actor:actor.id,target:target.id,rolls:adv?[a,b]:[a],advantage:adv,source:helped?"help":(prone?"prone_target":null),cover:spatial.cover,coverBonus,baseAC,ac,hit,damage});
+      emit("combat:companion_attack",{actor:actor.id,target:target.id,rolls:mode.advantage||mode.disadvantage?[a,b]:[a],advantage:mode.advantage,disadvantage:mode.disadvantage,critical:mode.critical,source:helped?"help":(prone?"prone_target":"condition"),cover:spatial.cover,coverBonus,baseAC,ac,hit,damage});
       finishDefeated(s);return true;
     }
     function advanceActor(c) {
@@ -277,8 +306,9 @@
         const actor=c.order[c.turnIndex];
         if(actor.id.indexOf("companion:")===0){
           const member=s.party&&s.party[actor.companionIndex];
-          if(member&&Number(member.hp)>0&&member.combatStatus!=="unconscious")companionAttack(s,actor);
-          else emit("combat:companion_turn_skipped",{actor:actor.id,reason:"unconscious"});
+          if(member&&Number(member.hp)>0&&member.combatStatus!=="unconscious"&&!isIncapacitated(s,actor.id))companionAttack(s,actor);
+          else emit("combat:companion_turn_skipped",{actor:actor.id,reason:!member||Number(member.hp)<=0||member.combatStatus==="unconscious"?"unconscious":"incapacitated"});
+          tickConditions(s,actor.id);
         }
         else if(actor.id.indexOf("enemy:")===0&&typeof enemyTurn==="function"){selectEnemy(s,actor.id);enemyTurn(c);syncTarget(s);}
         if(!s.fight)return true;advanceActor(c);
@@ -315,7 +345,7 @@
       emit("combat:started",{key:s.fight.key,round:1,initiative:order.map(a=>({id:a.id,initiative:a.initiative})),location:Object.assign({},c.location)});
       return c;
     }
-    function canUse(s,r) { const c=active(s); return !!(c && c.currentActor==="hero" && c.resources && c.resources[r]===true); }
+    function canUse(s,r) { const c=active(s); return !!(c && c.currentActor==="hero" && !isIncapacitated(s,"hero") && c.resources && c.resources[r]===true); }
     function consume(s,r) {
       const c=active(s);
       if (!canUse(s,r)) return false;
@@ -325,7 +355,7 @@
     }
     function move(s,feet) {
       const c=active(s), amount=Math.floor(Number(feet)||0);
-      if (!c || c.currentActor!=="hero" || amount<=0 || amount>c.resources.movement) return false;
+      if (!c || c.currentActor!=="hero" || isMovementBlocked(s,"hero") || isIncapacitated(s,"hero") || amount<=0 || amount>c.resources.movement) return false;
       c.resources.movement-=amount;
       emit("combat:movement",{feet:amount,remaining:c.resources.movement,round:c.round});
       return true;
@@ -337,7 +367,7 @@
     }
     function dash(s,actorId) {
       const c=active(s),actor=actorId||"hero",r=c&&c.actorResources&&c.actorResources[actor];
-      if(!c||c.currentActor!==actor||!r||r.action!==true||c.pendingOpportunityAttack)return false;
+      if(!c||c.currentActor!==actor||!r||r.action!==true||c.pendingOpportunityAttack||isIncapacitated(s,actor)||isMovementBlocked(s,actor))return false;
       const extra=movementSpeed(s,actor);r.action=false;r.movement=Math.max(0,Number(r.movement)||0)+extra;
       emit("combat:dash",{actor,extraMovement:extra,remainingMovement:r.movement,round:c.round});
       say((actor==="hero"?"You":actor)+" takes the Dash action and gains "+extra+" ft of movement.");
@@ -353,7 +383,7 @@
     }
     function disengage(s,actorId) {
       const c=active(s),actor=actorId||"hero",r=c&&c.actorResources&&c.actorResources[actor];
-      if(!c||c.currentActor!==actor||!r||!r.action||c.pendingOpportunityAttack)return false;
+      if(!c||c.currentActor!==actor||!r||!r.action||c.pendingOpportunityAttack||isIncapacitated(s,actor))return false;
       r.action=false;c.disengagedActors=c.disengagedActors||{};c.disengagedActors[actor]=true;
       emit("combat:disengage",{actor,round:c.round});say((actor==="hero"?"You":actor)+" takes the Disengage action.");return true;
     }
@@ -380,12 +410,14 @@
       const c=active(s);
       if(!c||!name)return false;
       const key=target==="enemy"?(c.targetEnemyId||"enemy"):target;
-      if(key!=="hero"&&!String(key).startsWith("enemy:"))return false;
+      const valid=key==="hero"||String(key).startsWith("enemy:")||(/^companion:\d+$/.test(String(key))&&s.party&&s.party[Number(String(key).split(":")[1])]);
+      if(!valid)return false;
       c.conditions[key]=c.conditions[key]||{};
       c.conditions[key][name]={rounds:Math.max(1,Math.floor(Number(rounds)||1)),data:data||null};
       if(String(key).startsWith("enemy:"))c.conditions.enemy=c.conditions[key];
-      if(target==="hero"&&["incapacitated","paralyzed","petrified","stunned","unconscious"].includes(name))endConcentration(s,"incapacitated");
-      emit("combat:condition_applied",{target:target,condition:name,rounds:c.conditions[target][name].rounds});
+      if(String(key).startsWith("companion:")&&name==="unconscious"){const p=s.party[Number(String(key).split(":")[1])];if(p)p.combatStatus="unconscious";}
+      if(key==="hero"&&INCAPACITATING_CONDITIONS.has(name))endConcentration(s,"incapacitated");
+      emit("combat:condition_applied",{target:key,condition:name,rounds:c.conditions[key][name].rounds});
       return true;
     }
     function removeCondition(s,target,name) {
@@ -393,7 +425,8 @@
       const key=target==="enemy"?(c&&c.targetEnemyId)||"enemy":target;
       if(!c||!c.conditions[key]||!c.conditions[key][name])return false;
       delete c.conditions[key][name];
-      emit("combat:condition_removed",{target:target,condition:name});
+      if(name==="unconscious"&&String(key).startsWith("companion:")){const p=s.party&&s.party[Number(String(key).split(":")[1])];if(p&&Number(p.hp)>0)p.combatStatus="active";}
+      emit("combat:condition_removed",{target:key,condition:name});
       return true;
     }
     function tickConditions(s,target) {
@@ -403,6 +436,9 @@
         c.conditions[key][name].rounds--;
         if(c.conditions[key][name].rounds<=0){delete c.conditions[key][name];expired.push(name);}
       });
+      if(String(key).startsWith("enemy:"))c.conditions.enemy=c.conditions[key];
+      if(expired.includes("unconscious")&&String(key).startsWith("companion:")){const p=s.party&&s.party[Number(String(key).split(":")[1])];if(p&&Number(p.hp)>0)p.combatStatus="active";}
+      expired.forEach(name=>emit("combat:condition_expired",{target:key,condition:name}));
       return expired;
     }
     function endConcentration(s,reason) {
@@ -439,6 +475,7 @@
     function takeDamage(s,amount,source) {
       const damage=Math.max(0,Number(amount)||0);if(!s||damage<=0)return 0;
       s.hp=Number(s.hp||0)-damage;checkConcentration(s,damage);
+      if(s.hp<=0){const c=active(s);if(c){c.conditions=c.conditions||{};c.conditions.hero=c.conditions.hero||{};c.conditions.hero.unconscious={rounds:999,data:null};}}
       emit("combat:damage_taken",{amount:damage,source:source||"unknown",hp:s.hp});
       return damage;
     }
@@ -448,15 +485,16 @@
     function enemyOpportunityAttack(s,enemyId) {
       const c=active(s),enemy=enemyList(s).find(e=>e.id===enemyId&&!e.defeated&&Number(e.hp)>0),resource=c&&c.actorResources&&c.actorResources[enemyId];
       if(!c||!enemy||!resource||resource.reaction!==true)return false;
-      const conditions=c.conditions&&c.conditions[enemyId]||{};
-      if(["incapacitated","paralyzed","petrified","stunned","unconscious"].some(k=>conditions[k]))return false;
+      if(isIncapacitated(s,enemyId))return false;
       resource.reaction=false;
       const foe=data.FOES&&data.FOES[enemy.key],bonus=foe?Number(foe[3])||0:Number(enemy.atk)||0;
-      const first=roll20(),disadvantage=!!(c.conditions.hero&&c.conditions.hero.prone)||!!c.dodgeDisadvantage,second=disadvantage?roll20():first,natural=disadvantage?Math.min(first,second):first;
+      const mode=conditionAttackMode(s,enemyId,"hero",{distance:5,ranged:false,disadvantage:!!c.dodgeDisadvantage});
+      const first=roll20(),second=mode.advantage||mode.disadvantage?roll20():first,natural=mode.advantage?Math.max(first,second):mode.disadvantage?Math.min(first,second):first;
+      c.dodgeDisadvantage=false;
       const heroAC=typeof env.ac==="function"?(Number(env.ac())||10):10,hit=natural===20||(natural!==1&&natural+bonus>=heroAC);
       let damage=0;
-      if(hit){const dice=Math.max(1,foe?Number(foe[4])||1:Number(enemy.damageDice)||1)*(natural===20?2:1),sides=Math.max(2,foe?Number(foe[5])||6:Number(enemy.damageSides)||6),extra=foe?Number(foe[6])||0:Number(enemy.damageBonus)||0;damage=(typeof env.roll==="function"?env.roll(dice,sides):dice)+extra;if(s.rage)damage=Math.floor(damage/2);takeDamage(s,damage,"opportunity:"+enemy.key);if(Number(s.hp)<=0&&typeof env.dying==="function")env.dying();}
-      emit("combat:enemy_opportunity_attack",{actor:enemyId,rolls:disadvantage?[first,second]:[first],disadvantage,attackBonus:bonus,heroAC,hit,damage});
+      if(hit){const dice=Math.max(1,foe?Number(foe[4])||1:Number(enemy.damageDice)||1)*(natural===20||mode.critical?2:1),sides=Math.max(2,foe?Number(foe[5])||6:Number(enemy.damageSides)||6),extra=foe?Number(foe[6])||0:Number(enemy.damageBonus)||0;damage=(typeof env.roll==="function"?env.roll(dice,sides):dice)+extra;if(s.rage)damage=Math.floor(damage/2);takeDamage(s,damage,"opportunity:"+enemy.key);if(Number(s.hp)<=0&&typeof env.dying==="function")env.dying();}
+      emit("combat:enemy_opportunity_attack",{actor:enemyId,rolls:mode.advantage||mode.disadvantage?[first,second]:[first],advantage:mode.advantage,disadvantage:mode.disadvantage,critical:mode.critical,attackBonus:bonus,heroAC,hit,damage});
       say(enemy.n+(hit?" strikes you as you retreat for "+damage+" damage.":" misses its opportunity attack."));
       return {hit,damage};
     }
@@ -555,11 +593,14 @@
         const e=selectEnemy(s,target==="enemy"?c.targetEnemyId:target);if(!e)return {ok:false,reason:"Target is defeated."};
         opts=opts||{};const range=Number.isFinite(Number(opts.range))?Number(opts.range):(opts.type==="ranged"?60:5);
         const actor=opts.actorId||"hero",spatial=targetCheck(s,e.id,range,actor);
+        if(isIncapacitated(s,actor))return {ok:false,reason:"The attacker is incapacitated."};
         if(!spatial.ok){emit("combat:attack_rejected",{actor,target:e.id,range,distance:spatial.distance,reason:spatial.reason});return {ok:false,reason:spatial.reason,range,distance:spatial.distance};}
-        const natural=roll20(opts.roll),total=natural+(Number(opts.attackBonus)||0),baseAC=Number(opts.ac)||Number(e.ac)||10,coverBonus=spatial.cover==="three-quarters"?5:spatial.cover==="half"?2:0,ac=baseAC+coverBonus;
-        const hit=natural===20||(natural!==1&&total>=ac),damage=hit?Math.max(0,Number(opts.damage)||0):0;
+        const mode=conditionAttackMode(s,actor,e.id,{ranged:opts.type==="ranged",distance:spatial.distance,advantage:!!opts.advantage,disadvantage:!!opts.disadvantage});
+        const first=roll20(opts.roll),second=mode.advantage||mode.disadvantage?roll20(opts.roll):first,natural=mode.advantage?Math.max(first,second):mode.disadvantage?Math.min(first,second):first;
+        const total=natural+(Number(opts.attackBonus)||0),baseAC=Number(opts.ac)||Number(e.ac)||10,coverBonus=spatial.cover==="three-quarters"?5:spatial.cover==="half"?2:0,ac=baseAC+coverBonus;
+        const critical=natural===20||mode.critical,hit=natural===20||(natural!==1&&total>=ac),damage=hit?Math.max(0,Number(opts.damage)||0):0;
         if(hit){e.hp=Math.max(0,e.hp-damage);s.fight.hp=e.hp;finishDefeated(s);}
-        return {ok:true,target:e.id,natural,total,hit,critical:natural===20,damage,range,distance:spatial.distance,cover:spatial.cover,coverBonus,baseAC,ac};
+        return {ok:true,target:e.id,natural,total,hit,critical,advantage:mode.advantage,disadvantage:mode.disadvantage,damage,range,distance:spatial.distance,cover:spatial.cover,coverBonus,baseAC,ac};
       },
       savingThrow(s,index,dc,opts) {
         opts=opts||{}; const natural=roll20(opts.roll);
@@ -573,6 +614,7 @@
       HC.tactics.moveTo=function(s,x,y,actorId){
         const c=active(s),actor=actorId||"hero";
         if(c&&c.pendingOpportunityAttack)return {ok:false,reason:"Resolve the pending opportunity attack first."};
+        if(c&&(isIncapacitated(s,actor)||isMovementBlocked(s,actor)))return {ok:false,reason:isIncapacitated(s,actor)?"This combatant is incapacitated and cannot move.":"This combatant's movement is restricted by a condition."};
         const mover=HC.tactics.unit(s,actor),before=mover?{x:mover.x,y:mover.y}:null;
         const threatened=actor.indexOf("enemy:")===0&&mover&&HC.tactics.unit(s,"hero")&&HC.tactics.distance(s,"hero",actor)<=5;
         const heroThreats=actor==="hero"&&mover?c.order.filter(a=>a.id.indexOf("enemy:")===0&&HC.tactics.unit(s,a.id)&&HC.tactics.distance(s,a.id,"hero")<=5).map(a=>a.id):[];
@@ -605,11 +647,13 @@
     env.enemy=function() {
       if (!executingEnemy || !env.S || !env.S.fight) return;
       const s=env.S,c=active(s),F=s.fight;
-      if(!c)return typeof legacyEnemy==="function"?legacyEnemy():undefined;
+      if(!c){const result=typeof legacyEnemy==="function"?legacyEnemy():undefined;executingEnemy=false;return result;}
       const actor=c.order[c.turnIndex],target=selectEnemy(s,actor&&actor.id&&actor.id.indexOf("enemy:")===0?actor.id:c.targetEnemyId);
-      if(!target)return;
-      const actorId=actor&&actor.id||"enemy:0",combatTarget=chooseEnemyTarget(s,actorId);
-      if(!combatTarget)return;
+      if(!target){executingEnemy=false;return;}
+      const actorId=actor&&actor.id||"enemy:0";
+      if(isIncapacitated(s,actorId)){emit("combat:enemy_turn_skipped",{actor:actorId,reason:"incapacitated"});tickConditions(s,actorId);executingEnemy=false;return;}
+      const combatTarget=chooseEnemyTarget(s,actorId);
+      if(!combatTarget){executingEnemy=false;return;}
       const queued=c.reactionQueued,boost=queued==="shield"?5:(queued==="brace"?2:0);
       const grappledAtTurnStart=!!(c.conditions[actorId]&&c.conditions[actorId].grappled||c.conditions.enemy&&c.conditions.enemy.grappled);
       const boostApplied=!!boost&&!grappledAtTurnStart&&combatTarget.id==="hero";
@@ -686,11 +730,12 @@
           const foe=data.FOES && data.FOES[F.key];
           const dodging=!!c.dodgeDisadvantage;
           const enemyConditions=c.conditions[actorId]||c.conditions.enemy||{},targetConditions=c.conditions[combatTarget.id]||{};
-          const prone=!!enemyConditions.prone,hiddenTarget=!!targetConditions.hidden;
+          const hiddenTarget=!!targetConditions.hidden;
           const targetDistance=HC.tactics&&typeof HC.tactics.distance==="function"?HC.tactics.distance(s,actorId,combatTarget.id):0;
           const rangeDisadvantage=profile.ranged&&(targetDistance<=5||targetDistance>profile.normalRange);
-          const disadvantage=dodging||prone||hiddenTarget||rangeDisadvantage;
-          const first=roll20(), second=disadvantage?roll20():first, natural=Math.min(first,second);
+          const mode=conditionAttackMode(s,actorId,combatTarget.id,{ranged:profile.ranged,distance:targetDistance,disadvantage:dodging||hiddenTarget||rangeDisadvantage});
+          const advantage=mode.advantage,disadvantage=mode.disadvantage;
+          const first=roll20(), second=advantage||disadvantage?roll20():first, natural=mode.critical? (advantage?Math.max(first,second):disadvantage?Math.min(first,second):first) : advantage?Math.max(first,second):disadvantage?Math.min(first,second):first;
           c.dodgeDisadvantage=false; F.dodging=false;
           const targetBaseAC=combatTarget.id==="hero"?(typeof env.ac==="function"?(Number(env.ac())||10):10):(Number(combatTarget.member&&combatTarget.member.ac)||12);
           const coverType=HC.tactics&&typeof HC.tactics.coverTo==="function"?HC.tactics.coverTo(s,actorId,combatTarget.id):"none";
@@ -704,9 +749,9 @@
           const sides=Math.max(2,foe?Number(foe[5])||6:Number(F.damageSides)||6);
           const baseDamageBonus=foe?Number(foe[6])||0:Number(F.damageBonus)||0;
           const damageBonus=baseDamageBonus+(phaseTwo?2:0);
-          emit("combat:enemy_attack",{rolls:disadvantage?[first,second]:[first],disadvantage,natural,attackBonus,heroAC,hit,phase:phaseTwo?2:1,heavyBlow,damageDice,sides,damageBonus,targetId:combatTarget.id,targetName:combatTarget.name,cover:coverType,coverBonus,attackType:profile.type,range:profile.normalRange,longRange:profile.longRange,distance:targetDistance});
+          emit("combat:enemy_attack",{rolls:advantage||disadvantage?[first,second]:[first],advantage,disadvantage,critical:mode.critical,natural,attackBonus,heroAC,hit,phase:phaseTwo?2:1,heavyBlow,damageDice,sides,damageBonus,targetId:combatTarget.id,targetName:combatTarget.name,cover:coverType,coverBonus,attackType:profile.type,range:profile.normalRange,longRange:profile.longRange,distance:targetDistance});
           if (hit) {
-            const dice=damageDice*(natural===20?2:1);
+            const dice=damageDice*(natural===20||mode.critical?2:1);
             let damage=(typeof env.roll==="function"?env.roll(dice,sides):dice)+damageBonus;
             if (combatTarget.id==="hero") {
               if (s.rage) damage=Math.floor(damage/2);
@@ -882,14 +927,14 @@
         const amount=Math.max(0,rollDamage(dice,sides)+castingMod),healingTarget=c.healingTargetId||"hero";
         if(healingTarget==="hero"){
           const before=Number(s.hp)||0;s.hp=Math.min(Number(s.max)||amount,before+amount);
-          if(s.hp>0)s.deathSaves=null;
+          if(s.hp>0){s.deathSaves=null;removeCondition(s,"hero","unconscious");}
           emit("combat:healing_spell_target_resolved",{spell:name,target:"hero",amount:Math.max(0,s.hp-before),hp:s.hp,maxHp:s.max});
           say(name+" restores "+Math.max(0,s.hp-before)+" HP to you.");
         }else{
           const idx=Number(String(healingTarget).split(":")[1]),member=s.party&&s.party[idx];
           if(!member)return false;
           ensureCompanionVitals(s,member);
-          const before=Number(member.hp)||0;member.hp=Math.min(Number(member.maxHp)||amount,before+amount);member.combatStatus="active";
+          const before=Number(member.hp)||0;member.hp=Math.min(Number(member.maxHp)||amount,before+amount);member.combatStatus="active";removeCondition(s,healingTarget,"unconscious");
           const unit=c.tacticalMap&&c.tacticalMap.units&&c.tacticalMap.units[healingTarget];if(unit)unit.kind="companion";
           emit("combat:healing_spell_target_resolved",{spell:name,target:healingTarget,amount:Math.max(0,member.hp-before),hp:member.hp,maxHp:member.maxHp});
           say(name+" restores "+Math.max(0,member.hp-before)+" HP to "+member.name+".");
@@ -941,36 +986,46 @@
     if (typeof legacyHit==="function") env.hit=function(die,bonus,label) {
       const s=env.S,c=active(s);
       if (!c || !s.fight) return legacyHit.apply(this,arguments);
+      if(isIncapacitated(s,"hero")){say("You cannot attack while incapacitated.");emit("combat:attack_rejected",{actor:"hero",reason:"incapacitated"});return false;}
       const text=String(label||"").toLowerCase(),ranged=/ranged|bow|crossbow|sling|javelin|thrown/.test(text),range=ranged?60:5;
       const target=c.targetEnemyId||s.fight.targetEnemyId,spatial=targetCheck(s,target,range,"hero");
       if(!spatial.ok){say(spatial.reason+" Weapon reach: "+range+" feet.");emit("combat:attack_rejected",{actor:"hero",target,range,distance:spatial.distance,reason:spatial.reason});return false;}
-      const hidden=!!(c.conditions.hero && c.conditions.hero.hidden);
-      const helped=!!c.helpAdvantage;
-      const proneTarget=!!(c.conditions.enemy && c.conditions.enemy.prone);
-      const advantage=hidden||helped||proneTarget,coverBonus=spatial.cover==="three-quarters"?5:spatial.cover==="half"?2:0,originalAC=env.ac;
+      const hidden=!!(c.conditions.hero&&c.conditions.hero.hidden),helped=!!c.helpAdvantage;
+      const mode=conditionAttackMode(s,"hero",target,{ranged,distance:spatial.distance,advantage:hidden||helped});
+      const coverBonus=spatial.cover==="three-quarters"?5:spatial.cover==="half"?2:0,originalAC=env.ac,originalD=env.d,originalRoll=env.roll;
       const runLegacyHit=()=>{
         if(coverBonus&&typeof originalAC==="function")env.ac=function(){return (Number(originalAC.apply(this,arguments))||10)+coverBonus;};
         try{return legacyHit.apply(this,arguments);}finally{if(typeof originalAC==="function")env.ac=originalAC;}
       };
-      if (!advantage) return runLegacyHit();
-      if (helped) c.helpAdvantage=false;
-      if (hidden) removeCondition(s,"hero","hidden");
-      const originalD=env.d;
-      let first=true;
-      env.d=function(sides) {
-        if (first && Number(sides)===20) {
+      if(helped)c.helpAdvantage=false;
+      if(hidden)removeCondition(s,"hero","hidden");
+      if(!mode.advantage&&!mode.disadvantage&&!mode.critical)return runLegacyHit();
+      let attackNatural=null,first=true;
+      env.d=function(sides){
+        if(first&&Number(sides)===20){
           first=false;
-          const a=typeof originalD==="function"?originalD(20):roll20();
-          const b=typeof originalD==="function"?originalD(20):roll20();
-          return Math.max(a,b);
+          if(mode.advantage||mode.disadvantage){
+            const a=typeof originalD==="function"?originalD(20):roll20(),b=typeof originalD==="function"?originalD(20):roll20();
+            attackNatural=mode.advantage?Math.max(a,b):Math.min(a,b);return attackNatural;
+          }
+          const n=typeof originalD==="function"?originalD(20):roll20();attackNatural=n;return n;
         }
         return typeof originalD==="function"?originalD(sides):Math.floor(Math.random()*sides)+1;
       };
-      try {
-        const source=hidden?"hide":(helped?"help":"prone_target");
-        emit("combat:advantage_used",{source,attack:"weapon"});
+      let criticalDamagePending=!!mode.critical;
+      if(typeof originalRoll==="function")env.roll=function(count,sides){
+        const dice=Math.max(1,Number(count)||1),rolledCount=criticalDamagePending&&attackNatural!==20?dice*2:dice;
+        criticalDamagePending=false;return originalRoll(rolledCount,sides);
+      };
+      try{
+        if(mode.advantage)emit("combat:advantage_used",{source:hidden?"hide":(helped?"help":"condition"),attack:"weapon"});
+        if(mode.disadvantage)emit("combat:disadvantage_applied",{source:"condition",attack:"weapon"});
+        if(mode.critical)emit("combat:critical_condition",{target,condition:conditionsFor(s,target).paralyzed?"paralyzed":"unconscious"});
         return runLegacyHit();
-      } finally { env.d=originalD;if(typeof originalAC==="function")env.ac=originalAC; }
+      }finally{
+        env.d=originalD;if(typeof originalRoll==="function")env.roll=originalRoll;
+        if(typeof originalAC==="function")env.ac=originalAC;
+      }
     };
 
     const legacyStory=env.story;
