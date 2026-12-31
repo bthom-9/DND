@@ -58,7 +58,6 @@ else if(act=='wind'){const n=d(10)+S.lv;S.hp=Math.min(S.max,S.hp+n);S.wind=0;say
 else if(act=='potion'){const n=roll(2,4)+2;S.potions--;S.hp=Math.min(S.max,S.hp+n);say(`The potion restores ${n} HP.`)}
 else if(act=='run'){if(check(1,12,'Escape')){S.fight=null;return go()}}
 else cast(act);
-if(F.hp>0&&S.pal){if(S.pal=='Brannoc'&&S.hp<S.max/2){const n=d(8)+2;S.hp=Math.min(S.max,S.hp+n);say(`Brannoc heals you for ${n}.`)}else hit(6,3,S.pal)}
 if(F.hp<=0){const w=F.win;if(typeof w==='string'&&w.startsWith('delve:')&&window.HC&&HC.combat&&typeof HC.combat.resolveVictory==='function'){HC.combat.resolveVictory(`${F.n} falls.`)}else{S.fight=null;say(`${F.n} falls.`);xp(FOES[F.key][7]);const g=roll(3,6);S.gold+=g;say(`You find ${g} gold.`);note(`Defeated ${F.n}.`);if(d(100)>97)loot();after(w)}}else enemy();save();draw()}
 function after(w){if(w&&w[1]==':'){const c=w.slice(2);if(w[0]=='c')adv(c);else if(w[0]=='t')tale(+c);else if(w[0]=='p'){S.own=2;say('The stranger yields.')}else if(w[0]=='k')step(+c);else{const q=SECRET[c];q[3]();S.done2.push(c);xp(500);note(`Saved the people of ${c} and received ${q[2]}.`);say(`Reward: ${q[2]}.`)}return}
 if(w=='side'){const q=S.side;S.gold+=25;S.rep++;xp(150);note(`Finished ${q.who}’s task at ${q.place}.`);S.friends.push(q.who);S.side=null}
