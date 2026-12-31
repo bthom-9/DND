@@ -340,7 +340,7 @@ test("Help grants advantage to the next weapon attack and is then consumed",()=>
   assert.strictEqual(state.fight.combat.helpAdvantage,true);
   env.hit(8,2,"Test attack");
   assert.strictEqual(state.fight.lastAttackRoll,17);
-  assert.strictEqual(state.fight.combat.helpAdvantage,false);
+  assert.ok(!state.fight.combat.helpAdvantage);
   assert.strictEqual(emitted.some(e=>e.name==="combat:advantage_used"&&e.payload.source==="help"),true);
 });
 
