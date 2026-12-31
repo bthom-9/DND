@@ -540,7 +540,7 @@
         const success=stealth>=passive;
         emit("combat:hide_check",{roll:stealth,passivePerception:passive,success});
         if(success) {
-          rules.applyCondition(s,"hero","hidden",1,{stealth,passivePerception:passive});
+          rules.applyCondition(s,"hero","hidden",10,{stealth,passivePerception:passive});
           say("Hide succeeds: Stealth "+stealth+" beats passive Perception "+passive+". Your next weapon attack has advantage; attacks against you have disadvantage until you attack.");
         } else say("Hide fails: Stealth "+stealth+" does not beat passive Perception "+passive+".");
       });
