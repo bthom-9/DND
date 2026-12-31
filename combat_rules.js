@@ -86,7 +86,7 @@
         const amount=(typeof env.d==="function"?env.d(8):5)+2;s.hp=Math.min(Number(s.max)||s.hp,s.hp+amount);
         say(actor.name+" restores "+amount+" HP.");emit("combat:companion_action",{actor:actor.id,action:"heal",amount});return true;
       }
-      const helped=!!(c.helpAdvantageFor&&c.helpAdvantageFor[actor.id]),prone=!!(c.conditions.enemy&&c.conditions.enemy.prone),adv=helped||prone;
+      const helped=!!(c.helpAdvantageFor&&c.helpAdvantageFor[actor.id]),prone=!!((c.conditions[target.id]||c.conditions.enemy||{}).prone),adv=helped||prone;
       const a=roll20(),b=adv?roll20():a,natural=Math.max(a,b),bonus=Number(member.attackBonus)||3;
       const ac=Number(target.ac)||(data.FOES&&data.FOES[target.key]?Number(data.FOES[target.key][2]):10);
       const hit=natural===20||(natural!==1&&natural+bonus>=ac),dice=Math.max(1,Number(member.damageDice)||1),sides=Math.max(2,Number(member.damageSides)||6);
@@ -171,6 +171,7 @@
       if(key!=="hero"&&!String(key).startsWith("enemy:"))return false;
       c.conditions[key]=c.conditions[key]||{};
       c.conditions[key][name]={rounds:Math.max(1,Math.floor(Number(rounds)||1)),data:data||null};
+      if(String(key).startsWith("enemy:"))c.conditions.enemy=c.conditions[key];
       if(target==="hero"&&["incapacitated","paralyzed","petrified","stunned","unconscious"].includes(name))endConcentration(s,"incapacitated");
       emit("combat:condition_applied",{target:target,condition:name,rounds:c.conditions[target][name].rounds});
       return true;
