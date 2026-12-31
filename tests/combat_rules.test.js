@@ -711,7 +711,7 @@ function makeSpatialRuntime() {
     FOES:{wolf:["Wolf",20,13,4,1,6,0,50],goblin:["Goblin",20,15,2,1,6,0,50]}};
   const env={document:{},S:state,HC_COMBAT_DATA:data,d:()=>15,roll:()=>4,prof:()=>2,sm:()=>3,gear:()=>0,slots:()=>[2,2,2],
     turn:action=>env.cast(action),say:()=>{},save:()=>{},draw:()=>{},enemy:()=>{}};
-  const HC={bus:{emit:(name,payload)=>events.push({name,payload})}};
+  const HC={bus:{emit:(name,payload)=>events.push({name,payload})},spells:{slotsFor:()=>[2,2,2]}};
   attachTactical(HC,env);
   const rules=attachCombatRules(HC,env);
   rules.beginEncounter(state,{enemyKey:"wolf",enemyDex:-20,roll:()=>20});
