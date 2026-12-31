@@ -93,7 +93,8 @@
         {id:"hero",name:s.name||"You",initiative:roll20(opts.roll)+dex(s),dexterity:dex(s)},
         ...companionActors(s,opts),
         {id:"enemy",name:s.fight.n||key,initiative:roll20(opts.roll)+edex,dexterity:edex}
-      ].sort((a,b)=>b.initiative-a.initiative||b.dexterity-a.dexterity||(a.id==="hero"?-1:(a.id==="enemy"?1:-1)));
+      ].sort((a,b)=>b.initiative-a.initiative||b.dexterity-a.dexterity||
+        (a.id==="hero"?-1:(b.id==="hero"?1:(a.id==="enemy"?1:(b.id==="enemy"?-1:a.companionIndex-b.companionIndex)))));
       const c = {
         version:2,round:1,turnNumber:0,order:order,turnIndex:0,currentActor:order[0].id,
         resources:null,actorResources:{},helpAdvantageFor:{},reactionQueued:null,
@@ -523,7 +524,7 @@
       const tacticalStatus=tactical.length?"<p>"+tactical.join(" · ")+"</p>":"";
       const death=Number(s.hp)<=0?"<p><b>Unconscious</b> · Death saves "+(s.deathSaves?s.deathSaves.successes+"/3 successes, "+s.deathSaves.failures+"/3 failures":"pending")+"</p>":"";
       const reaction=c.resources.reaction?"Ready a brace reaction (+2 AC, house rule)":"Reaction used";
-      return html+"<section data-hc-combat-rules=\"1\" class=\"life-panel\"><h3>Combat · Round "+c.round+"</h3><p>Initiative: "+c.order.map(a=>a.name+" "+a.initiative).join(" · ")+"</p><p>Action: "+status("action")+" · Bonus action: "+status("bonusAction")+" · Reaction: "+status("reaction")+" · Movement: "+c.resources.movement+" ft</p>"+death+"<p><button type=\"button\" "+(c.resources.reaction?"":"disabled")+" onclick=\"HC.combatRules.useReaction(S,'brace');if(typeof save==='function')save();if(typeof draw==='function')draw()\">"+reaction+"</button> <button type=\"button\" onclick=\"HC.combatRules.endPlayerTurn(S);if(typeof save==='function')save();if(typeof draw==='function')draw()\">End turn</button></p></section>";
+      return html+"<section data-hc-combat-rules=\"1\" class=\"life-panel\"><h3>Combat · Round "+c.round+"</h3><p>Initiative: "+c.order.map(a=>a.name+" "+a.initiative).join(" · ")+"</p><p>Current turn: "+((c.order.find(a=>a.id===c.currentActor)||{}).name||c.currentActor)+"</p><p>Action: "+status("action")+" · Bonus action: "+status("bonusAction")+" · Reaction: "+status("reaction")+" · Movement: "+c.resources.movement+" ft</p>"+death+"<p><button type=\"button\" "+(c.resources.reaction?"":"disabled")+" onclick=\"HC.combatRules.useReaction(S,'brace');if(typeof save==='function')save();if(typeof draw==='function')draw()\">"+reaction+"</button> <button type=\"button\" onclick=\"HC.combatRules.endPlayerTurn(S);if(typeof save==='function')save();if(typeof draw==='function')draw()\">End turn</button></p></section>";
     };
 
     rules.endPlayerTurn=function(s) {
