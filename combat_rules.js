@@ -990,11 +990,11 @@
       env.d=function(sides){
         if(first&&Number(sides)===20){
           first=false;
-          if(mode.critical){const n=typeof originalD==="function"?originalD(20):roll20();attackNatural=n;return n;}
           if(mode.advantage||mode.disadvantage){
             const a=typeof originalD==="function"?originalD(20):roll20(),b=typeof originalD==="function"?originalD(20):roll20();
             attackNatural=mode.advantage?Math.max(a,b):Math.min(a,b);return attackNatural;
           }
+          const n=typeof originalD==="function"?originalD(20):roll20();attackNatural=n;return n;
         }
         return typeof originalD==="function"?originalD(sides):Math.floor(Math.random()*sides)+1;
       };
