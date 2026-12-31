@@ -1173,4 +1173,50 @@ test("Healing potion rejects unavailable actions and does not consume inventory"
   assert.strictEqual(result.ok,false);assert.strictEqual(s.potions,1);
   assert.strictEqual(p.hp,p.maxHp);
 });
+
+function configureHealingSpellRuntime(r){
+  r.state.cls="Cleric";
+  r.env.HC_COMBAT_DATA.SP["Cure Wounds"]=[1,"heal",1,8];
+  r.env.HC_COMBAT_DATA.SP["Healing Word"]=[1,"heal",1,4];
+  r.env.HC_COMBAT_DATA.LIST.Cleric="Cure Wounds,Healing Word";
+  r.env.HC_COMBAT_DATA.C.Cleric=[8,0,8,16,2,[4,5],[],4];
+  return r;
+}
+
+test("Cure Wounds can revive a downed companion at touch range and costs an action",()=>{
+  const r=configureHealingSpellRuntime(makeSpatialRuntime([{name:"Brannoc"}])),s=r.state,c=s.fight.combat,p=s.party[0];
+  r.rules.takeCompanionDamage(s,"companion:0",p.hp,"test");
+  const result=r.rules.castHealingSpell(s,"Cure Wounds","companion:0");
+  assert.strictEqual(result,true);assert.strictEqual(p.hp,7);assert.strictEqual(p.combatStatus,"active");
+  assert.strictEqual(c.resources.action,false);assert.strictEqual(c.resources.bonusAction,true);
+  assert.strictEqual(s.used[0],1);assert.strictEqual(c.tacticalMap.units["companion:0"].kind,"companion");
+  assert.ok(r.events.some(e=>e.name==="combat:healing_spell_target_resolved"&&e.payload.target==="companion:0"));
+});
+
+test("Healing Word heals a companion as a bonus action and preserves the action",()=>{
+  const r=configureHealingSpellRuntime(makeSpatialRuntime([{name:"Brannoc"}])),s=r.state,c=s.fight.combat,p=s.party[0];
+  r.rules.takeCompanionDamage(s,"companion:0",p.hp,"test");
+  const result=r.rules.castHealingSpell(s,"Healing Word","companion:0");
+  assert.strictEqual(result,true);assert.strictEqual(p.hp,7);assert.strictEqual(p.combatStatus,"active");
+  assert.strictEqual(c.resources.action,true);assert.strictEqual(c.resources.bonusAction,false);
+  assert.strictEqual(c.bonusActionSpellCast,true);assert.strictEqual(s.used[0],1);
+});
+
+test("Healing spells reject out-of-range targets before spending actions or slots",()=>{
+  const r=configureHealingSpellRuntime(makeSpatialRuntime([{name:"Brannoc"}])),s=r.state,c=s.fight.combat,p=s.party[0];
+  p.hp=1;p.combatStatus="active";c.tacticalMap.units["companion:0"].x=4;c.tacticalMap.units["companion:0"].y=4;
+  const result=r.rules.castHealingSpell(s,"Cure Wounds","companion:0");
+  assert.strictEqual(result,false);assert.strictEqual(p.hp,1);
+  assert.strictEqual(c.resources.action,true);assert.strictEqual(s.used[0],0);
+});
+
+test("Combat panel exposes only known, in-range companion healing spells",()=>{
+  const r=configureHealingSpellRuntime(makeSpatialRuntime([{name:"Brannoc"}])),s=r.state,p=s.party[0];
+  p.hp=1;p.combatStatus="active";
+  const html=r.env.story();
+  assert.ok(html.includes('data-hc-healing-spells="1"'));
+  assert.ok(html.includes('data-hc-heal-spell="Cure Wounds"'));
+  assert.ok(html.includes('data-hc-heal-spell="Healing Word"'));
+  assert.ok(html.includes('data-hc-heal-target="companion:0"'));
+});
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");
