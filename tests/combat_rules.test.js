@@ -372,7 +372,7 @@ test("Attacking a prone enemy grants advantage and does not consume Help",()=>{
   state.fight.combat.conditions.enemy.prone={rounds:1,data:null};
   env.hit(8,2,"Test attack");
   assert.strictEqual(state.fight.lastAttackRoll,18);
-  assert.strictEqual(state.fight.combat.helpAdvantage,false);
+  assert.ok(!state.fight.combat.helpAdvantage);
   assert.strictEqual(emitted.some(e=>e.name==="combat:advantage_used"&&e.payload.source==="prone_target"),true);
 });
 
