@@ -1219,4 +1219,67 @@ test("Combat panel exposes only known, in-range companion healing spells",()=>{
   assert.ok(html.includes('data-hc-heal-spell="Healing Word"'));
   assert.ok(html.includes('data-hc-heal-target="companion:0"'));
 });
+
+test("Stunned hero cannot act, react, dash, or move and the condition expires after its turn",()=>{
+  const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
+  assert.strictEqual(r.rules.applyCondition(s,"hero","stunned",1),true);
+  assert.strictEqual(r.rules.canUse(s,"action"),false);
+  assert.strictEqual(r.rules.move(s,5),false);
+  assert.strictEqual(r.rules.dash(s,"hero"),false);
+  assert.strictEqual(r.rules.useReaction(s,"brace"),false);
+  assert.strictEqual(r.HC.tactics.moveTo(s,2,4,"hero").ok,false);
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  assert.strictEqual(c.conditions.hero.stunned,undefined);
+});
+
+test("Poisoned attacker rolls with disadvantage while blinded target grants advantage",()=>{
+  const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
+  m.units["enemy:0"].x=2;m.units["enemy:0"].y=4;
+  r.rules.applyCondition(s,"hero","poisoned",2);
+  let rolls=[15,5],result=r.rules.attack(s,"enemy:0",{actorId:"hero",range:5,attackBonus:10,ac:13,damage:5,roll:()=>rolls.shift()});
+  assert.strictEqual(result.disadvantage,true);assert.strictEqual(result.natural,5);
+  r.rules.removeCondition(s,"hero","poisoned");r.rules.applyCondition(s,"enemy:0","blinded",2);
+  rolls=[5,15];result=r.rules.attack(s,"enemy:0",{actorId:"hero",range:5,attackBonus:10,ac:13,damage:5,roll:()=>rolls.shift()});
+  assert.strictEqual(result.advantage,true);assert.strictEqual(result.natural,15);
+});
+
+test("Melee attacks against paralyzed targets have advantage and critical damage",()=>{
+  const r=makeSpatialRuntime(),s=r.state,m=s.fight.combat.tacticalMap;
+  m.units["enemy:0"].x=2;m.units["enemy:0"].y=4;
+  r.rules.applyCondition(s,"enemy:0","paralyzed",2);
+  const rolls=[12,8],result=r.rules.attack(s,"enemy:0",{actorId:"hero",range:5,attackBonus:10,ac:13,damage:5,roll:()=>rolls.shift()});
+  assert.strictEqual(result.advantage,true);assert.strictEqual(result.critical,true);
+  assert.strictEqual(result.damage,10);
+});
+
+test("Restrained and grappled combatants cannot move",()=>{
+  const r=makeSpatialRuntime(),s=r.state;
+  r.rules.applyCondition(s,"hero","restrained",2);
+  assert.strictEqual(r.rules.move(s,5),false);
+  assert.strictEqual(r.HC.tactics.moveTo(s,2,4,"hero").ok,false);
+  r.rules.removeCondition(s,"hero","restrained");
+  r.rules.applyCondition(s,"hero","grappled",2);
+  assert.strictEqual(r.rules.move(s,5),false);
+});
+
+test("Conditions can affect companions, impose disadvantage, and expire after their turn",()=>{
+  const r=makeSpatialRuntime([{name:"Brannoc"}]),s=r.state,c=s.fight.combat,m=c.tacticalMap;
+  m.units["enemy:0"].x=2;m.units["enemy:0"].y=3;
+  r.rules.applyCondition(s,"companion:0","poisoned",2);
+  const rolls=[15,5,15,15];let i=0;r.env.d=()=>rolls[i++]||15;
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  const attack=r.events.find(e=>e.name==="combat:companion_attack");
+  assert.ok(attack);assert.strictEqual(attack.payload.disadvantage,true);
+  assert.strictEqual(c.conditions["companion:0"].poisoned.rounds,1);
+});
+
+test("Incapacitated enemies skip their turns and tick condition duration",()=>{
+  const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat;
+  c.order=c.order.filter(a=>a.id!=="enemy:1");delete c.actorResources["enemy:1"];delete c.tacticalMap.units["enemy:1"];
+  s.fight.enemies=s.fight.enemies.filter(e=>e.id!=="enemy:1");
+  r.rules.applyCondition(s,"enemy:0","stunned",1);
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  assert.ok(r.events.some(e=>e.name==="combat:enemy_turn_skipped"&&e.payload.actor==="enemy:0"));
+  assert.strictEqual(c.conditions["enemy:0"].stunned,undefined);
+});
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");
