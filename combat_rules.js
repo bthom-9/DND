@@ -613,8 +613,12 @@
       const hidden=!!(c.conditions.hero && c.conditions.hero.hidden);
       const helped=!!c.helpAdvantage;
       const proneTarget=!!(c.conditions.enemy && c.conditions.enemy.prone);
-      const advantage=hidden||helped||proneTarget;
-      if (!advantage) return legacyHit.apply(this,arguments);
+      const advantage=hidden||helped||proneTarget,coverBonus=spatial.cover==="three-quarters"?5:spatial.cover==="half"?2:0,originalAC=env.ac;
+      const runLegacyHit=()=>{
+        if(coverBonus&&typeof originalAC==="function")env.ac=function(){return (Number(originalAC.apply(this,arguments))||10)+coverBonus;};
+        try{return legacyHit.apply(this,arguments);}finally{if(typeof originalAC==="function")env.ac=originalAC;}
+      };
+      if (!advantage) return runLegacyHit();
       if (helped) c.helpAdvantage=false;
       if (hidden) removeCondition(s,"hero","hidden");
       const originalD=env.d;
@@ -631,8 +635,8 @@
       try {
         const source=hidden?"hide":(helped?"help":"prone_target");
         emit("combat:advantage_used",{source,attack:"weapon"});
-        return legacyHit.apply(this,arguments);
-      } finally { env.d=originalD; }
+        return runLegacyHit();
+      } finally { env.d=originalD;if(typeof originalAC==="function")env.ac=originalAC; }
     };
 
     const legacyStory=env.story;
