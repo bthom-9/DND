@@ -340,7 +340,7 @@ test("Help grants advantage to the next weapon attack and is then consumed",()=>
   assert.strictEqual(state.fight.combat.helpAdvantage,true);
   env.hit(8,2,"Test attack");
   assert.strictEqual(state.fight.lastAttackRoll,17);
-  assert.strictEqual(state.fight.combat.helpAdvantage,false);
+  assert.ok(!state.fight.combat.helpAdvantage);
   assert.strictEqual(emitted.some(e=>e.name==="combat:advantage_used"&&e.payload.source==="help"),true);
 });
 
@@ -365,6 +365,15 @@ test("Hidden hero imposes disadvantage on the next enemy attack",()=>{
   const attack=emitted.find(e=>e.name==="combat:enemy_attack");
   assert.strictEqual(attack.payload.disadvantage,true);
   assert.deepStrictEqual(attack.payload.rolls,[18,2]);
+});
+
+test("Attacking a prone enemy grants advantage and does not consume Help",()=>{
+  const {state,env,emitted}=makeHelpHideRuntime([4,18]);
+  state.fight.combat.conditions.enemy.prone={rounds:1,data:null};
+  env.hit(8,2,"Test attack");
+  assert.strictEqual(state.fight.lastAttackRoll,18);
+  assert.ok(!state.fight.combat.helpAdvantage);
+  assert.strictEqual(emitted.some(e=>e.name==="combat:advantage_used"&&e.payload.source==="prone_target"),true);
 });
 
 test("A successful Hide grants advantage on the next weapon attack and breaks stealth",()=>{

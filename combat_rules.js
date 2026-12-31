@@ -453,8 +453,10 @@
       if (!c || !s.fight) return legacyHit.apply(this,arguments);
       const hidden=!!(c.conditions.hero && c.conditions.hero.hidden);
       const helped=!!c.helpAdvantage;
-      if (!hidden && !helped) return legacyHit.apply(this,arguments);
-      c.helpAdvantage=false;
+      const proneTarget=!!(c.conditions.enemy && c.conditions.enemy.prone);
+      const advantage=hidden||helped||proneTarget;
+      if (!advantage) return legacyHit.apply(this,arguments);
+      if (helped) c.helpAdvantage=false;
       if (hidden) removeCondition(s,"hero","hidden");
       const originalD=env.d;
       let first=true;
@@ -468,7 +470,8 @@
         return typeof originalD==="function"?originalD(sides):Math.floor(Math.random()*sides)+1;
       };
       try {
-        emit("combat:advantage_used",{source:hidden?"hide":"help",attack:"weapon"});
+        const source=hidden?"hide":(helped?"help":"prone_target");
+        emit("combat:advantage_used",{source,attack:"weapon"});
         return legacyHit.apply(this,arguments);
       } finally { env.d=originalD; }
     };
