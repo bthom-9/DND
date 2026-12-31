@@ -282,7 +282,7 @@ test("A failed grapple still spends the action but does not apply a condition", 
   const {state,env}=makeManeuverRuntime([1,20]);
   assert.strictEqual(env.doAction("grapple"),true);
   assert.strictEqual(state.fight.combat.resources.action,false);
-  assert.strictEqual(state.fight.combat.conditions.enemy.grappled,undefined);
+  assert.strictEqual(state.fight.combat.conditions.enemy.grappled,undefined,JSON.stringify(emitted.find(e=>e.name==="combat:contest")));
 });
 
 test("A grappled foe can escape on its turn with a successful check", () => {
