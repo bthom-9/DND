@@ -146,13 +146,14 @@ function makeDodgeRuntime(rolls, useSurfaceFoe) {
     roll: () => 5, say: () => {}, save: () => {}, draw: () => {},
     enemy: () => { throw new Error("legacy enemy resolver should not be called"); }
   };
-  const localRules = attachCombatRules({bus:{emit:()=>{}}}, env);
+  const emitted = [];
+  const localRules = attachCombatRules({bus:{emit:(name,payload)=>emitted.push({name,payload})}}, env);
   localRules.beginEncounter(state, {enemyKey:"test-foe",roll:()=>20});
-  return {state,env,rules:localRules};
+  return {state,env,rules:localRules,emitted};
 }
 
 test("Dodge imposes disadvantage on the next surface-foe attack", () => {
-  const {state,env,rules} = makeDodgeRuntime([15,2], true);
+  const {state,env,rules,emitted} = makeDodgeRuntime([15,2], true);
   assert.strictEqual(env.doAction("dodge"), true);
   assert.strictEqual(state.fight.dodging, true);
   assert.strictEqual(state.fight.combat.dodgeDisadvantage, true);
@@ -160,17 +161,21 @@ test("Dodge imposes disadvantage on the next surface-foe attack", () => {
   assert.strictEqual(rules.endPlayerTurn(state), true);
   assert.strictEqual(state.fight.combat.round, 2);
   assert.strictEqual(state.fight.combat.resources.action, true);
+  const attack = emitted.find(e=>e.name==="combat:enemy_attack");
+  assert.deepStrictEqual(attack.payload,{rolls:[15,2],disadvantage:true,natural:2,attackBonus:4,heroAC:10,hit:false});
   assert.strictEqual(state.hp, 20);
   assert.strictEqual(state.fight.dodging, false);
   assert.strictEqual(state.fight.combat.dodgeDisadvantage, false);
 });
 
 test("Dodge imposes disadvantage on the next dungeon-foe attack", () => {
-  const {state,env,rules} = makeDodgeRuntime([15,2], false);
+  const {state,env,rules,emitted} = makeDodgeRuntime([15,2], false);
   assert.strictEqual(env.doAction("dodge"), true);
   assert.strictEqual(state.fight.dodging, true);
   assert.strictEqual(rules.endPlayerTurn(state), true);
   assert.strictEqual(state.fight.combat.round, 2);
+  const attack = emitted.find(e=>e.name==="combat:enemy_attack");
+  assert.deepStrictEqual(attack.payload,{rolls:[15,2],disadvantage:true,natural:2,attackBonus:4,heroAC:10,hit:false});
   assert.strictEqual(state.hp, 20);
   assert.strictEqual(state.fight.dodging, false);
 });
