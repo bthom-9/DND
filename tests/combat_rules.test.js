@@ -393,14 +393,14 @@ test("Help cannot target yourself",()=>{
   assert.strictEqual(state.fight.combat.resources.action,true);
 });
 
-function makeCompanionRuntime(hp=50,underground=false) {
+function makeCompanionRuntime(hp=50,underground=false,rolls=[18,10,10]) {
   const state={name:"Test Hero",at:"Emberford",cls:"Fighter",st:[12,16,10,10,10,10],hp:20,max:20,
     party:[{name:"Ari",attackBonus:3,damageDice:1,damageSides:6,damageBonus:3}],
     core:{delve:{active:underground}},fight:{key:"wolf",n:"Wolf",hp,ac:13}};
-  const rolls=[4,18,10,10],emitted=[];let i=0;
+  const emitted=[];let i=0;
   const env={document:{},S:state,HC_COMBAT_DATA:{FOES:{wolf:["Wolf",11,13,4,1,4,2,50]}},
     d:()=>rolls[i++]??10,roll:()=>4,ac:()=>10,prof:()=>2,say:()=>{},save:()=>{},draw:()=>{},
-    xp:()=>{},note:()=>{},after:()=>{},enemy:()=>{}};
+    turn:action=>action==="atk",xp:()=>{},note:()=>{},after:()=>{},enemy:()=>{}};
   const r=attachCombatRules({bus:{emit:(name,payload)=>emitted.push({name,payload})}},env);
   r.beginEncounter(state,{enemyKey:"wolf",enemyDex:-20,roll:()=>20});
   return {state,env,rules:r,emitted};
@@ -418,7 +418,7 @@ test("Companion takes its own initiative turn and attacks after the hero ends th
 });
 
 test("A companion attack receives advantage from a valid Help action",()=>{
-  const {state,env,rules,emitted}=makeCompanionRuntime();
+  const {state,env,rules,emitted}=makeCompanionRuntime(50,false,[4,18,10,10]);
   assert.strictEqual(env.doAction("help Ari"),true);
   assert.strictEqual(rules.endPlayerTurn(state),true);
   const attack=emitted.find(e=>e.name==="combat:companion_attack");
@@ -428,7 +428,7 @@ test("A companion attack receives advantage from a valid Help action",()=>{
 });
 
 test("A companion attack receives advantage against a prone target",()=>{
-  const {state,env,rules,emitted}=makeCompanionRuntime();
+  const {state,env,rules,emitted}=makeCompanionRuntime(50,false,[4,18,10,10]);
   state.fight.combat.conditions.enemy.prone={rounds:1,data:null};
   assert.strictEqual(rules.endPlayerTurn(state),true);
   const attack=emitted.find(e=>e.name==="combat:companion_attack");
