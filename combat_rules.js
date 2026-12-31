@@ -294,12 +294,12 @@
         emit("combat:help",{helper:helperId,target:targetId,round:c.round});return true;
       },
       attack(s,target,opts) {
-        const c=active(s); if (!c || target!=="enemy") return {ok:false,reason:"Invalid target."};
-        opts=opts||{}; const natural=roll20(opts.roll), total=natural+(Number(opts.attackBonus)||0);
-        const ac=Number(opts.ac)||Number(s.fight.ac)||10, hit=natural===20 || (natural!==1 && total>=ac);
-        const damage=hit?Math.max(0,Number(opts.damage)||0):0;
-        if (hit) s.fight.hp=Math.max(0,s.fight.hp-damage);
-        return {ok:true,natural,total,hit,critical:natural===20,damage};
+        const c=active(s);if(!c||!(target==="enemy"||String(target).startsWith("enemy:")))return {ok:false,reason:"Invalid target."};
+        const e=selectEnemy(s,target==="enemy"?c.targetEnemyId:target);if(!e)return {ok:false,reason:"Target is defeated."};
+        opts=opts||{};const natural=roll20(opts.roll),total=natural+(Number(opts.attackBonus)||0),ac=Number(opts.ac)||Number(e.ac)||10;
+        const hit=natural===20||(natural!==1&&total>=ac),damage=hit?Math.max(0,Number(opts.damage)||0):0;
+        if(hit){e.hp=Math.max(0,e.hp-damage);selectEnemy(s,e.id);finishDefeated(s);}
+        return {ok:true,target:e.id,natural,total,hit,critical:natural===20,damage};
       },
       savingThrow(s,index,dc,opts) {
         opts=opts||{}; const natural=roll20(opts.roll);
