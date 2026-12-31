@@ -152,6 +152,7 @@
     function useHealingPotion(s,targetId) {
       const c=active(s),target=targetId||"hero";
       if(!c||c.currentActor!=="hero"||!c.resources||c.resources.action!==true)return {ok:false,reason:"A potion requires your action on your turn."};
+      if(Number(s.hp)<=0)return {ok:false,reason:"You cannot use an item while unconscious."};
       if(Number(s.potions)<=0)return {ok:false,reason:"No healing potions remain."};
       let member=null,before=0,maxHp=0;
       if(target==="hero"){before=Number(s.hp)||0;maxHp=Number(s.max)||before;if(before>=maxHp)return {ok:false,reason:"You are already at full HP."};}
@@ -950,7 +951,17 @@
       const safeOffer=offer?String(offer.text||offer.name+" offers terms.").replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch])):"";
       const offerHtml=offer?'<aside data-hc-enemy-offer="1" style="margin:8px 0;padding:10px;border:1px solid var(--accent,#b89a63);border-radius:8px"><strong>'+safeOffer+'</strong><p><button type="button" onclick="HC.combatRules.resolveEnemyOffer(S,true)">Accept terms</button> <button type="button" onclick="HC.combatRules.resolveEnemyOffer(S,false)">Reject</button></p></aside>':"";
       const reaction=c.resources.reaction?"Ready a brace reaction (+2 AC, house rule)":"Reaction used";
-      return html+offerHtml+"<section data-hc-combat-rules=\"1\" class=\"life-panel\"><h3>Combat · Round "+c.round+"</h3><p>Initiative: "+c.order.map(a=>a.name+" "+a.initiative).join(" · ")+"</p><p>Current turn: "+((c.order.find(a=>a.id===c.currentActor)||{}).name||c.currentActor)+"</p><p>Action: "+status("action")+" · Bonus action: "+status("bonusAction")+" · Reaction: "+status("reaction")+" · Movement: "+c.resources.movement+" ft</p>"+death+"<p><button type=\"button\" "+(c.resources.reaction?"":"disabled")+" onclick=\"HC.combatRules.useReaction(S,'brace');if(typeof save==='function')save();if(typeof draw==='function')draw()\">"+reaction+"</button> <button type=\"button\" onclick=\"HC.combatRules.endPlayerTurn(S);if(typeof save==='function')save();if(typeof draw==='function')draw()\">End turn</button></p></section>";
+      const potionTargets=[];
+      if(c.currentActor==="hero"&&c.resources.action&&Number(s.hp)>0&&Number(s.potions)>0){
+        if(Number(s.hp)<Number(s.max))potionTargets.push({id:"hero",name:"you",hp:Number(s.hp),max:Number(s.max)});
+        (Array.isArray(s.party)?s.party:[]).forEach((p,i)=>{
+          const id="companion:"+i;
+          if(p&&p.name&&p.status!=="departed"&&c.order.some(a=>a.id===id)&&Number(p.hp)<Number(p.maxHp))potionTargets.push({id,name:p.name,hp:Number(p.hp)||0,max:Number(p.maxHp)||0});
+        });
+      }
+      const potionHtml=potionTargets.length?'<p data-hc-potion-controls="1">Healing potions: '+Number(s.potions)+' · '+potionTargets.map(t=>'<button type="button" data-hc-potion-target="'+t.id+'" onclick="HC.combatRules.useHealingPotion(S,\\''+t.id+'\\')">Use on '+String(t.name).replace(/[&<>"]/g,"")+' ('+t.hp+'/'+t.max+')</button>').join(" ")+'</p>':"";
+
+      return html+offerHtml+"<section data-hc-combat-rules=\"1\" class=\"life-panel\"><h3>Combat · Round "+c.round+"</h3><p>Initiative: "+c.order.map(a=>a.name+" "+a.initiative).join(" · ")+"</p><p>Current turn: "+((c.order.find(a=>a.id===c.currentActor)||{}).name||c.currentActor)+"</p><p>Action: "+status("action")+" · Bonus action: "+status("bonusAction")+" · Reaction: "+status("reaction")+" · Movement: "+c.resources.movement+" ft</p>"+death+potionHtml+"<p><button type=\"button\" "+(c.resources.reaction?"":"disabled")+" onclick=\"HC.combatRules.useReaction(S,'brace');if(typeof save==='function')save();if(typeof draw==='function')draw()\">"+reaction+"</button> <button type=\"button\" onclick=\"HC.combatRules.endPlayerTurn(S);if(typeof save==='function')save();if(typeof draw==='function')draw()\">End turn</button></p></section>";
     };
 
     rules.endPlayerTurn=function(s) {
