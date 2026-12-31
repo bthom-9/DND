@@ -860,7 +860,7 @@ test("Hostile creature spends its reaction when the hero leaves its reach",()=>{
   const r=makeOpportunityRuntime(),c=r.state.fight.combat;
   c.currentActor="hero";c.resources=c.actorResources.hero;
   const hp=r.state.hp;
-  const moved=r.HC.tactics.moveTo(r.state,4,4,"hero");
+  const moved=r.HC.tactics.moveTo(r.state,1,6,"hero");
   assert.strictEqual(moved.ok,true);
   assert.strictEqual(c.actorResources["enemy:0"].reaction,false);
   assert.strictEqual(r.state.hp,hp-4);
