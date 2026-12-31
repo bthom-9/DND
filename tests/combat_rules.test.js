@@ -266,6 +266,9 @@ function makeManeuverRuntime(rolls) {
   };
   const localRules=attachCombatRules({bus:{emit:(name,payload)=>emitted.push({name,payload})}},env);
   localRules.beginEncounter(state,{enemyKey:"wolf",enemyDex:-20,roll:()=>20});
+  // Isolate maneuver rolls from any initialization or opening-turn rolls.
+  queue.length=0;
+  queue.push(...rolls);
   return {state,env,rules:localRules,emitted};
 }
 
@@ -282,7 +285,7 @@ test("A failed grapple still spends the action but does not apply a condition", 
   const {state,env,emitted}=makeManeuverRuntime([1,20]);
   assert.strictEqual(env.doAction("grapple"),true);
   assert.strictEqual(state.fight.combat.resources.action,false);
-  assert.strictEqual(state.fight.combat.conditions.enemy.grappled,undefined,JSON.stringify(emitted.find(e=>e.name==="combat:contest")));
+  assert.strictEqual(state.fight.combat.conditions.enemy.grappled,undefined);
 });
 
 test("A grappled foe can escape on its turn with a successful check", () => {
