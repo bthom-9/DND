@@ -322,7 +322,7 @@
         const c=active(s);if(!c||!(target==="enemy"||String(target).startsWith("enemy:")))return {ok:false,reason:"Invalid target."};
         const e=selectEnemy(s,target==="enemy"?c.targetEnemyId:target);if(!e)return {ok:false,reason:"Target is defeated."};
         opts=opts||{};const range=Number.isFinite(Number(opts.range))?Number(opts.range):(opts.type==="ranged"?60:5);
-        const actor=opts.actorId||c.currentActor||"hero",spatial=targetCheck(s,e.id,range,actor);
+        const actor=opts.actorId||"hero",spatial=targetCheck(s,e.id,range,actor);
         if(!spatial.ok){emit("combat:attack_rejected",{actor,target:e.id,range,distance:spatial.distance,reason:spatial.reason});return {ok:false,reason:spatial.reason,range,distance:spatial.distance};}
         const natural=roll20(opts.roll),total=natural+(Number(opts.attackBonus)||0),ac=Number(opts.ac)||Number(e.ac)||10;
         const hit=natural===20||(natural!==1&&total>=ac),damage=hit?Math.max(0,Number(opts.damage)||0):0;
