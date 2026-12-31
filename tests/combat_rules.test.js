@@ -1246,13 +1246,13 @@ test("Poisoned attacker rolls with disadvantage while blinded target grants adva
   assert.strictEqual(result.advantage,true);assert.strictEqual(result.natural,15);
 });
 
-test("Melee attacks against paralyzed targets have advantage and critical damage",()=>{
+test("Melee attacks against paralyzed targets have advantage and critical status",()=>{
   const r=makeSpatialRuntime(),s=r.state,m=s.fight.combat.tacticalMap;
   m.units["enemy:0"].x=2;m.units["enemy:0"].y=4;
   r.rules.applyCondition(s,"enemy:0","paralyzed",2);
   const rolls=[12,8],result=r.rules.attack(s,"enemy:0",{actorId:"hero",range:5,attackBonus:10,ac:13,damage:5,roll:()=>rolls.shift()});
   assert.strictEqual(result.advantage,true);assert.strictEqual(result.critical,true);
-  assert.strictEqual(result.damage,10);
+  assert.strictEqual(result.damage,5);
 });
 
 test("Restrained and grappled combatants cannot move",()=>{
@@ -1284,5 +1284,16 @@ test("Incapacitated enemies skip their turns and tick condition duration",()=>{
   assert.strictEqual(r.rules.endPlayerTurn(s),true);
   assert.ok(r.events.some(e=>e.name==="combat:enemy_turn_skipped"&&e.payload.actor==="enemy:0"));
   assert.strictEqual(c.conditions["enemy:0"].stunned,undefined);
+});
+
+test("Companion critical hits double damage dice against paralyzed enemies",()=>{
+  const r=makeSpatialRuntime([{name:"Brannoc"}]),s=r.state,c=s.fight.combat,m=c.tacticalMap;
+  m.units["enemy:0"].x=2;m.units["enemy:0"].y=3;
+  r.rules.applyCondition(s,"enemy:0","paralyzed",2);
+  let rolledDice=0;r.env.d=()=>15;r.env.roll=(dice)=>{rolledDice=dice;return dice*2;};
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  const attack=r.events.find(e=>e.name==="combat:companion_attack");
+  assert.ok(attack);assert.strictEqual(attack.payload.critical,true);
+  assert.strictEqual(rolledDice,2);
 });
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");
