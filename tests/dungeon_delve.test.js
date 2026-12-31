@@ -304,4 +304,16 @@ test("v4 bespoke rune_dial puzzle, checkBossPhase, and clearedDelves memory", ()
   assert.strictEqual(s.core.clearedDelves["Emberford"], 7);
   assert(s.discoveries.some((x) => x.includes("sanctum clue")));
 });
+test("Ordinary dungeon combatants cannot trigger the delve boss phase", () => {
+  const HC = makeHC();
+  const s = { at: "Emberford", day: 7, hp: 30, max: 30, gold: 0, xp: 0, journal: [] };
+  HC.delve.start(s, { seed: "boss-phase-guard", biome: "sanctum", tiers: 3 });
+  s.fight = { key: "delve_foe", hp: 8, max: 18 };
+  assert.strictEqual(HC.delve.checkBossPhase(s), null);
+  assert.strictEqual(s.fight.delvePhase2, undefined);
+  s.fight = { key: "boss", hp: 20, max: 42 };
+  assert(HC.delve.checkBossPhase(s));
+  assert.strictEqual(s.fight.delvePhase2, true);
+});
+
 console.log(`\nAll ${passed} Dungeon Delve v3 test(s) passed.`);

@@ -288,9 +288,17 @@
         const isBundle = parsed && parsed.app === "The Hollow Crown" && parsed.data && typeof parsed.data === "object";
         const saveObj = isBundle ? parsed.data : parsed;
         let checksumValid = true;
-        if (isBundle && parsed.checksum) {
-          const actual = HC.save.computeChecksum(JSON.stringify(saveObj));
-          checksumValid = actual === parsed.checksum;
+        if (isBundle) {
+          if (typeof parsed.checksum !== "string" || !parsed.checksum) {
+            checksumValid = false;
+          } else {
+            const actual = HC.save.computeChecksum(JSON.stringify(saveObj));
+            checksumValid = actual === parsed.checksum;
+          }
+        }
+        // Reject invalid bundles before validation or migration can expose their payload.
+        if (!checksumValid) {
+          return { ok: false, issues: ["Save bundle checksum mismatch."], save: null, checksumValid: false, migrated: false };
         }
         const check = HC.save.verify(saveObj);
         if (!check.valid) {

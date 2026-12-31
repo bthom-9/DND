@@ -129,6 +129,11 @@ test("Phase 8: Hybrid audio track mapping, cost chips, checkpoints, badges & dia
   assert.strictEqual(diag.hasCheckpoint, true);
 });
 
+test("Phase 8: Floating audio control clears the fixed mobile navigation", () => {
+  const source = fs.readFileSync(path.join(ROOT, "phase8_ux_audio.js"), "utf8");
+  assert(source.includes("bottom:calc(64px + env(safe-area-inset-bottom))"));
+});
+
 if (!process.exitCode) {
   console.log(`\nAll ${passed} Phase 7 & 8 test(s) passed.`);
 }
