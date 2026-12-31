@@ -288,12 +288,22 @@ test("A failed grapple still spends the action but does not apply a condition", 
   assert.strictEqual(state.fight.combat.conditions.enemy.grappled,undefined);
 });
 
-test("A grappled foe can escape on its turn with a successful check", () => {
-  const {state,env,rules}=makeManeuverRuntime([20,1,20,1]);
+test("A grappled foe spends its action to escape and does not also attack", () => {
+  const {state,env,rules,emitted}=makeManeuverRuntime([20,1,20]);
   assert.strictEqual(env.doAction("grapple"),true);
   assert.ok(state.fight.combat.conditions.enemy.grappled);
   assert.strictEqual(rules.endPlayerTurn(state),true);
   assert.strictEqual(state.fight.combat.conditions.enemy.grappled,undefined);
+  assert.strictEqual(emitted.some(e=>e.name==="combat:enemy_attack"),false);
+  assert.strictEqual(emitted.some(e=>e.name==="combat:enemy_action"&&e.payload.success),true);
+});
+
+test("A failed grapple escape also consumes the foe's action", () => {
+  const {state,env,rules,emitted}=makeManeuverRuntime([20,1,1]);
+  assert.strictEqual(env.doAction("grapple"),true);
+  assert.strictEqual(rules.endPlayerTurn(state),true);
+  assert.ok(state.fight.combat.conditions.enemy.grappled);
+  assert.strictEqual(emitted.some(e=>e.name==="combat:enemy_attack"),false);
 });
 
 test("Shove uses Athletics versus Acrobatics and imposes prone disadvantage", () => {

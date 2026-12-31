@@ -135,8 +135,13 @@
       golem:{str:18,dex:9}, king:{str:16,dex:14}
     };
     const SKILL_PROFICIENCIES = {
-      Barbarian:["Athletics"], Fighter:["Athletics"], Monk:["Acrobatics"],
-      Ranger:["Athletics"], Rogue:["Acrobatics"], Paladin:["Athletics"]
+      Barbarian:["Athletics"], Bard:["Performance","Persuasion","Deception"],
+      Cleric:["Religion","Medicine"], Druid:["Nature","Animal Handling"],
+      Fighter:["Athletics","Perception"], Monk:["Acrobatics","Stealth"],
+      Paladin:["Persuasion","Religion"], Ranger:["Survival","Perception","Stealth"],
+      Rogue:["Stealth","Sleight of Hand","Deception","Investigation"],
+      Sorcerer:["Arcana","Intimidation"], Warlock:["Arcana","Deception"],
+      Wizard:["Arcana","History"]
     };
     function playerSkillBonus(s, skill) {
       const proficient = Array.isArray(s.skills) ? s.skills.includes(skill)
@@ -217,7 +222,10 @@
       const s=env.S,c=active(s),F=s.fight;
       if (!c) return typeof legacyEnemy==="function" ? legacyEnemy() : undefined;
       const queued=c.reactionQueued, before=Number(s.hp)||0, boost=queued==="shield"?5:(queued==="brace"?2:0);
-      if (boost) s.buff=(Number(s.buff)||0)+boost;
+      const grappledAtTurnStart=!!(c.conditions.enemy && c.conditions.enemy.grappled);
+      const boostApplied=!!boost&&!grappledAtTurnStart;
+      let enemyAttacked=false;
+      if (boostApplied) s.buff=(Number(s.buff)||0)+boost;
       if (queued==="readied-attack" && F.hp>0 && typeof env.hit==="function" && data.C && data.C[s.cls]) {
         c.reactionQueued=null;
         env.hit(data.C[s.cls][2],env.sm(data.C[s.cls][1]),"Readied attack");
@@ -231,11 +239,15 @@
           const stats=FOE_ABILITIES[F.key] || {str:10,dex:10};
           const escapeBonus=Math.max(mod(stats.str),mod(stats.dex))+2;
           const escapeRoll=roll20(), escapeTotal=escapeRoll+escapeBonus;
-          if (escapeTotal>=Number(grapple.data && grapple.data.escapeDC || 10)) {
+          const escaped=escapeTotal>=Number(grapple.data && grapple.data.escapeDC || 10);
+          if (escaped) {
             removeCondition(s,"enemy","grappled");
             say(F.n+" breaks free of your grapple.");
           } else say(F.n+" struggles against your hold but remains grappled.");
+          emit("combat:enemy_action",{action:"escape_grapple",roll:escapeRoll,total:escapeTotal,dc:Number(grapple.data && grapple.data.escapeDC || 10),success:escaped});
         }
+        // A grappled foe spends its action attempting to escape; it cannot also attack.
+        if (!grapple) {
         // Resolve both surface and delve foes through the shared attack path.
         // Dodge imposes disadvantage on the next enemy attack (two d20, lower kept).
         const foe=data.FOES && data.FOES[F.key];
@@ -258,11 +270,13 @@
           say(F.n+" hits you for "+damage+".");
         } else say(F.n+" misses.");
         if (Number(s.hp)<=0 && typeof env.dying==="function") env.dying();
+        enemyAttacked=true;
+        } else say(F.n+" spends its action trying to escape your grapple.");
       } finally {
-        if (boost) s.buff=Math.max(0,(Number(s.buff)||0)-boost);
+        if (boostApplied) s.buff=Math.max(0,(Number(s.buff)||0)-boost);
         if (s.fight && s.fight.combat) s.fight.round=round;
       }
-      if (s.fight && queued) { c.reactionQueued=null; say(queued==="shield"?"Shield reaction resolves.":"Your readied reaction is spent."); }
+      if (s.fight && queued && enemyAttacked) { c.reactionQueued=null; say(queued==="shield"?"Shield reaction resolves.":"Your readied reaction is spent."); }
       if (s.fight) tickConditions(s,"enemy");
       if (s.fight && c.concentration && Number(s.hp)<before) {
         const damage=before-Number(s.hp), dc=Math.max(10,Math.floor(damage/2));
