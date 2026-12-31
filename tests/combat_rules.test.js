@@ -919,8 +919,9 @@ test("Enemy tactical approach routes around obstacles rather than moving through
   m.units.hero.x=2;m.units.hero.y=4;m.units["enemy:0"].x=8;m.units["enemy:0"].y=4;
   m.walls=Array.from({length:8},(_,y)=>({x:6,y}));
   const result=r.HC.tactics.approach(r.state,"enemy:0","hero",5);
-  assert.strictEqual(result.ok,false);assert.strictEqual(result.blocked,true);
-  assert.strictEqual(m.units["enemy:0"].x,8);assert.strictEqual(m.units["enemy:0"].y,4);
+  assert.strictEqual(result.ok,true);assert.strictEqual(result.moved,true);
+  assert.strictEqual(m.units["enemy:0"].x,7);assert.strictEqual(m.units["enemy:0"].y,4);
+  assert.strictEqual(r.HC.tactics.lineOfSight(r.state,"enemy:0","hero"),false);
 });
 test("Enemy turn moves into melee reach before attacking instead of striking from range",()=>{
   const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
@@ -941,7 +942,9 @@ test("Enemy cannot make a melee attack through a complete wall barrier",()=>{
   const hp=s.hp;
   assert.strictEqual(r.rules.endPlayerTurn(s),true);
   assert.strictEqual(s.hp,hp);
-  assert.ok(r.events.some(e=>e.name==="combat:enemy_tactical_move"&&e.payload.moved===false));
+  assert.strictEqual(m.units["enemy:0"].x,7);
+  assert.ok(r.events.some(e=>e.name==="combat:enemy_tactical_move"&&e.payload.moved===true));
+  assert.strictEqual(r.HC.tactics.lineOfSight(s,"enemy:0","hero"),false);
   assert.strictEqual(r.events.some(e=>e.name==="combat:enemy_attack"),false);
 });
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");
