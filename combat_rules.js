@@ -471,7 +471,6 @@
             if(!canAttackFromHere)say(F.n+" advances but cannot reach you through the terrain.");
           }
         }
-        const actorId=actor&&actor.id||"enemy:0";
         const aiState={key:F.key,name:F.n,hp:Number(target.hp)||0,maxHp:Number(target.max)||Number(F.max)||Number(target.hp)||1,round:c.round};
         const decision=HC.combat&&typeof HC.combat.evaluateAI==="function"
           ? HC.combat.evaluateAI(aiState) : {action:"attack"};
@@ -488,7 +487,7 @@
           say(decision.text||F.n+" changes tactics.");
         }
         const phaseTwo=c.enemyPhases[actorId]===2,heavyBlow=!!c.enemyHeavyBlowReady[actorId];
-        if(canAttackFromHere&&!decision.action==="heavy_blow"){
+        if(canAttackFromHere&&decision.action!=="heavy_blow"){
           // Resolve both surface and delve foes through the shared attack path.
           // Dodge imposes disadvantage on the next enemy attack (two d20, lower kept).
           const foe=data.FOES && data.FOES[F.key];
