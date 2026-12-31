@@ -363,6 +363,11 @@
       if (data.SP && data.SP[action]) {
         const known=data.LIST && data.LIST[s.cls] && data.LIST[s.cls].split(",").includes(action);
         if (!known) { say("That spell is not known to this character."); return false; }
+        const combat=active(s),level=data.SP[action][0];
+        if (level>0 && (combat.bonusActionSpellCast || (BONUS_ACTIONS.has(action) && combat.leveledSpellCast))) {
+          say("You cannot cast another leveled spell this turn after casting a bonus-action spell, or cast a bonus-action spell after another leveled spell.");
+          return false;
+        }
         if (data.SP[action][0]>0 && typeof env.slotFor==="function" && !env.slotFor(action)) { say("No spell slot of the required level remains."); return false; }
       }
       if (!consume(s,resource)) { say(resource==="action"?"Your action has already been used this turn.":"Your bonus action has already been used this turn."); return false; }
