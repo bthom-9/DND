@@ -134,7 +134,7 @@
       member.hp=Math.max(0,before-damage);
       member.combatStatus=member.hp>0?"active":"unconscious";
       emit("combat:companion_damaged",{actor:actorId,name:member.name,source,damage,hp:member.hp,maxHp:member.maxHp,unconscious:member.hp<=0});
-      say(member.name+(member.hp<=0?" falls unconscious.":" takes "+damage+" damage."));
+      if(member.hp<=0)say(member.name+" falls unconscious.");
       if(member.hp<=0){
         const at=c.order.findIndex(a=>a.id===actorId);
         if(at>=0){c.order.splice(at,1);if(at<=c.turnIndex)c.turnIndex--;delete c.actorResources[actorId];}
