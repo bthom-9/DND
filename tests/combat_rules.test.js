@@ -148,7 +148,7 @@ function makeDodgeRuntime(rolls, useSurfaceFoe) {
   };
   const emitted = [];
   const localRules = attachCombatRules({bus:{emit:(name,payload)=>emitted.push({name,payload})}}, env);
-  localRules.beginEncounter(state, {enemyKey:"test-foe",roll:()=>20});
+  localRules.beginEncounter(state, {enemyKey:"test-foe",enemyDex:-20,roll:()=>20});
   return {state,env,rules:localRules,emitted};
 }
 
