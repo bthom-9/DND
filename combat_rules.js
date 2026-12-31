@@ -134,6 +134,7 @@
       bandit:{str:11,dex:12}, orc:{str:16,dex:12}, ogre:{str:19,dex:8},
       golem:{str:18,dex:9}, king:{str:16,dex:14}
     };
+    const FOE_PASSIVE_PERCEPTION = {goblin:9,wolf:13,skeleton:9,bandit:10,orc:10,ogre:8,golem:10,king:12};
     const SKILL_PROFICIENCIES = {
       Barbarian:["Athletics"], Bard:["Performance","Persuasion","Deception"],
       Cleric:["Religion","Medicine"], Druid:["Nature","Animal Handling"],
@@ -253,7 +254,8 @@
         const foe=data.FOES && data.FOES[F.key];
         const dodging=!!c.dodgeDisadvantage;
         const prone=!!(c.conditions.enemy && c.conditions.enemy.prone);
-        const disadvantage=dodging||prone;
+        const hiddenHero=!!(c.conditions.hero && c.conditions.hero.hidden);
+        const disadvantage=dodging||prone||hiddenHero;
         const first=roll20(), second=disadvantage?roll20():first, natural=Math.min(first,second);
         c.dodgeDisadvantage=false; F.dodging=false;
         const heroAC=typeof env.ac==="function"?(Number(env.ac())||10):10;
@@ -444,6 +446,33 @@
       return true;
     };
 
+    // Consume Help/Hide advantage on the first weapon attack roll only.
+    const legacyHit=env.hit;
+    if (typeof legacyHit==="function") env.hit=function(die,bonus,label) {
+      const s=env.S,c=active(s);
+      if (!c || !s.fight) return legacyHit.apply(this,arguments);
+      const hidden=!!(c.conditions.hero && c.conditions.hero.hidden);
+      const helped=!!c.helpAdvantage;
+      if (!hidden && !helped) return legacyHit.apply(this,arguments);
+      c.helpAdvantage=false;
+      if (hidden) removeCondition(s,"hero","hidden");
+      const originalD=env.d;
+      let first=true;
+      env.d=function(sides) {
+        if (first && Number(sides)===20) {
+          first=false;
+          const a=typeof originalD==="function"?originalD(20):roll20();
+          const b=typeof originalD==="function"?originalD(20):roll20();
+          return Math.max(a,b);
+        }
+        return typeof originalD==="function"?originalD(sides):Math.floor(Math.random()*sides)+1;
+      };
+      try {
+        emit("combat:advantage_used",{source:hidden?"hide":"help",attack:"weapon"});
+        return legacyHit.apply(this,arguments);
+      } finally { env.d=originalD; }
+    };
+
     const legacyStory=env.story;
     env.story=function() {
       const html=typeof legacyStory==="function"?legacyStory():"";
@@ -501,8 +530,20 @@
       if (/^(dash|sprint)\b/.test(q)) return action("dash",()=>{c.resources.movement+=30;say("Dash: gain 30 additional feet of movement this turn.");});
       if (/^(disengage|withdraw)\b/.test(q)) return action("disengage",()=>{s.fight.disengaged=true;say("You Disengage; movement does not provoke opportunity attacks this turn.");});
       if (/^dodge\b/.test(q)) return action("dodge",()=>{c.dodgeDisadvantage=true;s.fight.dodging=true;say("You Dodge; incoming attacks have disadvantage until your next turn.");});
-      if (/^help\b/.test(q)) return action("help",()=>{s.fight.studied=1;say("You Help create an opening for your next attack.");});
-      if (/^hide\b/.test(q)) return action("hide",()=>{const ok=typeof env.check==="function"?env.check(1,12,"Hide"):false;if(ok){s.fight.hidden=true;s.fight.studied=1;}});
+      if (/^help\b/.test(q)) return action("help",()=>{
+        c.helpAdvantage=true;
+        say("You Help set up your next weapon attack. Roll with advantage.");
+      });
+      if (/^hide\b/.test(q)) return action("hide",()=>{
+        const stealth=roll20()+playerSkillBonus(s,"Stealth")+(typeof env.gear==="function"?Number(env.gear("chk"))||0:0);
+        const passive=FOE_PASSIVE_PERCEPTION[s.fight.key]||10;
+        const success=stealth>=passive;
+        emit("combat:hide_check",{roll:stealth,passivePerception:passive,success});
+        if(success) {
+          rules.applyCondition(s,"hero","hidden",10,{stealth,passivePerception:passive});
+          say("Hide succeeds: Stealth "+stealth+" beats passive Perception "+passive+". Your next weapon attack has advantage; attacks against you have disadvantage until you attack.");
+        } else say("Hide fails: Stealth "+stealth+" does not beat passive Perception "+passive+".");
+      });
       if (/^search\b/.test(q)) return action("search",()=>{const ok=typeof env.check==="function"?env.check(3,12,"Search"):false;if(ok)s.fight.studied=1;});
       if (/^grapple\b/.test(q)) return action("grapple",()=>{
         if (c.conditions.enemy && c.conditions.enemy.grappled) { say("The enemy is already grappled."); return; }

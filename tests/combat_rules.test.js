@@ -318,4 +318,61 @@ test("Shove uses Athletics versus Acrobatics and imposes prone disadvantage", ()
   assert.strictEqual(state.fight.combat.conditions.enemy.prone,undefined);
 });
 
+
+function makeHelpHideRuntime(rolls,cls="Rogue",enemyKey="wolf") {
+  const state={name:"Test Hero",at:"Emberford",cls,st:[12,16,10,10,10,10],hp:20,max:20,skills:["Stealth"],
+    fight:{key:enemyKey,n:"Test Foe",hp:50,atk:4,damageDice:1,damageSides:6}};
+  const queue=rolls.slice(),emitted=[];
+  const env={document:{},S:state,d:sides=>queue.shift()??10,roll:()=>4,prof:()=>2,gear:()=>0,
+    ac:()=>10,say:()=>{},save:()=>{},draw:()=>{},hit:(die,bonus,label)=>{
+      const r=env.d(20); state.fight.lastAttackRoll=r; return r;
+    },enemy:()=>{throw new Error("legacy enemy resolver should not run");}};
+  const localRules=attachCombatRules({bus:{emit:(name,payload)=>emitted.push({name,payload})}},env);
+  localRules.beginEncounter(state,{enemyKey,enemyDex:-20,roll:()=>20});
+  queue.length=0; queue.push(...rolls);
+  return {state,env,rules:localRules,emitted,queue};
+}
+
+test("Help grants advantage to the next weapon attack and is then consumed",()=>{
+  const {state,env,queue,emitted}=makeHelpHideRuntime([3,17]);
+  assert.strictEqual(env.doAction("help"),true);
+  assert.strictEqual(state.fight.combat.resources.action,false);
+  assert.strictEqual(state.fight.combat.helpAdvantage,true);
+  env.hit(8,2,"Test attack");
+  assert.strictEqual(state.fight.lastAttackRoll,17);
+  assert.strictEqual(state.fight.combat.helpAdvantage,false);
+  assert.strictEqual(emitted.some(e=>e.name==="combat:advantage_used"&&e.payload.source==="help"),true);
+});
+
+test("Hide compares Stealth against foe passive Perception and grants hidden condition",()=>{
+  const {state,env,emitted}=makeHelpHideRuntime([14]);
+  assert.strictEqual(env.doAction("hide"),true);
+  assert.ok(state.fight.combat.conditions.hero.hidden);
+  assert.strictEqual(state.fight.combat.resources.action,false);
+  assert.strictEqual(emitted.some(e=>e.name==="combat:hide_check"&&e.payload.success),true);
+});
+
+test("Failed Hide does not grant hidden status",()=>{
+  const {state,env}=makeHelpHideRuntime([1],"Fighter","wolf");
+  assert.strictEqual(env.doAction("hide"),true);
+  assert.strictEqual(state.fight.combat.conditions.hero.hidden,undefined);
+});
+
+test("Hidden hero imposes disadvantage on the next enemy attack",()=>{
+  const {state,env,rules,emitted}=makeHelpHideRuntime([14,18,2]);
+  assert.strictEqual(env.doAction("hide"),true);
+  assert.strictEqual(rules.endPlayerTurn(state),true);
+  const attack=emitted.find(e=>e.name==="combat:enemy_attack");
+  assert.strictEqual(attack.payload.disadvantage,true);
+  assert.deepStrictEqual(attack.payload.rolls,[18,2]);
+});
+
+test("A successful Hide grants advantage on the next weapon attack and breaks stealth",()=>{
+  const {state,env}=makeHelpHideRuntime([14,4,19]);
+  assert.strictEqual(env.doAction("hide"),true);
+  env.hit(8,2,"Test attack");
+  assert.strictEqual(state.fight.lastAttackRoll,19);
+  assert.strictEqual(state.fight.combat.conditions.hero.hidden,undefined);
+});
+
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");
