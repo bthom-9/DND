@@ -300,8 +300,9 @@
         const actor=c.order[c.turnIndex];
         if(actor.id.indexOf("companion:")===0){
           const member=s.party&&s.party[actor.companionIndex];
-          if(member&&Number(member.hp)>0&&member.combatStatus!=="unconscious")companionAttack(s,actor);
-          else emit("combat:companion_turn_skipped",{actor:actor.id,reason:"unconscious"});
+          if(member&&Number(member.hp)>0&&member.combatStatus!=="unconscious"&&!isIncapacitated(s,actor.id))companionAttack(s,actor);
+          else emit("combat:companion_turn_skipped",{actor:actor.id,reason:!member||Number(member.hp)<=0||member.combatStatus==="unconscious"?"unconscious":"incapacitated"});
+          tickConditions(s,actor.id);
         }
         else if(actor.id.indexOf("enemy:")===0&&typeof enemyTurn==="function"){selectEnemy(s,actor.id);enemyTurn(c);syncTarget(s);}
         if(!s.fight)return true;advanceActor(c);
