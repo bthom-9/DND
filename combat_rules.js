@@ -142,14 +142,39 @@
       member.hp=Math.max(0,before-damage);
       member.combatStatus=member.hp>0?"active":"unconscious";
       emit("combat:companion_damaged",{actor:actorId,name:member.name,source,damage,hp:member.hp,maxHp:member.maxHp,unconscious:member.hp<=0});
-      if(member.hp<=0)say(member.name+" falls unconscious.");
       if(member.hp<=0){
-        const at=c.order.findIndex(a=>a.id===actorId);
-        if(at>=0){c.order.splice(at,1);if(at<=c.turnIndex)c.turnIndex--;delete c.actorResources[actorId];}
-        if(c.tacticalMap&&c.tacticalMap.units)delete c.tacticalMap.units[actorId];
-        if(c.conditions){delete c.conditions[actorId];}
+        say(member.name+" falls unconscious.");
+        const unit=c.tacticalMap&&c.tacticalMap.units&&c.tacticalMap.units[actorId];
+        if(unit)unit.kind="downed";
       }
       return {ok:true,damage,hp:member.hp,unconscious:member.hp<=0};
+    }
+    function useHealingPotion(s,targetId) {
+      const c=active(s),target=targetId||"hero";
+      if(!c||c.currentActor!=="hero"||!c.resources||c.resources.action!==true)return {ok:false,reason:"A potion requires your action on your turn."};
+      if(Number(s.potions)<=0)return {ok:false,reason:"No healing potions remain."};
+      let member=null,before=0,maxHp=0;
+      if(target==="hero"){before=Number(s.hp)||0;maxHp=Number(s.max)||before;if(before>=maxHp)return {ok:false,reason:"You are already at full HP."};}
+      else{
+        const idx=Number(String(target).split(":")[1]);member=s.party&&s.party[idx];
+        if(!member||!c.order.some(a=>a.id===target)||member.status==="departed")return {ok:false,reason:"That companion cannot be reached in this combat."};
+        ensureCompanionVitals(s,member);before=Number(member.hp)||0;maxHp=Number(member.maxHp)||before;
+        if(before>=maxHp)return {ok:false,reason:member.combatStatus==="unconscious"?"That companion cannot be healed.":"That companion is already at full HP."};
+      }
+      if(!consume(s,"action"))return {ok:false,reason:"Your action is unavailable."};
+      const rolled=typeof env.roll==="function"?env.roll(2,4):rollDamage(2,4),healing=Math.max(1,Number(rolled)||0)+2;
+      const actual=Math.min(maxHp-before,healing);
+      s.potions=Math.max(0,Number(s.potions)-1);
+      if(target==="hero"){
+        s.hp=Math.min(maxHp,before+healing);if(s.hp>0)s.deathSaves=null;
+      }else{
+        member.hp=Math.min(maxHp,before+healing);member.combatStatus="active";
+        const unit=c.tacticalMap&&c.tacticalMap.units&&c.tacticalMap.units[target];if(unit)unit.kind="companion";
+      }
+      emit("combat:healing_potion_used",{actor:"hero",target,amount:actual,rolled:healing,hp:target==="hero"?s.hp:member.hp,maxHp});
+      say("Healing potion restores "+actual+" HP to "+(target==="hero"?"you":member.name)+".");
+      if(typeof env.save==="function")env.save();if(typeof env.draw==="function")env.draw();
+      return {ok:true,target,amount:actual,hp:target==="hero"?s.hp:member.hp,maxHp};
     }
     function restoreCompanions(s) {
       if(!s||!Array.isArray(s.party)||s.fight)return {ok:false,reason:"Companions can only recover during a rest outside combat."};
@@ -233,7 +258,11 @@
       const c=active(s);let guard=0;
       while(c&&s.fight&&c.currentActor!=="hero"&&guard++<c.order.length+1) {
         const actor=c.order[c.turnIndex];
-        if(actor.id.indexOf("companion:")===0)companionAttack(s,actor);
+        if(actor.id.indexOf("companion:")===0){
+          const member=s.party&&s.party[actor.companionIndex];
+          if(member&&Number(member.hp)>0&&member.combatStatus!=="unconscious")companionAttack(s,actor);
+          else emit("combat:companion_turn_skipped",{actor:actor.id,reason:"unconscious"});
+        }
         else if(actor.id.indexOf("enemy:")===0&&typeof enemyTurn==="function"){selectEnemy(s,actor.id);enemyTurn(c);syncTarget(s);}
         if(!s.fight)return true;advanceActor(c);
       }
@@ -450,7 +479,7 @@
     const rules = {
       __sharedRules:true, BONUS_ACTIONS, SAVE_ABILITIES, CONCENTRATION_SPELLS, abilityMod:mod,
       start,current:active,canUse,consume,useReaction,disengage,dash,resolveOpportunityAttack,move,interact,applyCondition,removeCondition,tickConditions,endTurn,
-      startConcentration,endConcentration,checkConcentration,takeDamage,takeCompanionDamage,restoreCompanions,
+      startConcentration,endConcentration,checkConcentration,takeDamage,takeCompanionDamage,restoreCompanions,useHealingPotion,
       selectTarget(s,id){const e=selectEnemy(s,id);if(!e)return false;emit("combat:target_selected",{target:e.id,name:e.n});return e;},
       resolveEnemyOffer(s,accept){
         const c=active(s),offer=c&&c.pendingEnemyOffer;
