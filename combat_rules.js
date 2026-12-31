@@ -129,6 +129,33 @@
       emit("combat:turn_started",{actor:"hero",round:c.round,resources:Object.assign({},c.resources)});
       return true;
     }
+    const FOE_ABILITIES = {
+      goblin:{str:8,dex:14}, wolf:{str:12,dex:15}, skeleton:{str:10,dex:14},
+      bandit:{str:11,dex:12}, orc:{str:16,dex:12}, ogre:{str:19,dex:8},
+      golem:{str:18,dex:9}, king:{str:16,dex:14}
+    };
+    const SKILL_PROFICIENCIES = {
+      Barbarian:["Athletics"], Fighter:["Athletics"], Monk:["Acrobatics"],
+      Ranger:["Athletics"], Rogue:["Acrobatics"], Paladin:["Athletics"]
+    };
+    function playerSkillBonus(s, skill) {
+      const proficient = Array.isArray(s.skills) ? s.skills.includes(skill)
+        : (SKILL_PROFICIENCIES[s.cls] || []).includes(skill);
+      const prof = proficient && typeof env.prof === "function" ? Number(env.prof()) || 0 : 0;
+      return mod(s.st && s.st[skill === "Athletics" ? 0 : 1]) + prof;
+    }
+    function foeSkillBonus(s, skill) {
+      const key=s.fight && s.fight.key, stats=FOE_ABILITIES[key] || {str:10,dex:10};
+      return mod(skill === "Athletics" ? stats.str : stats.dex) + 2;
+    }
+    function opposedCheck(s, skill, opts) {
+      opts=opts||{};
+      const defenderSkill=opts.defenderSkill || "Athletics";
+      const heroRoll=roll20(opts.roll), foeRoll=roll20(opts.defenderRoll);
+      const heroTotal=heroRoll+playerSkillBonus(s,skill);
+      const foeTotal=foeRoll+foeSkillBonus(s,defenderSkill);
+      return {heroRoll,heroTotal,foeRoll,foeTotal,success:heroTotal>foeTotal,defenderSkill};
+    }
     const rules = {
       __sharedRules:true, BONUS_ACTIONS, SAVE_ABILITIES, CONCENTRATION_SPELLS, abilityMod:mod,
       start, current:active, canUse, consume, useReaction, move, interact, applyCondition, removeCondition, tickConditions, endTurn,
@@ -198,16 +225,29 @@
       }
       const round=c.round; F.round=round-1;
       try {
+        // A grappled foe may spend its turn trying to escape the opposed check.
+        const grapple=c.conditions.enemy && c.conditions.enemy.grappled;
+        if (grapple) {
+          const stats=FOE_ABILITIES[F.key] || {str:10,dex:10};
+          const escapeBonus=Math.max(mod(stats.str),mod(stats.dex))+2;
+          const escapeRoll=roll20(), escapeTotal=escapeRoll+escapeBonus;
+          if (escapeTotal>=Number(grapple.data && grapple.data.escapeDC || 10)) {
+            removeCondition(s,"enemy","grappled");
+            say(F.n+" breaks free of your grapple.");
+          } else say(F.n+" struggles against your hold but remains grappled.");
+        }
         // Resolve both surface and delve foes through the shared attack path.
         // Dodge imposes disadvantage on the next enemy attack (two d20, lower kept).
         const foe=data.FOES && data.FOES[F.key];
         const dodging=!!c.dodgeDisadvantage;
-        const first=roll20(), second=dodging?roll20():first, natural=Math.min(first,second);
+        const prone=!!(c.conditions.enemy && c.conditions.enemy.prone);
+        const disadvantage=dodging||prone;
+        const first=roll20(), second=disadvantage?roll20():first, natural=Math.min(first,second);
         c.dodgeDisadvantage=false; F.dodging=false;
         const heroAC=typeof env.ac==="function"?(Number(env.ac())||10):10;
         const attackBonus=foe?Number(foe[3])||0:Number(F.atk)||0;
         const hit=natural===20 || (natural!==1 && natural+attackBonus>=heroAC);
-        emit("combat:enemy_attack",{rolls:dodging?[first,second]:[first],disadvantage:dodging,natural,attackBonus,heroAC,hit});
+        emit("combat:enemy_attack",{rolls:disadvantage?[first,second]:[first],disadvantage,natural,attackBonus,heroAC,hit});
         if (hit) {
           const dice=Math.max(1,foe?Number(foe[4])||1:Number(F.damageDice)||1)*(natural===20?2:1);
           const sides=Math.max(2,foe?Number(foe[5])||6:Number(F.damageSides)||6);
@@ -396,6 +436,10 @@
       const s=env.S,c=active(s);
       if (!c || !s.fight) return html;
       const status=n=>c.resources[n]?"Available":"Used";
+      const tactical=[];
+      if (c.conditions.enemy && c.conditions.enemy.grappled) tactical.push("Enemy grappled");
+      if (c.conditions.enemy && c.conditions.enemy.prone) tactical.push("Enemy prone");
+      const tacticalStatus=tactical.length?"<p>"+tactical.join(" · ")+"</p>":"";
       const death=Number(s.hp)<=0?"<p><b>Unconscious</b> · Death saves "+(s.deathSaves?s.deathSaves.successes+"/3 successes, "+s.deathSaves.failures+"/3 failures":"pending")+"</p>":"";
       const reaction=c.resources.reaction?"Ready a brace reaction (+2 AC, house rule)":"Reaction used";
       return html+"<section data-hc-combat-rules=\"1\" class=\"life-panel\"><h3>Combat · Round "+c.round+"</h3><p>Initiative: "+c.order.map(a=>a.name+" "+a.initiative).join(" · ")+"</p><p>Action: "+status("action")+" · Bonus action: "+status("bonusAction")+" · Reaction: "+status("reaction")+" · Movement: "+c.resources.movement+" ft</p>"+death+"<p><button type=\"button\" "+(c.resources.reaction?"":"disabled")+" onclick=\"HC.combatRules.useReaction(S,'brace');if(typeof save==='function')save();if(typeof draw==='function')draw()\">"+reaction+"</button> <button type=\"button\" onclick=\"HC.combatRules.endPlayerTurn(S);if(typeof save==='function')save();if(typeof draw==='function')draw()\">End turn</button></p></section>";
@@ -446,8 +490,26 @@
       if (/^help\b/.test(q)) return action("help",()=>{s.fight.studied=1;say("You Help create an opening for your next attack.");});
       if (/^hide\b/.test(q)) return action("hide",()=>{const ok=typeof env.check==="function"?env.check(1,12,"Hide"):false;if(ok){s.fight.hidden=true;s.fight.studied=1;}});
       if (/^search\b/.test(q)) return action("search",()=>{const ok=typeof env.check==="function"?env.check(3,12,"Search"):false;if(ok)s.fight.studied=1;});
-      if (/^grapple\b/.test(q)) return action("grapple",()=>{const ok=typeof env.check==="function"?env.check(0,13,"Grapple"):false;if(ok){rules.applyCondition(s,"enemy","grappled",1);say("The enemy is grappled.");}else say("The grapple fails.");});
-      if (/^shove\b/.test(q)) return env.tactic("shove");
+      if (/^grapple\b/.test(q)) return action("grapple",()=>{
+        if (c.conditions.enemy && c.conditions.enemy.grappled) { say("The enemy is already grappled."); return; }
+        const result=opposedCheck(s,"Athletics");
+        emit("combat:contest",{kind:"grapple",...result});
+        say("Grapple: your Athletics "+result.heroTotal+" vs enemy "+result.defenderSkill+" "+result.foeTotal+".");
+        if (result.success) {
+          const escapeDC=8+playerSkillBonus(s,"Athletics");
+          rules.applyCondition(s,"enemy","grappled",10,{escapeDC});
+          say("The enemy is grappled. Its next turn can be spent attempting to escape.");
+        } else say("The grapple fails.");
+      });
+      if (/^shove\b/.test(q)) return action("shove",()=>{
+        const result=opposedCheck(s,"Athletics",{defenderSkill:"Acrobatics"});
+        emit("combat:contest",{kind:"shove",...result});
+        say("Shove: your Athletics "+result.heroTotal+" vs enemy Acrobatics "+result.foeTotal+".");
+        if (result.success) {
+          rules.applyCondition(s,"enemy","prone",1);
+          say("The enemy is knocked prone. Its next attack is made with disadvantage.");
+        } else say("The shove fails.");
+      });
       if (/^ready\b/.test(q)) {
         if (!canUse(s,"reaction")) { say("Your reaction has already been used this round."); return false; }
         return action("ready",()=>{useReaction(s,"readied-attack");say("You Ready a weapon attack to trigger when the enemy next acts.");});
