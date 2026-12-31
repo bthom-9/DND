@@ -155,12 +155,14 @@ test("Dodge imposes disadvantage on the next surface-foe attack", () => {
   const {state,env,rules} = makeDodgeRuntime([15,2], true);
   assert.strictEqual(env.doAction("dodge"), true);
   assert.strictEqual(state.fight.dodging, true);
+  assert.strictEqual(state.fight.combat.dodgeDisadvantage, true);
   assert.strictEqual(state.fight.combat.resources.action, false);
   assert.strictEqual(rules.endPlayerTurn(state), true);
   assert.strictEqual(state.fight.combat.round, 2);
   assert.strictEqual(state.fight.combat.resources.action, true);
   assert.strictEqual(state.hp, 20);
   assert.strictEqual(state.fight.dodging, false);
+  assert.strictEqual(state.fight.combat.dodgeDisadvantage, false);
 });
 
 test("Dodge imposes disadvantage on the next dungeon-foe attack", () => {
