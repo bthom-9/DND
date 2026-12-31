@@ -279,7 +279,7 @@
       if(!c||!F||!target||!member||!r||!r.action||isIncapacitated(s,actor.id))return false;
       if(actor.companionName==="Brannoc"&&Number(s.hp)<(Number(s.max)||1)/2) {
         r.action=false;
-        const amount=(typeof env.d==="function"?env.d(8):5)+2;s.hp=Math.min(Number(s.max)||s.hp,s.hp+amount);
+        const amount=(typeof env.d==="function"?env.d(8):5)+2;s.hp=Math.min(Number(s.max)||s.hp,s.hp+amount);if(s.hp>0)removeCondition(s,"hero","unconscious");
         say(actor.name+" restores "+amount+" HP.");emit("combat:companion_action",{actor:actor.id,action:"heal",amount});return true;
       }
       const spatial=targetCheck(s,target.id,5,actor.id);
@@ -475,6 +475,7 @@
     function takeDamage(s,amount,source) {
       const damage=Math.max(0,Number(amount)||0);if(!s||damage<=0)return 0;
       s.hp=Number(s.hp||0)-damage;checkConcentration(s,damage);
+      if(s.hp<=0){const c=active(s);if(c){c.conditions=c.conditions||{};c.conditions.hero=c.conditions.hero||{};c.conditions.hero.unconscious={rounds:999,data:null};}}
       emit("combat:damage_taken",{amount:damage,source:source||"unknown",hp:s.hp});
       return damage;
     }
