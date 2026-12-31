@@ -446,6 +446,33 @@
       return true;
     };
 
+    // Consume Help/Hide advantage on the first weapon attack roll only.
+    const legacyHit=env.hit;
+    if (typeof legacyHit==="function") env.hit=function(die,bonus,label) {
+      const s=env.S,c=active(s);
+      if (!c || !s.fight) return legacyHit.apply(this,arguments);
+      const hidden=!!(c.conditions.hero && c.conditions.hero.hidden);
+      const helped=!!c.helpAdvantage;
+      if (!hidden && !helped) return legacyHit.apply(this,arguments);
+      c.helpAdvantage=false;
+      if (hidden) removeCondition(s,"hero","hidden");
+      const originalD=env.d;
+      let first=true;
+      env.d=function(sides) {
+        if (first && Number(sides)===20) {
+          first=false;
+          const a=typeof originalD==="function"?originalD(20):roll20();
+          const b=typeof originalD==="function"?originalD(20):roll20();
+          return Math.max(a,b);
+        }
+        return typeof originalD==="function"?originalD(sides):Math.floor(Math.random()*sides)+1;
+      };
+      try {
+        emit("combat:advantage_used",{source:hidden?"hide":"help",attack:"weapon"});
+        return legacyHit.apply(this,arguments);
+      } finally { env.d=originalD; }
+    };
+
     const legacyStory=env.story;
     env.story=function() {
       const html=typeof legacyStory==="function"?legacyStory():"";
