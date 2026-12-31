@@ -15,7 +15,7 @@
    const c=s&&s.fight&&s.fight.combat;if(!c)return null;if(c.tacticalMap&&c.tacticalMap.version===1)return c.tacticalMap;
    const units={hero:{id:"hero",name:s.name||"You",kind:"hero",x:1,y:4}};
    const party=Array.isArray(s.party)&&s.party.length?s.party:(s.pal?[{name:s.pal}]:[]);
-   party.filter(p=>p&&p.name&&p.status!=="departed"&&p.active!==false).forEach((p,i)=>{const a=c.order.find(v=>v.id==="companion:"+i);if(a)units[a.id]={id:a.id,name:p.name,kind:"companion",x:1,y:Math.max(0,3-i)}});
+   party.forEach((p,i)=>{if(!p||!p.name||p.status==="departed"||p.active===false||p.combatStatus==="unconscious"||Number(p.hp)<=0)return;const a=c.order.find(v=>v.id==="companion:"+i);if(a)units[a.id]={id:a.id,name:p.name,kind:"companion",x:1,y:Math.max(0,3-i)}});
    const foes=Array.isArray(s.fight.enemies)?s.fight.enemies:[];
    const spawn=[{x:10,y:2},{x:10,y:4},{x:10,y:6},{x:9,y:7},{x:11,y:1},{x:9,y:0}];foes.filter(e=>!e.defeated&&Number(e.hp)>0).forEach((e,i)=>{const p=spawn[i%spawn.length];units[e.id]={id:e.id,name:e.n||e.name||"Enemy",kind:"enemy",x:p.x,y:p.y}});
    c.tacticalMap={version:1,width:WIDTH,height:HEIGHT,cellFeet:CELL_FEET,units,walls:WALLS.map(p=>({...p})),cover:COVER.map(p=>({...p})),selectedActor:"hero"};

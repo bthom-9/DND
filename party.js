@@ -10,17 +10,28 @@ Orrin:['Sylvaneth','A gnome is chasing his own map as it redraws itself.',['Catc
 Calla:['Saltmarrow','A singer stands waist-deep in the tide, not moving.',['Wade in after her',0,12],['Join her song',5,12],'“You did not tell me to stop looking.”',true,['Calla hears her sister’s voice in a shell and asks you to listen.',4]],
 Rook:['Emberford','A glass knight kneels at a king’s broken statue.',['Kneel beside him',4,13],['Name the crest on the plinth',3,13],'“I served someone once. I would like to choose this time.”',false,['Rook asks you to stand guard while he forces an old memory.',2]]};
 const find=n=>S.party.find(x=>x.name==n),lead=()=>{S.pal=S.party[0]?.name||''};
-function setup(){if(!S.party){S.party=S.pal?[{name:S.pal,ok:1}]:[];S.met={};S.lastRep=S.rep;if(S.journal.length>2)S.intro=1}S.met??={}}
+function ensureVitals(c){
+ let changed=false,level=Math.max(1,Math.min(12,Math.floor(Number(S.lv)||1)));
+ if(!Number.isFinite(Number(c.maxHp))||Number(c.maxHp)<=0){c.maxHp=10+3*level;if(!Number.isFinite(Number(c.hp)))c.hp=c.maxHp;c.combatLevel=level;changed=true}
+ else{const prior=Math.max(1,Math.floor(Number(c.combatLevel)||level)),gain=Math.max(0,level-prior)*3;if(gain){c.maxHp+=gain;if(Number(c.hp)>0)c.hp+=gain;changed=true}if(Number(c.combatLevel)!==level){c.combatLevel=level;changed=true}}
+ if(!Number.isFinite(Number(c.hp))){c.hp=c.maxHp;changed=true}
+ const hp=Math.max(0,Math.min(Number(c.maxHp),Number(c.hp)));if(hp!==Number(c.hp)){c.hp=hp;changed=true}
+ const defaults={ac:12,speed:30,dexterity:12,attackBonus:2+(typeof prof==='function'?prof():2),damageDice:1,damageSides:6,damageBonus:2};
+ Object.keys(defaults).forEach(k=>{if(!Number.isFinite(Number(c[k]))){c[k]=defaults[k];changed=true}});
+ const status=Number(c.hp)>0?'active':'unconscious';if(c.combatStatus!==status){c.combatStatus=status;changed=true}
+ return changed
+}
+function setup(){if(!S.party){S.party=S.pal?[{name:S.pal,ok:1}]:[];S.met={};S.lastRep=S.rep;if(S.journal.length>2)S.intro=1}S.met??={};let changed=false;S.party.forEach(c=>{if(c&&ensureVitals(c))changed=true});if(changed)save()}
 function meet(n){draft.npc=n;const [place,text,a,b,why,mercy]=C8[n],m=S.met[n]??={stage:0,day:0};m.day=S.day;
 if(m.stage==0){const tryIt=([t,ab,dc])=>[`${t} (${A[ab]})`,()=>{if(check(ab,dc,t)){m.stage=1;note(`Met ${n} at ${place}. We parted on good terms.`);say(`${n} will remember this. You may cross paths again in ${place}.`)}else{say(`${n} shrugs you off. Perhaps another day.`)}go()}];
 scene(text,[tryIt(a),tryIt(b),['Leave them be',go]])}
-else{const join=t=>()=>{if(S.party.length>=3){say('Your party is full. They will wait here.');return go()}S.party.push({name:n,ok:t});m.stage=2;lead();note(`${n} joined me.`);say(`${n} joins your party.`);go()};
+else{const join=t=>()=>{if(S.party.length>=3){say('Your party is full. They will wait here.');return go()}S.party.push(ensureVitals({name:n,ok:t}));m.stage=2;lead();note(`${n} joined me.`);say(`${n} joins your party.`);go()};
 scene(`${n} finds you again. ${why} Then: “What are you really after?”`,[['“To protect people.”',mercy?join(1):()=>{say(`“Noble. That gets people killed.” ${n} will think about it.`);go()}],['“To finish this, whatever it takes.”',mercy?()=>{say(`${n} studies you. “Ask me again when you know what that costs.”`);go()}:join(1)],['“I don’t know yet.” (Charisma)',()=>{if(check(5,12,'Honesty'))join(0)();else{say('They are not convinced yet.');go()}}]])}}
 function encounter(){if(S.fight||S.dead||draft.scene||S.party.length>=3)return;
 const n=Object.keys(C8).find(n=>C8[n][0]==S.at&&!find(n)&&(S.met[n]?.day??-9)<=S.day-2);if(n&&(S.met[n]||d(10)<=7))meet(n)}
 function ask(c){const [t,ab]=C8[c.name][6];tab='Story';scene(t,[[`Help (${A[ab]} DC 13)`,()=>{c.asked=S.day;if(check(ab,13,'Loyalty')){c.loyal=1;c.ok+=2;xp(200);note(`Stood by ${c.name}. Their loyalty is mine: +2 damage.`)}else say(`It goes badly, but ${c.name} thanks you for trying.`);go()}],['Not now',go]])}
 function panel(){let h=`<h2>Party (${S.party.length} of 3)</h2>`;if(!S.party.length)h+='<p>You travel alone. Companions are met on the road, and trust is earned.</p>';
-S.party.forEach(c=>{const mood=c.loyal?'devoted':c.ok>=3?'trusting':c.ok>=0?'watchful':'unhappy';h+=`<h3>${c.name}</h3><p>${PALS[c.name]}. Mood: ${mood}.</p>`;
+S.party.forEach(c=>{ensureVitals(c);const mood=c.loyal?'devoted':c.ok>=3?'trusting':c.ok>=0?'watchful':'unhappy',status=c.combatStatus==='unconscious'?'Unconscious':'Active';h+=`<h3>${c.name}</h3><p>${PALS[c.name]||'Companion'}. Mood: ${mood}.</p><p class="dim">HP: ${c.hp}/${c.maxHp} · AC: ${c.ac} · ${status}</p>`;
 if(c.talked!=S.day)h+=btn(`Talk with ${c.name}`,()=>{c.talked=S.day;c.ok++;say(pick(mood=='unhappy'?['“I did not sign up for this.”','“We need to agree on what we are.”']:['“I keep thinking about home.”','“You did better today than you think.”','“If it goes wrong up there, do not wait for me.”']));tab='Story';save();draw()});
 if(c.ok>=3&&!c.loyal&&c.asked!=S.day)h+=btn(`${c.name} has something to ask`,()=>ask(c));
 h+=btn(`Part ways with ${c.name}`,()=>{if(confirm('Part ways?')){S.party=S.party.filter(x=>x!=c);S.met[c.name]={stage:1,day:S.day};lead();save();draw()}})});return h}

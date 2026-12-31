@@ -57,10 +57,36 @@
       if(c.disengagedActors)delete c.disengagedActors[actor];
       c.turnNumber=(c.turnNumber||0)+1;return r;
     }
+    function ensureCompanionVitals(s,p) {
+      if(!s||!p)return p;
+      const level=Math.max(1,Math.min(12,Math.floor(Number(s.lv)||1)));
+      const proficiency=typeof env.prof==="function"?(Number(env.prof())||2):Math.min(4,2+Math.floor((level-1)/4));
+      if(!Number.isFinite(Number(p.maxHp))||Number(p.maxHp)<=0){
+        p.maxHp=10+3*level;
+        if(!Number.isFinite(Number(p.hp)))p.hp=p.maxHp;
+        p.combatLevel=level;
+      }else{
+        const prior=Math.max(1,Math.floor(Number(p.combatLevel)||level)),gain=Math.max(0,level-prior)*3;
+        if(gain){p.maxHp+=gain;if(Number(p.hp)>0)p.hp+=gain;}
+        p.combatLevel=level;
+      }
+      if(!Number.isFinite(Number(p.hp)))p.hp=p.maxHp;
+      p.hp=Math.max(0,Math.min(Number(p.maxHp),Number(p.hp)));
+      if(!Number.isFinite(Number(p.ac))||Number(p.ac)<=0)p.ac=12;
+      if(!Number.isFinite(Number(p.speed))||Number(p.speed)<=0)p.speed=30;
+      if(!Number.isFinite(Number(p.dexterity)))p.dexterity=12;
+      if(!Number.isFinite(Number(p.attackBonus)))p.attackBonus=2+proficiency;
+      if(!Number.isFinite(Number(p.damageDice)))p.damageDice=1;
+      if(!Number.isFinite(Number(p.damageSides)))p.damageSides=6;
+      if(!Number.isFinite(Number(p.damageBonus)))p.damageBonus=2;
+      p.combatStatus=Number(p.hp)>0?"active":"unconscious";
+      return p;
+    }
     function companionActors(s,opts) {
-      const party=Array.isArray(s.party)&&s.party.length?s.party:(s.pal?[{name:s.pal}]:[]);
-      return party.filter(p=>p&&p.name&&p.status!=="departed"&&p.active!==false)
-        .map((p,i)=>({id:"companion:"+i,name:p.name,companionName:p.name,companionIndex:i,
+      if(!Array.isArray(s.party)||!s.party.length)s.party=s.pal?[{name:s.pal,ok:1}]:[];
+      const party=s.party;
+      return party.map((p,i)=>({p,i})).filter(v=>{const p=ensureCompanionVitals(s,v.p);return p&&p.name&&p.status!=="departed"&&p.active!==false&&p.combatStatus!=="unconscious"&&Number(p.hp)>0;})
+        .map(({p,i})=>({id:"companion:"+i,name:p.name,companionName:p.name,companionIndex:i,
           initiative:roll20(opts.roll)+(Number.isFinite(p.dexterity)?mod(p.dexterity):1),
           dexterity:Number.isFinite(p.dexterity)?mod(p.dexterity):1}));
     }
@@ -75,6 +101,58 @@
       F.targetEnemyId=e.id;F.key=e.key;F.n=e.n;F.hp=e.hp;F.max=e.max;F.ac=e.ac;F.atk=e.atk;F.damageDice=e.damageDice;F.damageSides=e.damageSides;F.damageBonus=e.damageBonus;
       const c=active(s);if(c){c.targetEnemyId=e.id;c.conditions=c.conditions||{};c.conditions[e.id]=c.conditions[e.id]||{};c.conditions.enemy=c.conditions[e.id];}
       return e;
+    }
+    function chooseEnemyTarget(s,enemyId) {
+      const party=Array.isArray(s&&s.party)?s.party:[],candidates=[];
+      const heroAC=typeof env.ac==="function"?(Number(env.ac())||10):10;
+      const hasActiveCompanion=party.some(p=>p&&p.name&&p.status!=="departed"&&p.active!==false&&Number(p.hp)>0&&p.combatStatus!=="unconscious");
+      if(Number(s.hp)>0||!hasActiveCompanion)candidates.push({id:"hero",name:s.name||"You",hp:Number(s.hp)||0,ac:heroAC,member:null});
+      party.forEach((p,i)=>{
+        ensureCompanionVitals(s,p);
+        if(!p||!p.name||p.status==="departed"||p.active===false||p.combatStatus==="unconscious"||Number(p.hp)<=0)return;
+        const id="companion:"+i;
+        if(HC.tactics&&typeof HC.tactics.unit==="function"&&!HC.tactics.unit(s,id))return;
+        candidates.push({id,name:p.name,hp:Number(p.hp),ac:Number(p.ac)||12,member:p});
+      });
+      if(HC.tactics&&typeof HC.tactics.unit==="function"&&!HC.tactics.unit(s,enemyId))return candidates[0];
+      candidates.forEach(v=>{
+        v.distance=HC.tactics&&typeof HC.tactics.distance==="function"?HC.tactics.distance(s,enemyId,v.id):0;
+        v.visible=HC.tactics&&typeof HC.tactics.lineOfSight==="function"?HC.tactics.lineOfSight(s,enemyId,v.id):true;
+        v.cover=HC.tactics&&typeof HC.tactics.coverTo==="function"?HC.tactics.coverTo(s,enemyId,v.id):"none";
+        v.inReach=v.visible&&v.distance<=5;
+      });
+      if(!candidates.length)candidates.push({id:"hero",name:s.name||"You",hp:Number(s.hp)||0,ac:heroAC,member:null,distance:0,visible:true,inReach:true});
+      candidates.sort((a,b)=>(a.inReach?0:1)-(b.inReach?0:1)||(a.visible?0:1)-(b.visible?0:1)||a.distance-b.distance||a.ac-b.ac||(a.id==="hero"?-1:(b.id==="hero"?1:a.id.localeCompare(b.id))));
+      const chosen=candidates[0]||null;
+      if(chosen)emit("combat:enemy_target_selected",{actor:enemyId,target:chosen.id,name:chosen.name,distance:chosen.distance,visible:chosen.visible,ac:chosen.ac});
+      return chosen;
+    }
+    function takeCompanionDamage(s,actorId,amount,source) {
+      const idx=Number(String(actorId||"").split(":")[1]),member=s&&s.party&&s.party[idx],c=active(s);
+      if(!member||!c||!Number.isFinite(idx))return {ok:false,reason:"Companion is unavailable."};
+      ensureCompanionVitals(s,member);
+      const damage=Math.max(0,Math.floor(Number(amount)||0)),before=Number(member.hp)||0;
+      member.hp=Math.max(0,before-damage);
+      member.combatStatus=member.hp>0?"active":"unconscious";
+      emit("combat:companion_damaged",{actor:actorId,name:member.name,source,damage,hp:member.hp,maxHp:member.maxHp,unconscious:member.hp<=0});
+      if(member.hp<=0)say(member.name+" falls unconscious.");
+      if(member.hp<=0){
+        const at=c.order.findIndex(a=>a.id===actorId);
+        if(at>=0){c.order.splice(at,1);if(at<=c.turnIndex)c.turnIndex--;delete c.actorResources[actorId];}
+        if(c.tacticalMap&&c.tacticalMap.units)delete c.tacticalMap.units[actorId];
+        if(c.conditions){delete c.conditions[actorId];}
+      }
+      return {ok:true,damage,hp:member.hp,unconscious:member.hp<=0};
+    }
+    function restoreCompanions(s) {
+      if(!s||!Array.isArray(s.party)||s.fight)return {ok:false,reason:"Companions can only recover during a rest outside combat."};
+      let restored=0;
+      s.party.forEach(p=>{
+        if(!p||!p.name||p.status==="departed")return;
+        ensureCompanionVitals(s,p);p.hp=p.maxHp;p.combatStatus="active";restored++;
+      });
+      emit("combat:companions_restored",{count:restored});
+      return {ok:true,count:restored};
     }
     function syncTarget(s) {
       const F=s&&s.fight;if(!F)return null;
@@ -365,7 +443,7 @@
     const rules = {
       __sharedRules:true, BONUS_ACTIONS, SAVE_ABILITIES, CONCENTRATION_SPELLS, abilityMod:mod,
       start,current:active,canUse,consume,useReaction,disengage,dash,resolveOpportunityAttack,move,interact,applyCondition,removeCondition,tickConditions,endTurn,
-      startConcentration,endConcentration,checkConcentration,takeDamage,
+      startConcentration,endConcentration,checkConcentration,takeDamage,takeCompanionDamage,restoreCompanions,
       selectTarget(s,id){const e=selectEnemy(s,id);if(!e)return false;emit("combat:target_selected",{target:e.id,name:e.n});return e;},
       resolveEnemyOffer(s,accept){
         const c=active(s),offer=c&&c.pendingEnemyOffer;
@@ -467,9 +545,11 @@
       if(!c)return typeof legacyEnemy==="function"?legacyEnemy():undefined;
       const actor=c.order[c.turnIndex],target=selectEnemy(s,actor&&actor.id&&actor.id.indexOf("enemy:")===0?actor.id:c.targetEnemyId);
       if(!target)return;
-      const queued=c.reactionQueued, before=Number(s.hp)||0, boost=queued==="shield"?5:(queued==="brace"?2:0);
-      const grappledAtTurnStart=!!(c.conditions.enemy && c.conditions.enemy.grappled);
-      const boostApplied=!!boost&&!grappledAtTurnStart;
+      const actorId=actor&&actor.id||"enemy:0",combatTarget=chooseEnemyTarget(s,actorId);
+      if(!combatTarget)return;
+      const queued=c.reactionQueued,boost=queued==="shield"?5:(queued==="brace"?2:0);
+      const grappledAtTurnStart=!!(c.conditions[actorId]&&c.conditions[actorId].grappled||c.conditions.enemy&&c.conditions.enemy.grappled);
+      const boostApplied=!!boost&&!grappledAtTurnStart&&combatTarget.id==="hero";
       let enemyAttacked=false;
       if (boostApplied) s.buff=(Number(s.buff)||0)+boost;
       if (queued==="readied-attack" && F.hp>0 && typeof env.hit==="function" && data.C && data.C[s.cls]) {
@@ -494,18 +574,16 @@
         }
         // A grappled foe spends its action attempting to escape; it cannot also attack.
         if (!grapple) {
-        // Enemy turns use the tactical grid: close to melee range before attacking.
-        // If terrain or movement prevents reaching the hero, spend the turn repositioning
-        // instead of resolving an impossible melee strike from across the map.
+        // Enemies close on the nearest visible, reachable party member before attacking.
         let canAttackFromHere=true;
-        const actorId=actor&&actor.id||"enemy:0";
-        if(HC.tactics&&typeof HC.tactics.unit==="function"&&HC.tactics.unit(s,actorId)&&HC.tactics.unit(s,"hero")){
-          if(HC.tactics.distance(s,actorId,"hero")>5){
-            const movement=HC.tactics.approach(s,actorId,"hero",5);
-            const distance=HC.tactics.distance(s,actorId,"hero");
-            canAttackFromHere=distance<=5;
-            emit("combat:enemy_tactical_move",{actor:actorId,target:"hero",moved:!!(movement&&movement.ok&&movement.moved),distance,remainingMovement:c.actorResources&&c.actorResources[actorId]?c.actorResources[actorId].movement:0,reason:movement&&movement.reason||null});
-            if(!canAttackFromHere)say(F.n+" advances but cannot reach you through the terrain.");
+        if(HC.tactics&&typeof HC.tactics.unit==="function"&&HC.tactics.unit(s,actorId)&&HC.tactics.unit(s,combatTarget.id)){
+          let distance=HC.tactics.distance(s,actorId,combatTarget.id),visible=HC.tactics.lineOfSight(s,actorId,combatTarget.id);
+          if(distance>5||!visible){
+            const movement=HC.tactics.approach(s,actorId,combatTarget.id,5);
+            distance=HC.tactics.distance(s,actorId,combatTarget.id);visible=HC.tactics.lineOfSight(s,actorId,combatTarget.id);
+            canAttackFromHere=distance<=5&&visible;
+            emit("combat:enemy_tactical_move",{actor:actorId,target:combatTarget.id,targetName:combatTarget.name,moved:!!(movement&&movement.ok&&movement.moved),distance,visible,remainingMovement:c.actorResources&&c.actorResources[actorId]?c.actorResources[actorId].movement:0,reason:movement&&movement.reason||null});
+            if(!canAttackFromHere)say(F.n+" advances toward "+combatTarget.name+" but cannot reach them through the terrain.");
           }
         }
         const aiState={key:F.key,name:F.n,hp:Number(target.hp)||0,maxHp:Number(target.max)||Number(F.max)||Number(target.hp)||1,round:c.round};
@@ -541,12 +619,15 @@
           // Dodge imposes disadvantage on the next enemy attack (two d20, lower kept).
           const foe=data.FOES && data.FOES[F.key];
           const dodging=!!c.dodgeDisadvantage;
-          const prone=!!(c.conditions.enemy && c.conditions.enemy.prone);
-          const hiddenHero=!!(c.conditions.hero && c.conditions.hero.hidden);
-          const disadvantage=dodging||prone||hiddenHero;
+          const enemyConditions=c.conditions[actorId]||c.conditions.enemy||{},targetConditions=c.conditions[combatTarget.id]||{};
+          const prone=!!enemyConditions.prone,hiddenTarget=!!targetConditions.hidden;
+          const disadvantage=dodging||prone||hiddenTarget;
           const first=roll20(), second=disadvantage?roll20():first, natural=Math.min(first,second);
           c.dodgeDisadvantage=false; F.dodging=false;
-          const heroAC=typeof env.ac==="function"?(Number(env.ac())||10):10;
+          const targetBaseAC=combatTarget.id==="hero"?(typeof env.ac==="function"?(Number(env.ac())||10):10):(Number(combatTarget.member&&combatTarget.member.ac)||12);
+          const coverType=HC.tactics&&typeof HC.tactics.coverTo==="function"?HC.tactics.coverTo(s,actorId,combatTarget.id):"none";
+          const coverBonus=coverType==="three-quarters"?5:coverType==="half"?2:0;
+          const heroAC=targetBaseAC+coverBonus;
           const baseAttackBonus=foe?Number(foe[3])||0:Number(F.atk)||0;
           const attackBonus=baseAttackBonus+(phaseTwo?2:0);
           const hit=natural===20 || (natural!==1 && natural+attackBonus>=heroAC);
@@ -555,15 +636,20 @@
           const sides=Math.max(2,foe?Number(foe[5])||6:Number(F.damageSides)||6);
           const baseDamageBonus=foe?Number(foe[6])||0:Number(F.damageBonus)||0;
           const damageBonus=baseDamageBonus+(phaseTwo?2:0);
-          emit("combat:enemy_attack",{rolls:disadvantage?[first,second]:[first],disadvantage,natural,attackBonus,heroAC,hit,phase:phaseTwo?2:1,heavyBlow,damageDice,sides,damageBonus});
+          emit("combat:enemy_attack",{rolls:disadvantage?[first,second]:[first],disadvantage,natural,attackBonus,heroAC,hit,phase:phaseTwo?2:1,heavyBlow,damageDice,sides,damageBonus,targetId:combatTarget.id,targetName:combatTarget.name,cover:coverType,coverBonus});
           if (hit) {
             const dice=damageDice*(natural===20?2:1);
             let damage=(typeof env.roll==="function"?env.roll(dice,sides):dice)+damageBonus;
-            if (s.rage) damage=Math.floor(damage/2);
-            takeDamage(s,damage,"enemy:"+F.key);
-            say(F.n+" hits you for "+damage+(heavyBlow?" with a crushing blow.":"."));
+            if (combatTarget.id==="hero") {
+              if (s.rage) damage=Math.floor(damage/2);
+              takeDamage(s,damage,"enemy:"+F.key);
+              say(F.n+" hits you for "+damage+(heavyBlow?" with a crushing blow.":"."));
+              if (Number(s.hp)<=0 && typeof env.dying==="function") env.dying();
+            } else {
+              takeCompanionDamage(s,combatTarget.id,damage,"enemy:"+F.key);
+              say(F.n+" hits "+combatTarget.name+" for "+damage+(heavyBlow?" with a crushing blow.":"."));
+            }
           } else say(F.n+" misses.");
-          if (Number(s.hp)<=0 && typeof env.dying==="function") env.dying();
           enemyAttacked=true;
           if(heavyBlow)delete c.enemyHeavyBlowReady[actorId];
         }
@@ -572,7 +658,7 @@
         if (boostApplied) s.buff=Math.max(0,(Number(s.buff)||0)-boost);
         if (s.fight && s.fight.combat) s.fight.round=round;
       }
-      if (s.fight && queued && enemyAttacked) { c.reactionQueued=null; say(queued==="shield"?"Shield reaction resolves.":"Your readied reaction is spent."); }
+      if (s.fight && queued && enemyAttacked && (boostApplied||queued==="readied-attack")) { c.reactionQueued=null; say(queued==="shield"?"Shield reaction resolves.":"Your readied reaction is spent."); }
       if(s.fight)tickConditions(s,target.id);
 
     };
