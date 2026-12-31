@@ -330,16 +330,20 @@
     env.cast=function(name) {
       const s=env.S,F=s && s.fight,sp=data.SP && data.SP[name];
       if (!F || !sp) return false;
+      if (REACTION_SPELLS.has(name)) return rules.castReactionSpell(s,name);
       const known=data.LIST && data.LIST[s.cls] && data.LIST[s.cls].split(",").includes(name);
       if (!known) { say("That spell is not known to this character."); return false; }
+      if (!canUse(s,"action")) { say("Your action has already been used this turn."); return false; }
       const level=sp[0],kind=sp[1],base=sp[2],sides=sp[3]||0;
       s.used=Array.isArray(s.used)?s.used:[0,0,0,0,0];
       let slot=0;
       if (level>0) {
         slot=env.slotFor(name);
         if (!slot) { say("No spell slot of the required level remains."); return false; }
-        s.used[slot-1]=(s.used[slot-1]||0)+1;
       }
+      // Validate all spell prerequisites before spending the action or slot.
+      if (!consume(s,"action")) return false;
+      if (level>0) s.used[slot-1]=(s.used[slot-1]||0)+1;
       const ability=data.C && data.C[s.cls] ? data.C[s.cls][7] : 5;
       const castingMod=typeof env.sm==="function"?env.sm(ability):0;
       const extra=Math.max(0,slot-level);
