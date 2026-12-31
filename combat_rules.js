@@ -52,6 +52,7 @@
       const attacker=conditionsFor(s,attackerId),target=conditionsFor(s,targetId),distance=Number(opts.distance)||0,ranged=!!opts.ranged;
       let advantage=Array.from(ATTACK_ADVANTAGE_CONDITIONS).some(name=>!!target[name]);
       let disadvantage=Array.from(ATTACK_DISADVANTAGE_CONDITIONS).some(name=>!!attacker[name])||!!attacker.prone;
+      if(ranged&&distance<=5)disadvantage=true;
       if(target.prone){if(ranged&&distance>5)disadvantage=true;else if(!ranged&&distance<=5)advantage=true;}
       if(opts.advantage)advantage=true;if(opts.disadvantage)disadvantage=true;
       const critical=!!(!ranged&&distance<=5&&(target.paralyzed||target.unconscious));
