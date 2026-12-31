@@ -111,12 +111,12 @@
       r.action=false;
       const helped=!!(c.helpAdvantageFor&&c.helpAdvantageFor[actor.id]),prone=!!((c.conditions[target.id]||c.conditions.enemy||{}).prone),adv=helped||prone;
       const a=roll20(),b=adv?roll20():a,natural=Math.max(a,b),bonus=Number(member.attackBonus)||3;
-      const ac=Number(target.ac)||(data.FOES&&data.FOES[target.key]?Number(data.FOES[target.key][2]):10);
+      const baseAC=Number(target.ac)||(data.FOES&&data.FOES[target.key]?Number(data.FOES[target.key][2]):10),coverBonus=spatial.cover==="three-quarters"?5:spatial.cover==="half"?2:0,ac=baseAC+coverBonus;
       const hit=natural===20||(natural!==1&&natural+bonus>=ac),dice=Math.max(1,Number(member.damageDice)||1),sides=Math.max(2,Number(member.damageSides)||6);
       const damage=hit?((typeof env.roll==="function"?env.roll(dice*(natural===20?2:1),sides):dice)+(Number(member.damageBonus)||3)):0;
       if(hit){target.hp=Math.max(0,Number(target.hp)-damage);F.hp=target.hp;}if(helped)delete c.helpAdvantageFor[actor.id];
       say(actor.name+(hit?" hits "+target.n+" for "+damage+" damage.":" misses "+target.n+"."));
-      emit("combat:companion_attack",{actor:actor.id,target:target.id,rolls:adv?[a,b]:[a],advantage:adv,source:helped?"help":(prone?"prone_target":null),hit,damage});
+      emit("combat:companion_attack",{actor:actor.id,target:target.id,rolls:adv?[a,b]:[a],advantage:adv,source:helped?"help":(prone?"prone_target":null),cover:spatial.cover,coverBonus,baseAC,ac,hit,damage});
       finishDefeated(s);return true;
     }
     function advanceActor(c) {
@@ -325,10 +325,10 @@
         opts=opts||{};const range=Number.isFinite(Number(opts.range))?Number(opts.range):(opts.type==="ranged"?60:5);
         const actor=opts.actorId||"hero",spatial=targetCheck(s,e.id,range,actor);
         if(!spatial.ok){emit("combat:attack_rejected",{actor,target:e.id,range,distance:spatial.distance,reason:spatial.reason});return {ok:false,reason:spatial.reason,range,distance:spatial.distance};}
-        const natural=roll20(opts.roll),total=natural+(Number(opts.attackBonus)||0),ac=Number(opts.ac)||Number(e.ac)||10;
+        const natural=roll20(opts.roll),total=natural+(Number(opts.attackBonus)||0),baseAC=Number(opts.ac)||Number(e.ac)||10,coverBonus=spatial.cover==="three-quarters"?5:spatial.cover==="half"?2:0,ac=baseAC+coverBonus;
         const hit=natural===20||(natural!==1&&total>=ac),damage=hit?Math.max(0,Number(opts.damage)||0):0;
         if(hit){e.hp=Math.max(0,e.hp-damage);s.fight.hp=e.hp;finishDefeated(s);}
-        return {ok:true,target:e.id,natural,total,hit,critical:natural===20,damage,range,distance:spatial.distance,cover:spatial.cover};
+        return {ok:true,target:e.id,natural,total,hit,critical:natural===20,damage,range,distance:spatial.distance,cover:spatial.cover,coverBonus,baseAC,ac};
       },
       savingThrow(s,index,dc,opts) {
         opts=opts||{}; const natural=roll20(opts.roll);
@@ -567,7 +567,7 @@
         F.hp=Math.max(0,F.hp-amount); say(name+" hits automatically for "+amount+" damage.");
       } else if (kind==="hit") {
         const natural=roll20(), attack=natural+castingMod+(typeof env.prof==="function"?env.prof():2)+bonus;
-        const ac=Number(F.ac)||(data.FOES && data.FOES[F.key]?data.FOES[F.key][2]:10);
+        const spatial=targetCheck(s,F.targetEnemyId,SPELL_RANGES[name]||120,"hero"),baseAC=Number(F.ac)||(data.FOES && data.FOES[F.key]?data.FOES[F.key][2]:10),coverBonus=spatial.cover==="three-quarters"?5:spatial.cover==="half"?2:0,ac=baseAC+coverBonus;
         if (natural===20 || (natural!==1 && attack>=ac)) {
           const amount=rollDamage(dice*(natural===20?2:1),sides)+bonus;
           F.hp=Math.max(0,F.hp-amount); say(name+" hits for "+amount+" damage"+(natural===20?" (critical).":"."));
@@ -613,8 +613,12 @@
       const hidden=!!(c.conditions.hero && c.conditions.hero.hidden);
       const helped=!!c.helpAdvantage;
       const proneTarget=!!(c.conditions.enemy && c.conditions.enemy.prone);
-      const advantage=hidden||helped||proneTarget;
-      if (!advantage) return legacyHit.apply(this,arguments);
+      const advantage=hidden||helped||proneTarget,coverBonus=spatial.cover==="three-quarters"?5:spatial.cover==="half"?2:0,originalAC=env.ac;
+      const runLegacyHit=()=>{
+        if(coverBonus&&typeof originalAC==="function")env.ac=function(){return (Number(originalAC.apply(this,arguments))||10)+coverBonus;};
+        try{return legacyHit.apply(this,arguments);}finally{if(typeof originalAC==="function")env.ac=originalAC;}
+      };
+      if (!advantage) return runLegacyHit();
       if (helped) c.helpAdvantage=false;
       if (hidden) removeCondition(s,"hero","hidden");
       const originalD=env.d;
@@ -631,8 +635,8 @@
       try {
         const source=hidden?"hide":(helped?"help":"prone_target");
         emit("combat:advantage_used",{source,attack:"weapon"});
-        return legacyHit.apply(this,arguments);
-      } finally { env.d=originalD; }
+        return runLegacyHit();
+      } finally { env.d=originalD;if(typeof originalAC==="function")env.ac=originalAC; }
     };
 
     const legacyStory=env.story;

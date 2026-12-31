@@ -50,7 +50,21 @@
    let x=u.x,y=u.y,dx=Math.abs(v.x-u.x),dy=Math.abs(v.y-u.y),sx=u.x<v.x?1:-1,sy=u.y<v.y?1:-1,err=dx-dy;
    while(!(x===v.x&&y===v.y)){const e=2*err;if(e>-dy){err-=dy;x+=sx}if(e<dx){err+=dx;y+=sy}if(x===v.x&&y===v.y)break;if(m.walls.some(p=>p.x===x&&p.y===y))return false}return true;
   }
-  function coverTo(s,from,to){const m=mapFor(s),a=typeof from==="string"?unit(s,from):from,b=typeof to==="string"?unit(s,to):to;if(!m||!a||!b||!lineOfSight(s,a,b))return "blocked";return m.cover.some(p=>Math.max(Math.abs(p.x-b.x),Math.abs(p.y-b.y))<=1&&Math.max(Math.abs(p.x-a.x),Math.abs(p.y-a.y))>1)?"half":"none"}
+  function coverTo(s,from,to){
+   const m=mapFor(s),a=typeof from==="string"?unit(s,from):from,b=typeof to==="string"?unit(s,to):to;
+   if(!m||!a||!b||!lineOfSight(s,a,b))return "blocked";
+   let x=a.x,y=a.y,dx=Math.abs(b.x-a.x),dy=Math.abs(b.y-a.y),sx=a.x<b.x?1:-1,sy=a.y<b.y?1:-1,err=dx-dy,intersections=0;
+   while(!(x===b.x&&y===b.y)){
+    const e=2*err;if(e>-dy){err-=dy;x+=sx}if(e<dx){err+=dx;y+=sy}
+    if(x===b.x&&y===b.y)break;
+    if(m.cover.some(p=>p.x===x&&p.y===y))intersections++;
+   }
+   const adjacentCover=m.cover.some(p=>Math.max(Math.abs(p.x-b.x),Math.abs(p.y-b.y))<=1&&Math.max(Math.abs(p.x-a.x),Math.abs(p.y-a.y))>1);
+   if(adjacentCover)return "half";
+   if(intersections>=2)return "three-quarters";
+   if(intersections===1)return "half";
+   return "none";
+  }
   function renderHtml(s){
    const m=mapFor(s),c=s&&s.fight&&s.fight.combat;if(!m||!c)return "";const at={};Object.values(m.units).forEach(u=>{at[key(u.x,u.y)]=u});let cells="";
    for(let y=0;y<m.height;y++)for(let x=0;x<m.width;x++){
