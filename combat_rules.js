@@ -198,22 +198,24 @@
       }
       const round=c.round; F.round=round-1;
       try {
-        if (data.FOES && data.FOES[F.key] && typeof legacyEnemy==="function") {
-          legacyEnemy();
-        } else {
-          // Delve encounters use their own AC/attack/damage fields rather than
-          // the surface FOES table, but still resolve through this same turn.
-          const natural=roll20(), heroAC=typeof env.ac==="function"?(Number(env.ac())||10):10;
-          const hit=natural===20 || (natural!==1 && natural+(Number(F.atk)||0)>=heroAC);
-          if (hit) {
-            const dice=Math.max(1,Number(F.damageDice)||1), sides=Math.max(2,Number(F.damageSides)||6);
-            const bonus=Number(F.damageBonus)||0;
-            const damage=(typeof env.roll==="function"?env.roll(dice,sides):dice)+bonus;
-            s.hp-=damage;
-            say(F.n+" hits you for "+damage+".");
-          } else say(F.n+" misses.");
-          if (Number(s.hp)<=0 && typeof env.dying==="function") env.dying();
-        }
+        // Resolve both surface and delve foes through the shared attack path.
+        // Dodge imposes disadvantage on the next enemy attack (two d20, lower kept).
+        const foe=data.FOES && data.FOES[F.key];
+        const first=roll20(), second=F.dodging?roll20():first, natural=Math.min(first,second);
+        F.dodging=false;
+        const heroAC=typeof env.ac==="function"?(Number(env.ac())||10):10;
+        const attackBonus=foe?Number(foe[3])||0:Number(F.atk)||0;
+        const hit=natural===20 || (natural!==1 && natural+attackBonus>=heroAC);
+        if (hit) {
+          const dice=Math.max(1,foe?Number(foe[4])||1:Number(F.damageDice)||1)*(natural===20?2:1);
+          const sides=Math.max(2,foe?Number(foe[5])||6:Number(F.damageSides)||6);
+          const bonus=foe?Number(foe[6])||0:Number(F.damageBonus)||0;
+          let damage=(typeof env.roll==="function"?env.roll(dice,sides):dice)+bonus;
+          if (s.rage) damage=Math.floor(damage/2);
+          s.hp-=damage;
+          say(F.n+" hits you for "+damage+".");
+        } else say(F.n+" misses.");
+        if (Number(s.hp)<=0 && typeof env.dying==="function") env.dying();
       } finally {
         if (boost) s.buff=Math.max(0,(Number(s.buff)||0)-boost);
         if (s.fight && s.fight.combat) s.fight.round=round;
