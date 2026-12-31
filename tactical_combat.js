@@ -5,7 +5,7 @@
  if(root&&root.HC&&root.document)api.attach(root.HC,root);
 })(typeof globalThis!=="undefined"?globalThis:this,function(){
  "use strict";
- const WIDTH=12,HEIGHT=8,CELL_FEET=5,WALLS=[{x:5,y:2},{x:5,y:3},{x:5,y:4}],COVER=[{x:7,y:2},{x:7,y:3},{x:8,y:5},{x:8,y:6}];
+ const WIDTH=12,HEIGHT=8,CELL_FEET=5,WALLS=[{x:5,y:0},{x:5,y:1},{x:5,y:2}],COVER=[{x:7,y:2},{x:7,y:3},{x:8,y:5},{x:8,y:6}];
  const key=(x,y)=>x+","+y,inside=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&x<WIDTH&&y<HEIGHT;
  function attach(HC,env){
   env=env||(typeof window!=="undefined"?window:globalThis);
@@ -17,7 +17,7 @@
    const party=Array.isArray(s.party)&&s.party.length?s.party:(s.pal?[{name:s.pal}]:[]);
    party.filter(p=>p&&p.name&&p.status!=="departed"&&p.active!==false).forEach((p,i)=>{const a=c.order.find(v=>v.id==="companion:"+i);if(a)units[a.id]={id:a.id,name:p.name,kind:"companion",x:1,y:Math.max(0,3-i)}});
    const foes=Array.isArray(s.fight.enemies)?s.fight.enemies:[];
-   foes.filter(e=>!e.defeated&&Number(e.hp)>0).forEach((e,i)=>{units[e.id]={id:e.id,name:e.n||e.name||"Enemy",kind:"enemy",x:10,y:Math.min(HEIGHT-1,Math.max(0,2+i*2))}});
+   const spawn=[{x:10,y:2},{x:10,y:4},{x:10,y:6},{x:9,y:7},{x:11,y:1},{x:9,y:0}];foes.filter(e=>!e.defeated&&Number(e.hp)>0).forEach((e,i)=>{const p=spawn[i%spawn.length];units[e.id]={id:e.id,name:e.n||e.name||"Enemy",kind:"enemy",x:p.x,y:p.y}});
    c.tacticalMap={version:1,width:WIDTH,height:HEIGHT,cellFeet:CELL_FEET,units,walls:WALLS.map(p=>({...p})),cover:COVER.map(p=>({...p})),selectedActor:"hero"};
    emit("combat:map_initialized",{width:WIDTH,height:HEIGHT,cellFeet:CELL_FEET,units:Object.keys(units).length});return c.tacticalMap;
   }
