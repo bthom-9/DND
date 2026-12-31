@@ -84,8 +84,8 @@
     }
     function companionActors(s,opts) {
       const party=Array.isArray(s.party)&&s.party.length?s.party:(s.pal?[{name:s.pal}]:[]);
-      return party.map(p=>ensureCompanionVitals(s,p)).filter(p=>p&&p.name&&p.status!=="departed"&&p.active!==false&&p.combatStatus!=="unconscious"&&Number(p.hp)>0)
-        .map((p,i)=>({id:"companion:"+i,name:p.name,companionName:p.name,companionIndex:i,
+      return party.map((p,i)=>({p,i})).filter(v=>{const p=ensureCompanionVitals(s,v.p);return p&&p.name&&p.status!=="departed"&&p.active!==false&&p.combatStatus!=="unconscious"&&Number(p.hp)>0;})
+        .map(({p,i})=>({id:"companion:"+i,name:p.name,companionName:p.name,companionIndex:i,
           initiative:roll20(opts.roll)+(Number.isFinite(p.dexterity)?mod(p.dexterity):1),
           dexterity:Number.isFinite(p.dexterity)?mod(p.dexterity):1}));
     }
@@ -440,7 +440,7 @@
     const rules = {
       __sharedRules:true, BONUS_ACTIONS, SAVE_ABILITIES, CONCENTRATION_SPELLS, abilityMod:mod,
       start,current:active,canUse,consume,useReaction,disengage,dash,resolveOpportunityAttack,move,interact,applyCondition,removeCondition,tickConditions,endTurn,
-      startConcentration,endConcentration,checkConcentration,takeDamage,
+      startConcentration,endConcentration,checkConcentration,takeDamage,takeCompanionDamage,restoreCompanions,
       selectTarget(s,id){const e=selectEnemy(s,id);if(!e)return false;emit("combat:target_selected",{target:e.id,name:e.n});return e;},
       resolveEnemyOffer(s,accept){
         const c=active(s),offer=c&&c.pendingEnemyOffer;
