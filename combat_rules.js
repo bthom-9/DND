@@ -638,13 +638,13 @@
     env.enemy=function() {
       if (!executingEnemy || !env.S || !env.S.fight) return;
       const s=env.S,c=active(s),F=s.fight;
-      if(!c)return typeof legacyEnemy==="function"?legacyEnemy():undefined;
+      if(!c){const result=typeof legacyEnemy==="function"?legacyEnemy():undefined;executingEnemy=false;return result;}
       const actor=c.order[c.turnIndex],target=selectEnemy(s,actor&&actor.id&&actor.id.indexOf("enemy:")===0?actor.id:c.targetEnemyId);
-      if(!target)return;
+      if(!target){executingEnemy=false;return;}
       const actorId=actor&&actor.id||"enemy:0";
-      if(isIncapacitated(s,actorId)){emit("combat:enemy_turn_skipped",{actor:actorId,reason:"incapacitated"});tickConditions(s,actorId);return;}
+      if(isIncapacitated(s,actorId)){emit("combat:enemy_turn_skipped",{actor:actorId,reason:"incapacitated"});tickConditions(s,actorId);executingEnemy=false;return;}
       const combatTarget=chooseEnemyTarget(s,actorId);
-      if(!combatTarget)return;
+      if(!combatTarget){executingEnemy=false;return;}
       const queued=c.reactionQueued,boost=queued==="shield"?5:(queued==="brace"?2:0);
       const grappledAtTurnStart=!!(c.conditions[actorId]&&c.conditions[actorId].grappled||c.conditions.enemy&&c.conditions.enemy.grappled);
       const boostApplied=!!boost&&!grappledAtTurnStart&&combatTarget.id==="hero";
