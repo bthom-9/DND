@@ -20,7 +20,7 @@
   // These instantaneous spells affect every living foe in the encounter.
   // Spatial placement is not yet represented by the current combat model.
   const AREA_SAVE_SPELLS = new Set(["Shatter", "Fireball", "Lightning Bolt"]);
-  const SPELL_RANGES = Object.freeze({"Burning Hands":15,"Cure Wounds":5,"Guiding Bolt":120,"Inflict Wounds":5,"Magic Missile":120,"Fire Bolt":120,"Eldritch Blast":120,"Produce Flame":30,"Sacred Flame":60,"Vicious Mockery":60,"Poison Spray":10,"Shatter":60,"Moonbeam":120,"Fireball":150,"Lightning Bolt":100,"Call Lightning":120,"Spirit Guardians":15,"Vampiric Touch":5});
+  const SPELL_RANGES = Object.freeze({"Burning Hands":15,"Cure Wounds":5,"Healing Word":60,"Prayer of Healing":30,"Guiding Bolt":120,"Inflict Wounds":5,"Magic Missile":120,"Fire Bolt":120,"Eldritch Blast":120,"Produce Flame":30,"Sacred Flame":60,"Vicious Mockery":60,"Poison Spray":10,"Shatter":60,"Moonbeam":120,"Fireball":150,"Lightning Bolt":100,"Call Lightning":120,"Spirit Guardians":15,"Vampiric Touch":5});
   const mod = n => Math.floor(((Number(n) || 10) - 10) / 2);
 
   function attach(HC, env) {
@@ -43,8 +43,23 @@
     }
     function spellTargetCheck(s,name) {
       const sp=data.SP&&data.SP[name];
-      if(!sp||!["auto","hit","save"].includes(sp[1])||!HC.tactics)return {ok:true,targets:null};
-      const range=SPELL_RANGES[name]||120,c=active(s),area=AREA_SAVE_SPELLS.has(name);
+      if(!sp)return {ok:true,targets:null};
+      const range=SPELL_RANGES[name]||120,c=active(s);
+      if(sp[1]==="heal"){
+        const target=c&&c.healingTargetId||"hero";
+        if(target==="hero"){
+          const hp=Number(s.hp)||0,max=Number(s.max)||hp;
+          return {ok:hp<max,targets:hp<max?["hero"]:[],range,reason:hp>=max?"You are already at full HP.":null};
+        }
+        const idx=Number(String(target).split(":")[1]),member=s.party&&s.party[idx];
+        if(!member||!c||!c.order.some(a=>a.id===target)||member.status==="departed")return {ok:false,targets:[],range,reason:"That companion cannot be reached in this combat."};
+        ensureCompanionVitals(s,member);
+        if(Number(member.hp)>=Number(member.maxHp))return {ok:false,targets:[],range,reason:member.name+" is already at full HP."};
+        const check=targetCheck(s,target,range,"hero");
+        return Object.assign({targets:check.ok?[target]:[],range},check);
+      }
+      if(!["auto","hit","save"].includes(sp[1])||!HC.tactics)return {ok:true,targets:null};
+      const area=AREA_SAVE_SPELLS.has(name);
       if(area){const targets=enemyList(s).filter(e=>!e.defeated&&Number(e.hp)>0&&targetCheck(s,e.id,range,"hero").ok);return {ok:targets.length>0,targets,range,reason:"No living enemy is within range and line of sight."};}
       const target=c&&c.targetEnemyId||s.fight&&s.fight.targetEnemyId,check=targetCheck(s,target,range,"hero");
       return Object.assign({targets:check.ok?[target]:[],range},check);
@@ -483,6 +498,16 @@
       start,current:active,canUse,consume,useReaction,disengage,dash,resolveOpportunityAttack,move,interact,applyCondition,removeCondition,tickConditions,endTurn,
       startConcentration,endConcentration,checkConcentration,takeDamage,takeCompanionDamage,restoreCompanions,useHealingPotion,
       selectTarget(s,id){const e=selectEnemy(s,id);if(!e)return false;emit("combat:target_selected",{target:e.id,name:e.n});return e;},
+      castHealingSpell(s,name,targetId){
+        const c=active(s),sp=data.SP&&data.SP[name];
+        if(!c||!sp||sp[1]!=="heal"||Number(s.hp)<=0)return false;
+        const previous=c.healingTargetId;c.healingTargetId=targetId||"hero";
+        let result=false;
+        try{result=typeof env.cast==="function"?env.cast(name):false;}
+        finally{if(previous===undefined)delete c.healingTargetId;else c.healingTargetId=previous;}
+        if(result){if(typeof env.save==="function")env.save();if(typeof env.draw==="function")env.draw();}
+        return result;
+      },
       resolveEnemyOffer(s,accept){
         const c=active(s),offer=c&&c.pendingEnemyOffer;
         if(!c||!offer)return {ok:false,reason:"There is no enemy offer to resolve."};
@@ -828,7 +853,8 @@
       if (!known) { say("That spell is not known to this character."); return false; }
       const spatial=spellTargetCheck(s,name);
       if(!spatial.ok){say(spatial.reason+" "+name+" has a range of "+spatial.range+" feet.");emit("combat:spell_rejected",{name,reason:spatial.reason,range:spatial.range,distance:spatial.distance});return false;}
-      if (!spellActionReserved && !canUse(s,"action")) { say("Your action has already been used this turn."); return false; }
+      const spellResource=BONUS_ACTIONS.has(name)?"bonusAction":"action";
+      if (!spellActionReserved && !canUse(s,spellResource)) { say(spellResource==="action"?"Your action has already been used this turn.":"Your bonus action has already been used this turn."); return false; }
       const level=sp[0],kind=sp[1],base=sp[2],sides=sp[3]||0;
       const c=active(s);
       if (level>0 && (c.bonusActionSpellCast || (BONUS_ACTIONS.has(name) && c.leveledSpellCast))) {
@@ -842,7 +868,7 @@
         if (!slot) { say("No spell slot of the required level remains."); return false; }
       }
       // Validate all spell prerequisites before spending the action or slot.
-      if (!spellActionReserved && !consume(s,"action")) return false;
+      if (!spellActionReserved && !consume(s,spellResource)) return false;
       if (level>0) { s.used[slot-1]=(s.used[slot-1]||0)+1; c.leveledSpellCast=true; }
       if (BONUS_ACTIONS.has(name)) c.bonusActionSpellCast=true;
       const ability=data.C && data.C[s.cls] ? data.C[s.cls][7] : 5;
@@ -853,10 +879,21 @@
       const rollDamage=(n,d)=>typeof env.roll==="function"?env.roll(n,d):Array.from({length:n},()=>Math.floor(Math.random()*d)+1).reduce((a,b)=>a+b,0);
       const bonus=typeof env.gear==="function"?env.gear("spell"):0;
       if (kind==="heal") {
-        const amount=Math.max(0,rollDamage(dice,sides)+castingMod);
-        s.hp=Math.min(Number(s.max)||amount,(Number(s.hp)||0)+amount);
-        if (s.hp>0) s.deathSaves=null;
-        say(name+" restores "+amount+" HP.");
+        const amount=Math.max(0,rollDamage(dice,sides)+castingMod),healingTarget=c.healingTargetId||"hero";
+        if(healingTarget==="hero"){
+          const before=Number(s.hp)||0;s.hp=Math.min(Number(s.max)||amount,before+amount);
+          if(s.hp>0)s.deathSaves=null;
+          emit("combat:healing_spell_target_resolved",{spell:name,target:"hero",amount:Math.max(0,s.hp-before),hp:s.hp,maxHp:s.max});
+          say(name+" restores "+Math.max(0,s.hp-before)+" HP to you.");
+        }else{
+          const idx=Number(String(healingTarget).split(":")[1]),member=s.party&&s.party[idx];
+          if(!member)return false;
+          ensureCompanionVitals(s,member);
+          const before=Number(member.hp)||0;member.hp=Math.min(Number(member.maxHp)||amount,before+amount);member.combatStatus="active";
+          const unit=c.tacticalMap&&c.tacticalMap.units&&c.tacticalMap.units[healingTarget];if(unit)unit.kind="companion";
+          emit("combat:healing_spell_target_resolved",{spell:name,target:healingTarget,amount:Math.max(0,member.hp-before),hp:member.hp,maxHp:member.maxHp});
+          say(name+" restores "+Math.max(0,member.hp-before)+" HP to "+member.name+".");
+        }
       } else if (kind==="buff") {
         s.buff=(Number(s.buff)||0)+2; say(name+" grants +2 AC.");
       } else if (kind==="auto") {
@@ -952,6 +989,22 @@
       const safeOffer=offer?String(offer.text||offer.name+" offers terms.").replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch])):"";
       const offerHtml=offer?'<aside data-hc-enemy-offer="1" style="margin:8px 0;padding:10px;border:1px solid var(--accent,#b89a63);border-radius:8px"><strong>'+safeOffer+'</strong><p><button type="button" onclick="HC.combatRules.resolveEnemyOffer(S,true)">Accept terms</button> <button type="button" onclick="HC.combatRules.resolveEnemyOffer(S,false)">Reject</button></p></aside>':"";
       const reaction=c.resources.reaction?"Ready a brace reaction (+2 AC, house rule)":"Reaction used";
+      const healingSpellButtons=[],knownSpells=(data.LIST&&data.LIST[s.cls]||"").split(",");
+      if(c.currentActor==="hero"&&Number(s.hp)>0){
+        ["Cure Wounds","Healing Word"].forEach(spell=>{
+          const resource=BONUS_ACTIONS.has(spell)?"bonusAction":"action",sp= data.SP&&data.SP[spell];
+          if(!knownSpells.includes(spell)||!sp||!c.resources[resource]||typeof env.slotFor!=="function"||!env.slotFor(spell))return;
+          if(sp[0]>0&&(c.bonusActionSpellCast||(BONUS_ACTIONS.has(spell)&&c.leveledSpellCast)))return;
+          (Array.isArray(s.party)?s.party:[]).forEach((p,i)=>{
+            const id="companion:"+i;
+            if(!p||!p.name||p.status==="departed"||!c.order.some(a=>a.id===id)||Number(p.hp)>=Number(p.maxHp))return;
+            const check=targetCheck(s,id,SPELL_RANGES[spell]||120,"hero");if(!check.ok)return;
+            const name=String(p.name).replace(/[&<>"]/g,"");
+            healingSpellButtons.push('<button type="button" data-hc-heal-spell="'+spell+'" data-hc-heal-target="'+id+'" onclick="HC.combatRules.castHealingSpell(S,\''+spell+'\',\''+id+'\')">'+spell+' on '+name+' ('+(Number(p.hp)||0)+'/'+(Number(p.maxHp)||0)+')</button>');
+          });
+        });
+      }
+      const healingSpellHtml=healingSpellButtons.length?'<p data-hc-healing-spells="1">Healing spells: '+healingSpellButtons.join(" ")+'</p>':"";
       const potionTargets=[];
       if(c.currentActor==="hero"&&c.resources.action&&Number(s.hp)>0&&Number(s.potions)>0){
         if(Number(s.hp)<Number(s.max))potionTargets.push({id:"hero",name:"you",hp:Number(s.hp),max:Number(s.max)});
@@ -962,7 +1015,7 @@
       }
       const potionHtml=potionTargets.length?'<p data-hc-potion-controls="1">Healing potions: '+Number(s.potions)+' · '+potionTargets.map(t=>'<button type="button" data-hc-potion-target="'+t.id+'" onclick="HC.combatRules.useHealingPotion(S,\''+t.id+'\')">Use on '+String(t.name).replace(/[&<>"]/g,"")+' ('+t.hp+'/'+t.max+')</button>').join(" ")+'</p>':"";
 
-      return html+offerHtml+"<section data-hc-combat-rules=\"1\" class=\"life-panel\"><h3>Combat · Round "+c.round+"</h3><p>Initiative: "+c.order.map(a=>a.name+" "+a.initiative).join(" · ")+"</p><p>Current turn: "+((c.order.find(a=>a.id===c.currentActor)||{}).name||c.currentActor)+"</p><p>Action: "+status("action")+" · Bonus action: "+status("bonusAction")+" · Reaction: "+status("reaction")+" · Movement: "+c.resources.movement+" ft</p>"+death+potionHtml+"<p><button type=\"button\" "+(c.resources.reaction?"":"disabled")+" onclick=\"HC.combatRules.useReaction(S,'brace');if(typeof save==='function')save();if(typeof draw==='function')draw()\">"+reaction+"</button> <button type=\"button\" onclick=\"HC.combatRules.endPlayerTurn(S);if(typeof save==='function')save();if(typeof draw==='function')draw()\">End turn</button></p></section>";
+      return html+offerHtml+"<section data-hc-combat-rules=\"1\" class=\"life-panel\"><h3>Combat · Round "+c.round+"</h3><p>Initiative: "+c.order.map(a=>a.name+" "+a.initiative).join(" · ")+"</p><p>Current turn: "+((c.order.find(a=>a.id===c.currentActor)||{}).name||c.currentActor)+"</p><p>Action: "+status("action")+" · Bonus action: "+status("bonusAction")+" · Reaction: "+status("reaction")+" · Movement: "+c.resources.movement+" ft</p>"+death+healingSpellHtml+potionHtml+"<p><button type=\"button\" "+(c.resources.reaction?"":"disabled")+" onclick=\"HC.combatRules.useReaction(S,'brace');if(typeof save==='function')save();if(typeof draw==='function')draw()\">"+reaction+"</button> <button type=\"button\" onclick=\"HC.combatRules.endPlayerTurn(S);if(typeof save==='function')save();if(typeof draw==='function')draw()\">End turn</button></p></section>";
     };
 
     rules.endPlayerTurn=function(s) {
