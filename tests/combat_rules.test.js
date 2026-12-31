@@ -1,6 +1,7 @@
 "use strict";
 const assert = require("assert");
 const attachCombatRules = require("../combat_rules.js");
+const attachTactical = require("../tactical_combat.js").attach;
 
 let emitted = [];
 const HC = { bus: { emit: (name,payload) => emitted.push({name,payload}) } };
@@ -696,6 +697,75 @@ test("A successful Hide grants advantage on the next weapon attack and breaks st
   env.hit(8,2,"Test attack");
   assert.strictEqual(state.fight.lastAttackRoll,19);
   assert.strictEqual(state.fight.combat.conditions.hero.hidden,undefined);
+});
+
+
+function makeSpatialRuntime() {
+  const state={name:"Test Mage",at:"Emberford",cls:"Sorcerer",st:[10,14,10,10,10,16],hp:20,max:20,lv:5,used:[0,0,0,0,0],
+    fight:{key:"wolf",n:"Wolf",hp:20,max:20,ac:13,enemies:[
+      {id:"enemy:0",key:"wolf",n:"Wolf",hp:20,max:20,ac:13},
+      {id:"enemy:1",key:"goblin",n:"Goblin",hp:20,max:20,ac:15}
+    ]}};
+  const events=[],data={SP:{"Inflict Wounds":[1,"hit",3,10],"Fire Bolt":[0,"hit",1,10],"Fireball":[3,"save",8,6]},
+    LIST:{Sorcerer:"Inflict Wounds,Fire Bolt,Fireball"},C:{Sorcerer:[6,5,4,10,9,[2,5],[],5]},
+    FOES:{wolf:["Wolf",20,13,4,1,6,0,50],goblin:["Goblin",20,15,2,1,6,0,50]}};
+  const env={document:{},S:state,HC_COMBAT_DATA:data,d:()=>15,roll:()=>4,prof:()=>2,sm:()=>3,gear:()=>0,slots:()=>[2,2,2],
+    turn:action=>env.cast(action),say:()=>{},save:()=>{},draw:()=>{},enemy:()=>{}};
+  const HC={bus:{emit:(name,payload)=>events.push({name,payload})}};
+  attachTactical(HC,env);
+  const rules=attachCombatRules(HC,env);
+  rules.beginEncounter(state,{enemyKey:"wolf",enemyDex:-20,roll:()=>20});
+  return {state,env,rules,events,HC};
+}
+
+test("Melee attacks reject targets outside five-foot reach without rolling damage",()=>{
+  const {state,rules,events}=makeSpatialRuntime();
+  const result=rules.attack(state,"enemy:0",{roll:()=>20,attackBonus:10,damage:8});
+  assert.strictEqual(result.ok,false);
+  assert.strictEqual(state.fight.enemies[0].hp,20);
+  assert.strictEqual(state.fight.combat.actorResources.hero.action,true);
+  assert.ok(events.some(e=>e.name==="combat:attack_rejected"));
+});
+
+test("Melee and ranged attacks succeed within their respective reach",()=>{
+  const {state,rules}=makeSpatialRuntime();
+  const enemy=state.fight.combat.tacticalMap.units["enemy:0"];
+  enemy.x=2;enemy.y=4;
+  const melee=rules.attack(state,"enemy:0",{roll:()=>20,attackBonus:10,damage:4});
+  assert.strictEqual(melee.ok,true);assert.strictEqual(melee.distance,5);
+  state.fight.combat.tacticalMap.units.hero.x=1;state.fight.combat.tacticalMap.units.hero.y=4;
+  state.fight.combat.tacticalMap.units["enemy:0"].x=10;
+  state.fight.combat.tacticalMap.units["enemy:0"].y=4;
+  const ranged=rules.attack(state,"enemy:0",{type:"ranged",roll:()=>20,attackBonus:10,damage:4});
+  assert.strictEqual(ranged.ok,true);assert.strictEqual(ranged.range,60);assert.strictEqual(ranged.distance,45);
+});
+
+test("Weapon attacks cannot pass through a wall even when within ranged distance",()=>{
+  const {state,rules}=makeSpatialRuntime(),m=state.fight.combat.tacticalMap;
+  m.units.hero.x=3;m.units.hero.y=0;m.units["enemy:0"].x=7;m.units["enemy:0"].y=0;
+  const result=rules.attack(state,"enemy:0",{type:"ranged",range:60,roll:()=>20,attackBonus:10,damage:4});
+  assert.strictEqual(result.ok,false);assert.match(result.reason,/blocked/);
+});
+
+test("Touch spell range is checked before consuming the action or spell slot",()=>{
+  const {state,env}=makeSpatialRuntime();
+  assert.strictEqual(env.turn("Inflict Wounds"),false);
+  assert.strictEqual(state.fight.combat.actorResources.hero.action,true);
+  assert.strictEqual(state.used[0],0);
+  state.fight.combat.tacticalMap.units["enemy:0"].x=2;
+  state.fight.combat.tacticalMap.units["enemy:0"].y=4;
+  assert.strictEqual(env.turn("Inflict Wounds"),true);
+  assert.strictEqual(state.used[0],1);
+});
+
+test("Area spells resolve only against enemies with valid range and line of sight",()=>{
+  const {state,env}=makeSpatialRuntime(),m=state.fight.combat.tacticalMap;
+  m.units.hero.x=3;m.units.hero.y=0;
+  m.units["enemy:0"].x=4;m.units["enemy:0"].y=0;
+  m.units["enemy:1"].x=7;m.units["enemy:1"].y=0;
+  assert.strictEqual(env.turn("Fireball"),true);
+  assert.ok(state.fight.enemies[0].hp<20);
+  assert.strictEqual(state.fight.enemies[1].hp,20);
 });
 
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");
