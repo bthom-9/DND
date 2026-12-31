@@ -27,6 +27,11 @@ function test(name, fn) {
 
 console.log("Running shared combat rules tests...");
 
+test("Initiative includes each active companion in the shared order",()=>{
+  const s=makeState("Emberford",false);s.party=[{name:"Ari"},{name:"Bram"}];
+  const rolls=[10,15,12,8],c=rules.start(s,{enemyKey:"wolf",roll:()=>rolls.shift()});
+  assert.deepStrictEqual(c.order.map(a=>a.id),["companion:0","companion:1","hero","enemy"]);
+});
 test("Initiative is rolled for both sides and uses Dexterity modifiers", () => {
   const s = makeState("Emberford", false);
   const rolls = [10,12];
@@ -60,6 +65,11 @@ test("Action, bonus action, and reaction are independent once-per-turn resources
   assert.strictEqual(s.fight.combat.reactionQueued, "brace");
 });
 
+test("Hero and companion turns have independent action resources",()=>{
+  const s=makeState("Emberford",false);s.party=[{name:"Ari"}];const c=rules.start(s,{roll:()=>10});
+  assert.ok(c.actorResources.hero);assert.ok(c.actorResources["companion:0"]);
+  assert.notStrictEqual(c.actorResources.hero,c.actorResources["companion:0"]);
+});
 test("Ending the turn runs the enemy callback and resets resources for the next round", () => {
   const s = makeState("Emberford", false);
   const rolls = [20,1]; // hero wins initiative
@@ -371,6 +381,12 @@ function makeHelpHideRuntime(rolls,cls="Rogue",enemyKey="wolf") {
   return {state,env,rules:localRules,emitted,queue};
 }
 
+test("Help requires a distinct active ally and grants that companion advantage",()=>{
+  const s=makeState("Emberford",false);s.party=[{name:"Ari"}];const c=rules.start(s,{roll:()=>20});
+  c.currentActor="hero";c.actorResources.hero={action:true};c.actorResources["companion:0"]={action:true};
+  assert.strictEqual(rules.help(s,"hero","hero"),false);assert.strictEqual(rules.help(s,"hero","companion:0"),true);
+  assert.strictEqual(c.actorResources.hero.action,false);assert.strictEqual(c.helpAdvantageFor["companion:0"],true);
+});
 test("Help grants advantage to the next weapon attack and is then consumed",()=>{
   const {state,env,queue,emitted}=makeHelpHideRuntime([3,17]);
   assert.strictEqual(env.doAction("help"),true);
