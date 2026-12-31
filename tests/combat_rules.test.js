@@ -990,4 +990,49 @@ test("Tactician archetypes enter phase two once and retain the phase combat bonu
   assert.strictEqual(attack.payload.attackBonus,6);
   assert.strictEqual(r.events.filter(e=>e.name==="combat:enemy_phase_changed").length,1);
 });
+
+test("Coward archetypes flee at critical health without awarding a kill",()=>{
+  const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
+  c.order=c.order.filter(a=>a.id!=="enemy:1");delete c.actorResources["enemy:1"];delete m.units["enemy:1"];
+  s.fight.enemies[0].hp=4;r.rules.selectTarget(s,"enemy:0");
+  r.HC.combat={evaluateAI:enc=>enc.hp/enc.maxHp<=0.25?{action:"flee"}:{action:"attack"}};
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  assert.strictEqual(s.fight,null);
+  assert.ok(r.events.some(e=>e.name==="combat:enemy_fled"&&e.payload.id==="enemy:0"));
+  assert.ok(r.events.some(e=>e.name==="combat:ended"&&e.payload.outcome==="enemies_escaped"));
+  assert.strictEqual(r.events.some(e=>e.name==="combat:enemy_attack"),false);
+});
+
+test("Raider offers terms, rejection spends its turn, and later turns resume combat",()=>{
+  const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
+  c.order=c.order.filter(a=>a.id!=="enemy:1");delete c.actorResources["enemy:1"];delete m.units["enemy:1"];
+  m.units.hero.x=1;m.units.hero.y=4;m.units["enemy:0"].x=4;m.units["enemy:0"].y=4;
+  s.fight.enemies[0].hp=8;r.rules.selectTarget(s,"enemy:0");
+  r.HC.combat={evaluateAI:enc=>enc.hp/enc.maxHp<=0.4?{action:"offer_terms",text:"The bandit offers to talk terms."}:{action:"attack"}};
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  assert.ok(c.pendingEnemyOffer);
+  assert.strictEqual(s.hp,20);
+  assert.strictEqual(r.events.some(e=>e.name==="combat:enemy_attack"),false);
+  assert.ok(r.env.story().includes('data-hc-enemy-offer="1"'));
+  const rejected=r.rules.resolveEnemyOffer(s,false);
+  assert.strictEqual(rejected.ok,true);assert.strictEqual(rejected.accepted,false);
+  assert.strictEqual(c.pendingEnemyOffer,null);
+  assert.strictEqual(c.enemyOffersDeclined["enemy:0"],true);
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  assert.ok(r.events.some(e=>e.name==="combat:enemy_attack"));
+});
+
+test("Accepting raider terms removes the enemy without XP or a victory reward",()=>{
+  const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
+  c.order=c.order.filter(a=>a.id!=="enemy:1");delete c.actorResources["enemy:1"];delete m.units["enemy:1"];
+  s.fight.enemies[0].hp=8;r.rules.selectTarget(s,"enemy:0");
+  r.HC.combat={evaluateAI:()=>({action:"offer_terms",text:"The bandit yields."})};
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  const result=r.rules.resolveEnemyOffer(s,true);
+  assert.strictEqual(result.ok,true);assert.strictEqual(result.accepted,true);
+  assert.strictEqual(s.fight,null);
+  assert.deepStrictEqual(s.spared,["Wolf"]);
+  assert.ok(r.events.some(e=>e.name==="combat:enemy_surrendered"));
+  assert.ok(r.events.some(e=>e.name==="combat:ended"&&e.payload.outcome==="enemies_surrendered"));
+});
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");
