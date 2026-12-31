@@ -1222,6 +1222,7 @@ test("Combat panel exposes only known, in-range companion healing spells",()=>{
 
 test("Stunned hero cannot act, react, dash, or move and the condition expires after its turn",()=>{
   const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
+  m.units["enemy:0"].x=2;m.units["enemy:0"].y=4;
   assert.strictEqual(r.rules.applyCondition(s,"hero","stunned",1),true);
   assert.strictEqual(r.rules.canUse(s,"action"),false);
   assert.strictEqual(r.rules.move(s,5),false);
@@ -1229,6 +1230,8 @@ test("Stunned hero cannot act, react, dash, or move and the condition expires af
   assert.strictEqual(r.rules.useReaction(s,"brace"),false);
   assert.strictEqual(r.HC.tactics.moveTo(s,2,4,"hero").ok,false);
   assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  const enemyAttack=r.events.find(e=>e.name==="combat:enemy_attack");
+  assert.ok(enemyAttack);assert.strictEqual(enemyAttack.payload.advantage,true);
   assert.strictEqual(c.conditions.hero.stunned,undefined);
 });
 
