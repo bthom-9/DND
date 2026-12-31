@@ -20,6 +20,7 @@
   // These instantaneous spells affect every living foe in the encounter.
   // Spatial placement is not yet represented by the current combat model.
   const AREA_SAVE_SPELLS = new Set(["Shatter", "Fireball", "Lightning Bolt"]);
+  const SPELL_RANGES = Object.freeze({"Burning Hands":15,"Cure Wounds":5,"Guiding Bolt":120,"Inflict Wounds":5,"Magic Missile":120,"Fire Bolt":120,"Eldritch Blast":120,"Produce Flame":30,"Sacred Flame":60,"Vicious Mockery":60,"Poison Spray":10,"Shatter":60,"Moonbeam":120,"Fireball":150,"Lightning Bolt":100,"Call Lightning":120,"Spirit Guardians":15,"Vampiric Touch":5});
   const mod = n => Math.floor(((Number(n) || 10) - 10) / 2);
 
   function attach(HC, env) {
@@ -33,6 +34,21 @@
     const roll20 = fn => typeof fn === "function" ? fn() : (typeof env.d === "function" ? env.d(20) : Math.floor(Math.random()*20)+1);
     const state = () => env.S || null;
     const active = s => s && s.fight && s.fight.combat ? s.fight.combat : null;
+    function targetCheck(s,targetId,range,actorId) {
+      if(!HC.tactics||typeof HC.tactics.canTarget!=="function")return {ok:true,range:Number(range)||5,distance:null,cover:"none"};
+      const actor=actorId||"hero",from=HC.tactics.unit(s,actor),to=HC.tactics.unit(s,targetId);
+      if(!from||!to)return {ok:false,reason:"A combatant has no tactical position.",range:Number(range)||5,distance:Infinity,cover:"blocked"};
+      const distance=HC.tactics.distance(s,actor,targetId),cover=HC.tactics.coverTo(s,actor,targetId),max=Number(range)||5,visible=HC.tactics.lineOfSight(s,actor,targetId);
+      return {ok:distance<=max&&visible,range:max,distance,cover,reason:!visible?"The target is blocked by terrain.":distance>max?"The target is out of range.":null};
+    }
+    function spellTargetCheck(s,name) {
+      const sp=data.SP&&data.SP[name];
+      if(!sp||!["auto","hit","save"].includes(sp[1])||!HC.tactics)return {ok:true,targets:null};
+      const range=SPELL_RANGES[name]||120,c=active(s),area=AREA_SAVE_SPELLS.has(name);
+      if(area){const targets=enemyList(s).filter(e=>!e.defeated&&Number(e.hp)>0&&targetCheck(s,e.id,range,"hero").ok);return {ok:targets.length>0,targets,range,reason:"No living enemy is within range and line of sight."};}
+      const target=c&&c.targetEnemyId||s.fight&&s.fight.targetEnemyId,check=targetCheck(s,target,range,"hero");
+      return Object.assign({targets:check.ok?[target]:[],range},check);
+    }
     const dex = s => mod(s && s.st && s.st[1]);
     function resetResources(c,actor) {
       actor=actor||c.currentActor||"hero";const r={action:true,bonusAction:true,reaction:true,movement:30,objectInteraction:true};
@@ -84,7 +100,10 @@
     }
     function companionAttack(s,actor) {
       const c=active(s),F=s&&s.fight,member=s&&s.party&&s.party[actor.companionIndex],r=c&&c.actorResources&&c.actorResources[actor.id],target=F&&selectEnemy(s,c.targetEnemyId||F.targetEnemyId);
-      if(!c||!F||!target||!member||!r||!r.action)return false;r.action=false;
+      if(!c||!F||!target||!member||!r||!r.action)return false;
+      const spatial=targetCheck(s,target.id,5,actor.id);
+      if(!spatial.ok){say(spatial.reason+" Companion attacks require 5-foot reach.");emit("combat:attack_rejected",{actor:actor.id,target:target.id,reason:spatial.reason,range:5,distance:spatial.distance});return false;}
+      r.action=false;
       if(actor.companionName==="Brannoc"&&Number(s.hp)<(Number(s.max)||1)/2) {
         const amount=(typeof env.d==="function"?env.d(8):5)+2;s.hp=Math.min(Number(s.max)||s.hp,s.hp+amount);
         say(actor.name+" restores "+amount+" HP.");emit("combat:companion_action",{actor:actor.id,action:"heal",amount});return true;
@@ -302,10 +321,13 @@
       attack(s,target,opts) {
         const c=active(s);if(!c||!(target==="enemy"||String(target).startsWith("enemy:")))return {ok:false,reason:"Invalid target."};
         const e=selectEnemy(s,target==="enemy"?c.targetEnemyId:target);if(!e)return {ok:false,reason:"Target is defeated."};
-        opts=opts||{};const natural=roll20(opts.roll),total=natural+(Number(opts.attackBonus)||0),ac=Number(opts.ac)||Number(e.ac)||10;
+        opts=opts||{};const range=Number.isFinite(Number(opts.range))?Number(opts.range):(opts.type==="ranged"?60:5);
+        const actor=opts.actorId||c.currentActor||"hero",spatial=targetCheck(s,e.id,range,actor);
+        if(!spatial.ok){emit("combat:attack_rejected",{actor,target:e.id,range,distance:spatial.distance,reason:spatial.reason});return {ok:false,reason:spatial.reason,range,distance:spatial.distance};}
+        const natural=roll20(opts.roll),total=natural+(Number(opts.attackBonus)||0),ac=Number(opts.ac)||Number(e.ac)||10;
         const hit=natural===20||(natural!==1&&total>=ac),damage=hit?Math.max(0,Number(opts.damage)||0):0;
         if(hit){e.hp=Math.max(0,e.hp-damage);s.fight.hp=e.hp;finishDefeated(s);}
-        return {ok:true,target:e.id,natural,total,hit,critical:natural===20,damage};
+        return {ok:true,target:e.id,natural,total,hit,critical:natural===20,damage,range,distance:spatial.distance,cover:spatial.cover};
       },
       savingThrow(s,index,dc,opts) {
         opts=opts||{}; const natural=roll20(opts.roll);
@@ -460,6 +482,8 @@
       if (data.SP && data.SP[action]) {
         const known=data.LIST && data.LIST[s.cls] && data.LIST[s.cls].split(",").includes(action);
         if (!known) { say("That spell is not known to this character."); return false; }
+        const spatial=spellTargetCheck(s,action);
+        if(!spatial.ok){say(spatial.reason+" "+action+" has a range of "+spatial.range+" feet.");emit("combat:spell_rejected",{name:action,reason:spatial.reason,range:spatial.range,distance:spatial.distance});return false;}
         const combat=active(s),level=data.SP[action][0];
         if (level>0 && (combat.bonusActionSpellCast || (BONUS_ACTIONS.has(action) && combat.leveledSpellCast))) {
           say("You cannot cast another leveled spell this turn after casting a bonus-action spell, or cast a bonus-action spell after another leveled spell.");
@@ -504,6 +528,8 @@
       if (REACTION_SPELLS.has(name)) return rules.castReactionSpell(s,name);
       const known=data.LIST && data.LIST[s.cls] && data.LIST[s.cls].split(",").includes(name);
       if (!known) { say("That spell is not known to this character."); return false; }
+      const spatial=spellTargetCheck(s,name);
+      if(!spatial.ok){say(spatial.reason+" "+name+" has a range of "+spatial.range+" feet.");emit("combat:spell_rejected",{name,reason:spatial.reason,range:spatial.range,distance:spatial.distance});return false;}
       if (!spellActionReserved && !canUse(s,"action")) { say("Your action has already been used this turn."); return false; }
       const level=sp[0],kind=sp[1],base=sp[2],sides=sp[3]||0;
       const c=active(s);
@@ -553,7 +579,7 @@
         const abilityIndex=Object.prototype.hasOwnProperty.call(SAVE_ABILITIES,name)?SAVE_ABILITIES[name]:1;
         const dc=8+(typeof env.prof==="function"?env.prof():2)+castingMod;
         const area=AREA_SAVE_SPELLS.has(name);
-        const targets=area?enemyList(s).filter(e=>!e.defeated&&Number(e.hp)>0):[selectEnemy(s,F.targetEnemyId)].filter(Boolean);
+        const targets=area?enemyList(s).filter(e=>!e.defeated&&Number(e.hp)>0&&targetCheck(s,e.id,SPELL_RANGES[name]||120,"hero").ok):[selectEnemy(s,F.targetEnemyId)].filter(Boolean);
         const full=rollDamage(dice,sides)+bonus;
         const originalTarget=F.targetEnemyId;
         targets.forEach(target=>{
