@@ -30,7 +30,7 @@ console.log("Running shared combat rules tests...");
 test("Initiative includes each active companion in the shared order",()=>{
   const s=makeState("Emberford",false);s.party=[{name:"Ari"},{name:"Bram"}];
   const rolls=[10,15,12,8],c=rules.start(s,{enemyKey:"wolf",roll:()=>rolls.shift()});
-  assert.deepStrictEqual(c.order.map(a=>a.id),["companion:0","companion:1","hero","enemy"]);
+  assert.deepStrictEqual(c.order.map(a=>a.id),["companion:0","companion:1","hero","enemy:0"]);
 });
 test("Each enemy receives a distinct initiative slot and turn resource set",()=>{
   const s=makeState("Emberford",false);
@@ -104,11 +104,11 @@ test("Initiative is rolled for both sides and uses Dexterity modifiers", () => {
   const s = makeState("Emberford", false);
   const rolls = [10,12];
   const c = rules.start(s, { enemyKey: "wolf", roll: () => rolls.shift() });
-  assert.strictEqual(c.order[0].id, "enemy");
+  assert.strictEqual(c.order[0].id, "enemy:0");
   assert.strictEqual(c.order[0].initiative, 14);
   assert.strictEqual(c.order[1].initiative, 12);
   assert.strictEqual(c.round, 1);
-  assert.strictEqual(c.currentActor, "enemy");
+  assert.strictEqual(c.currentActor, "enemy:0");
 });
 
 test("The same combat state works on the surface and underground", () => {
