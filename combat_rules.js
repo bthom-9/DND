@@ -44,31 +44,56 @@
           initiative:roll20(opts.roll)+(Number.isFinite(p.dexterity)?mod(p.dexterity):1),
           dexterity:Number.isFinite(p.dexterity)?mod(p.dexterity):1}));
     }
+    function enemyList(s) {
+      const F=s&&s.fight;if(!F)return [];
+      if(!Array.isArray(F.enemies)||!F.enemies.length)F.enemies=[{id:"enemy:0",key:F.key,n:F.n,hp:Number(F.hp)||1,max:Number(F.max)||Number(F.hp)||1,ac:F.ac,atk:F.atk,damageDice:F.damageDice,damageSides:F.damageSides,damageBonus:F.damageBonus,win:F.win,defeated:false}];
+      return F.enemies;
+    }
+    function selectEnemy(s,id) {
+      const F=s&&s.fight,list=enemyList(s),e=id?list.find(x=>x.id===id&&!x.defeated&&Number(x.hp)>0):list.find(x=>!x.defeated&&Number(x.hp)>0);
+      if(!F||!e)return null;
+      F.targetEnemyId=e.id;F.key=e.key;F.n=e.n;F.hp=e.hp;F.max=e.max;F.ac=e.ac;F.atk=e.atk;F.damageDice=e.damageDice;F.damageSides=e.damageSides;F.damageBonus=e.damageBonus;
+      const c=active(s);if(c){c.targetEnemyId=e.id;c.conditions=c.conditions||{};c.conditions[e.id]=c.conditions[e.id]||{};c.conditions.enemy=c.conditions[e.id];}
+      return e;
+    }
+    function syncTarget(s) {
+      const F=s&&s.fight;if(!F)return null;
+      const e=enemyList(s).find(x=>x.id===F.targetEnemyId);if(!e)return null;
+      ["hp","ac","atk","damageDice","damageSides","damageBonus"].forEach(k=>{if(F[k]!==undefined)e[k]=F[k];});
+      return e;
+    }
     function finishDefeated(s) {
-      if(!s||!s.fight||Number(s.fight.hp)>0)return false;
-      const F=s.fight,win=F.win,key=F.key,name=F.n;
+      if(!s||!s.fight)return false;
+      const F=s.fight,e=syncTarget(s);if(!e||Number(e.hp)>0)return false;
+      e.hp=0;e.defeated=true;
+      const c=active(s),actorId=e.id,name=e.n,key=e.key;
+      if(c){const at=c.order.findIndex(a=>a.id===actorId);if(at>=0){c.order.splice(at,1);delete c.actorResources[actorId];if(at<c.turnIndex)c.turnIndex--;if(c.turnIndex>=c.order.length)c.turnIndex=0;}}
+      const foe=data.FOES&&data.FOES[key];if(foe&&typeof env.xp==="function")env.xp(foe[7]);
+      say(name+" falls.");emit("combat:enemy_defeated",{id:actorId,key,name,remaining:enemyList(s).filter(x=>!x.defeated&&Number(x.hp)>0).length});
+      const remaining=enemyList(s).filter(x=>!x.defeated&&Number(x.hp)>0);
+      if(remaining.length){selectEnemy(s,remaining[0].id);return true;}
+      const win=F.win;
       if(typeof win==="string"&&win.startsWith("delve:")&&HC.combat&&typeof HC.combat.resolveVictory==="function")HC.combat.resolveVictory(name+" falls.");
-      else {s.fight=null;say(name+" falls.");const foe=data.FOES&&data.FOES[key];
-        if(foe&&typeof env.xp==="function")env.xp(foe[7]);if(typeof env.roll==="function")s.gold=(Number(s.gold)||0)+env.roll(3,6);
+      else {s.fight=null;if(typeof env.roll==="function")s.gold=(Number(s.gold)||0)+env.roll(3,6);
         if(typeof env.note==="function")env.note("Defeated "+name+".");if(typeof env.d==="function"&&env.d(100)>97&&typeof env.loot==="function")env.loot();
         if(typeof env.after==="function")env.after(win);}
       return true;
     }
     function companionAttack(s,actor) {
-      const c=active(s),F=s&&s.fight,member=s&&s.party&&s.party[actor.companionIndex],r=c&&c.actorResources&&c.actorResources[actor.id];
-      if(!c||!F||!member||Number(F.hp)<=0||!r||!r.action)return false;r.action=false;
+      const c=active(s),F=s&&s.fight,member=s&&s.party&&s.party[actor.companionIndex],r=c&&c.actorResources&&c.actorResources[actor.id],target=F&&selectEnemy(s,c.targetEnemyId||F.targetEnemyId);
+      if(!c||!F||!target||!member||!r||!r.action)return false;r.action=false;
       if(actor.companionName==="Brannoc"&&Number(s.hp)<(Number(s.max)||1)/2) {
         const amount=(typeof env.d==="function"?env.d(8):5)+2;s.hp=Math.min(Number(s.max)||s.hp,s.hp+amount);
         say(actor.name+" restores "+amount+" HP.");emit("combat:companion_action",{actor:actor.id,action:"heal",amount});return true;
       }
-      const helped=!!(c.helpAdvantageFor&&c.helpAdvantageFor[actor.id]),prone=!!(c.conditions.enemy&&c.conditions.enemy.prone),adv=helped||prone;
+      const helped=!!(c.helpAdvantageFor&&c.helpAdvantageFor[actor.id]),prone=!!((c.conditions[target.id]||c.conditions.enemy||{}).prone),adv=helped||prone;
       const a=roll20(),b=adv?roll20():a,natural=Math.max(a,b),bonus=Number(member.attackBonus)||3;
-      const ac=Number(F.ac)||(data.FOES&&data.FOES[F.key]?Number(data.FOES[F.key][2]):10);
+      const ac=Number(target.ac)||(data.FOES&&data.FOES[target.key]?Number(data.FOES[target.key][2]):10);
       const hit=natural===20||(natural!==1&&natural+bonus>=ac),dice=Math.max(1,Number(member.damageDice)||1),sides=Math.max(2,Number(member.damageSides)||6);
       const damage=hit?((typeof env.roll==="function"?env.roll(dice*(natural===20?2:1),sides):dice)+(Number(member.damageBonus)||3)):0;
-      if(hit)F.hp=Math.max(0,Number(F.hp)-damage);if(helped)delete c.helpAdvantageFor[actor.id];
-      say(actor.name+(hit?" hits "+F.n+" for "+damage+" damage.":" misses "+F.n+"."));
-      emit("combat:companion_attack",{actor:actor.id,target:"enemy",rolls:adv?[a,b]:[a],advantage:adv,source:helped?"help":(prone?"prone_target":null),hit,damage});
+      if(hit){target.hp=Math.max(0,Number(target.hp)-damage);F.hp=target.hp;}if(helped)delete c.helpAdvantageFor[actor.id];
+      say(actor.name+(hit?" hits "+target.n+" for "+damage+" damage.":" misses "+target.n+"."));
+      emit("combat:companion_attack",{actor:actor.id,target:target.id,rolls:adv?[a,b]:[a],advantage:adv,source:helped?"help":(prone?"prone_target":null),hit,damage});
       finishDefeated(s);return true;
     }
     function advanceActor(c) {
@@ -78,8 +103,9 @@
     function runNonHeroActors(s,enemyTurn) {
       const c=active(s);let guard=0;
       while(c&&s.fight&&c.currentActor!=="hero"&&guard++<c.order.length+1) {
-        const actor=c.order[c.turnIndex];if(actor.id.indexOf("companion:")===0)companionAttack(s,actor);
-        else if(actor.id==="enemy"&&typeof enemyTurn==="function")enemyTurn(c);
+        const actor=c.order[c.turnIndex];
+        if(actor.id.indexOf("companion:")===0)companionAttack(s,actor);
+        else if(actor.id.indexOf("enemy:")===0&&typeof enemyTurn==="function"){selectEnemy(s,actor.id);enemyTurn(c);syncTarget(s);}
         if(!s.fight)return true;advanceActor(c);
       }
       if(s.fight&&c.currentActor==="hero"){tickConditions(s,"hero");s.fight.round=c.round;emit("combat:turn_started",{actor:"hero",round:c.round,resources:Object.assign({},c.resources)});}
@@ -88,14 +114,10 @@
     function start(s, opts) {
       if (!s || !s.fight) return null;
       opts = opts || {};
-      const key = opts.enemyKey || s.fight.key || "enemy";
-      const edex = Number.isFinite(opts.enemyDex) ? opts.enemyDex : (ENEMY_DEX[key] || 0);
-      const order=[
-        {id:"hero",name:s.name||"You",initiative:roll20(opts.roll)+dex(s),dexterity:dex(s)},
-        ...companionActors(s,opts),
-        {id:"enemy",name:s.fight.n||key,initiative:roll20(opts.roll)+edex,dexterity:edex}
-      ].sort((a,b)=>b.initiative-a.initiative||b.dexterity-a.dexterity||
-        (a.id==="hero"?-1:(b.id==="hero"?1:(a.id==="enemy"?1:(b.id==="enemy"?-1:a.companionIndex-b.companionIndex)))));
+      const key=opts.enemyKey||s.fight.key||"enemy",foes=enemyList(s);
+      const hero={id:"hero",name:s.name||"You",initiative:roll20(opts.roll)+dex(s),dexterity:dex(s)},companions=companionActors(s,opts);
+      const enemies=foes.map((e,i)=>{e.id=e.id||"enemy:"+i;e.key=e.key||key;e.n=e.n||e.name||key;e.max=Number(e.max)||Number(e.hp)||1;e.defeated=!!e.defeated;const edex=Number.isFinite(opts.enemyDex)?opts.enemyDex:(Number.isFinite(e.dexterity)?mod(e.dexterity):(ENEMY_DEX[e.key]||0));return {id:e.id,name:e.n,initiative:roll20(opts.roll)+edex,dexterity:edex};}).filter((a,i)=>!foes[i].defeated&&Number(foes[i].hp)>0);
+      const order=[hero,...companions,...enemies].sort((a,b)=>b.initiative-a.initiative||b.dexterity-a.dexterity||(a.id==="hero"?-1:(b.id==="hero"?1:a.id.localeCompare(b.id))));
       const c = {
         version:2,round:1,turnNumber:0,order:order,turnIndex:0,currentActor:order[0].id,
         resources:null,actorResources:{},helpAdvantageFor:{},reactionQueued:null,
@@ -108,10 +130,10 @@
           // Keep the established combat-location contract stable for existing consumers.
           return {type:resolved.type,place:resolved.label};
         })(),
-        concentration:null, conditions:{hero:{},enemy:{}},
+        concentration:null,conditions:{hero:{}},targetEnemyId:(foes.find(e=>!e.defeated&&Number(e.hp)>0)||{}).id||null,
         startedAt:Number(s.time && s.time.elapsed) || 0
       };
-      s.fight.combat=c;
+      s.fight.combat=c;selectEnemy(s,c.targetEnemyId);
       c.order.forEach(actor=>{c.actorResources[actor.id]={action:true,bonusAction:true,reaction:true,movement:30,objectInteraction:true};});
       c.resources=c.actorResources[c.currentActor];resetResources(c,c.currentActor);
       s.fight.round = 1;
@@ -144,25 +166,30 @@
     }
     function applyCondition(s,target,name,rounds,data) {
       const c=active(s);
-      if (!c || !["hero","enemy"].includes(target) || !name) return false;
-      c.conditions[target][name]={rounds:Math.max(1,Math.floor(Number(rounds)||1)),data:data||null};
+      if(!c||!name)return false;
+      const key=target==="enemy"?(c.targetEnemyId||"enemy"):target;
+      if(key!=="hero"&&!String(key).startsWith("enemy:"))return false;
+      c.conditions[key]=c.conditions[key]||{};
+      c.conditions[key][name]={rounds:Math.max(1,Math.floor(Number(rounds)||1)),data:data||null};
+      if(String(key).startsWith("enemy:"))c.conditions.enemy=c.conditions[key];
       if(target==="hero"&&["incapacitated","paralyzed","petrified","stunned","unconscious"].includes(name))endConcentration(s,"incapacitated");
       emit("combat:condition_applied",{target:target,condition:name,rounds:c.conditions[target][name].rounds});
       return true;
     }
     function removeCondition(s,target,name) {
       const c=active(s);
-      if (!c || !c.conditions[target] || !c.conditions[target][name]) return false;
-      delete c.conditions[target][name];
+      const key=target==="enemy"?(c&&c.targetEnemyId)||"enemy":target;
+      if(!c||!c.conditions[key]||!c.conditions[key][name])return false;
+      delete c.conditions[key][name];
       emit("combat:condition_removed",{target:target,condition:name});
       return true;
     }
     function tickConditions(s,target) {
-      const c=active(s), expired=[];
-      if (!c || !c.conditions[target]) return expired;
-      Object.keys(c.conditions[target]).forEach(name=>{
-        c.conditions[target][name].rounds--;
-        if (c.conditions[target][name].rounds<=0) { delete c.conditions[target][name]; expired.push(name); }
+      const c=active(s),expired=[],key=target==="enemy"?(c&&c.targetEnemyId)||"enemy":target;
+      if(!c||!c.conditions[key])return expired;
+      Object.keys(c.conditions[key]).forEach(name=>{
+        c.conditions[key][name].rounds--;
+        if(c.conditions[key][name].rounds<=0){delete c.conditions[key][name];expired.push(name);}
       });
       return expired;
     }
@@ -243,12 +270,16 @@
       __sharedRules:true, BONUS_ACTIONS, SAVE_ABILITIES, CONCENTRATION_SPELLS, abilityMod:mod,
       start,current:active,canUse,consume,useReaction,move,interact,applyCondition,removeCondition,tickConditions,endTurn,
       startConcentration,endConcentration,checkConcentration,takeDamage,
+      selectTarget(s,id){const e=selectEnemy(s,id);if(!e)return false;emit("combat:target_selected",{target:e.id,name:e.n});return e;},
+      enemies(s){return enemyList(s).map(e=>Object.assign({},e));},
       beginEncounter(s, opts) {
         opts=opts||{};
         if (opts.enemyStats && data.FOES && opts.enemyKey) data.FOES[opts.enemyKey]=opts.enemyStats;
         const c=start(s,opts);
-        if (!c) return null;
+        if(!c)return null;
+        const initialTarget=c.targetEnemyId;
         if(c.currentActor!=="hero")runNonHeroActors(s,()=>{executingEnemy=true;try{if(typeof env.enemy==="function")env.enemy();}finally{executingEnemy=false;}});
+        if(s.fight&&initialTarget)selectEnemy(s,initialTarget);
         if(s.fight&&c.currentActor==="hero"){c.deathSaveRolled=false;s.fight.round=c.round;emit("combat:turn_started",{actor:"hero",round:c.round,resources:Object.assign({},c.resources)});}
         if (typeof env.save==="function") env.save();
         if (typeof env.draw==="function") env.draw();
@@ -266,12 +297,12 @@
         emit("combat:help",{helper:helperId,target:targetId,round:c.round});return true;
       },
       attack(s,target,opts) {
-        const c=active(s); if (!c || target!=="enemy") return {ok:false,reason:"Invalid target."};
-        opts=opts||{}; const natural=roll20(opts.roll), total=natural+(Number(opts.attackBonus)||0);
-        const ac=Number(opts.ac)||Number(s.fight.ac)||10, hit=natural===20 || (natural!==1 && total>=ac);
-        const damage=hit?Math.max(0,Number(opts.damage)||0):0;
-        if (hit) s.fight.hp=Math.max(0,s.fight.hp-damage);
-        return {ok:true,natural,total,hit,critical:natural===20,damage};
+        const c=active(s);if(!c||!(target==="enemy"||String(target).startsWith("enemy:")))return {ok:false,reason:"Invalid target."};
+        const e=selectEnemy(s,target==="enemy"?c.targetEnemyId:target);if(!e)return {ok:false,reason:"Target is defeated."};
+        opts=opts||{};const natural=roll20(opts.roll),total=natural+(Number(opts.attackBonus)||0),ac=Number(opts.ac)||Number(e.ac)||10;
+        const hit=natural===20||(natural!==1&&total>=ac),damage=hit?Math.max(0,Number(opts.damage)||0):0;
+        if(hit){e.hp=Math.max(0,e.hp-damage);s.fight.hp=e.hp;finishDefeated(s);}
+        return {ok:true,target:e.id,natural,total,hit,critical:natural===20,damage};
       },
       savingThrow(s,index,dc,opts) {
         opts=opts||{}; const natural=roll20(opts.roll);
@@ -288,7 +319,9 @@
     env.enemy=function() {
       if (!executingEnemy || !env.S || !env.S.fight) return;
       const s=env.S,c=active(s),F=s.fight;
-      if (!c) return typeof legacyEnemy==="function" ? legacyEnemy() : undefined;
+      if(!c)return typeof legacyEnemy==="function"?legacyEnemy():undefined;
+      const actor=c.order[c.turnIndex],target=selectEnemy(s,actor&&actor.id&&actor.id.indexOf("enemy:")===0?actor.id:c.targetEnemyId);
+      if(!target)return;
       const queued=c.reactionQueued, before=Number(s.hp)||0, boost=queued==="shield"?5:(queued==="brace"?2:0);
       const grappledAtTurnStart=!!(c.conditions.enemy && c.conditions.enemy.grappled);
       const boostApplied=!!boost&&!grappledAtTurnStart;
@@ -346,19 +379,20 @@
         if (s.fight && s.fight.combat) s.fight.round=round;
       }
       if (s.fight && queued && enemyAttacked) { c.reactionQueued=null; say(queued==="shield"?"Shield reaction resolves.":"Your readied reaction is spent."); }
-      if (s.fight) tickConditions(s,"enemy");
+      if(s.fight)tickConditions(s,target.id);
 
     };
 
     const legacyFight=env.fight;
     env.fight=function(key,win,boss) {
-      const s=env.S, foe=data.FOES && data.FOES[key];
-      if (!s || !foe || s.fight) return typeof legacyFight==="function" ? legacyFight(key,win,boss) : null;
-      s.fight={key:key,n:foe[0],hp:foe[1],win:win,round:1};
-      s.rage=0; s.buff=0;
-      if (env.draft) env.draft.scene=null;
-      say(foe[0]+" approaches. Roll initiative.");
-      return rules.beginEncounter(s,{enemyKey:key});
+      const s=env.S,keys=Array.isArray(key)?key:[key];
+      if(!s||s.fight||!keys.length)return typeof legacyFight==="function"?legacyFight(key,win,boss):null;
+      const enemies=keys.map((k,i)=>{const f=data.FOES&&data.FOES[k];return f?{id:"enemy:"+i,key:k,n:f[0],hp:f[1],max:f[1],ac:f[2],atk:f[3],damageDice:f[4],damageSides:f[5],damageBonus:f[6],win,defeated:false}:null;}).filter(Boolean);
+      if(!enemies.length)return typeof legacyFight==="function"?legacyFight(key,win,boss):null;
+      const first=enemies[0];s.fight={key:first.key,n:first.n,hp:first.hp,max:first.max,ac:first.ac,atk:first.atk,win,enemies,targetEnemyId:first.id,round:1};
+      s.rage=0;s.buff=0;if(env.draft)env.draft.scene=null;
+      say(enemies.map(e=>e.n).join(", ")+" approach. Roll initiative.");
+      return rules.beginEncounter(s,{enemyKey:first.key});
     };
 
     rules.rollDeathSave=function(s) {
@@ -434,8 +468,11 @@
       // Preserve companion and enemy-turn processing. A spell's delegated env.cast
       // inherits the action already consumed by this wrapper.
       spellActionReserved=!!(data.SP && data.SP[action]);
-      try { return typeof legacyTurn==="function" ? legacyTurn(action) : false; }
-      finally { spellActionReserved=false; }
+      try {
+        const result=typeof legacyTurn==="function"?legacyTurn(action):false;
+        if(s.fight){syncTarget(s);finishDefeated(s);if(s.fight&&typeof env.save==="function")env.save();if(typeof env.draw==="function")env.draw();}
+        return result;
+      } finally {spellActionReserved=false;}
     };
 
     const legacyTactic=env.tactic;

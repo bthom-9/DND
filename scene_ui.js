@@ -37,6 +37,11 @@ css.textContent=`
 .hc-combat-hp{font-variant-numeric:tabular-nums;color:var(--dim);white-space:nowrap}
 .hc-combat-track{height:9px;border-radius:9px;background:#080d0a;border:1px solid #52604d;overflow:hidden;margin:6px 0 12px}
 .hc-combat-track>i{display:block;height:100%;background:#b95e51}
+.hc-combat-targets{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.hc-combat-targets h3{flex-basis:100%;margin:0;color:#e6bd70}
+.hc-combat-targets button{flex:1 1 130px;min-width:0;margin:0}
+.hc-combat-targets .hc-target-active{border-color:#d4a95d;background:#3b3322}
+.hc-combat-targets button:disabled{opacity:.45}
 .hc-combat-player>i{background:#78ad8b}
 .hc-combat-screen>#support{display:grid;gap:10px}
 .hc-combat-screen>#support>[data-hc-combat-rules]{margin:0}
@@ -148,14 +153,15 @@ function dialogueMode(nodes){
 function combatMode(nodes){
  const {top,list,enc,support,composer}=nodes;if(!top||!list)return;
  if(composer)composer.remove();
- const F=S.fight||{},enemy=String(F.n||F.key||"Opponent"),foeData=window.HC_COMBAT_DATA&&window.HC_COMBAT_DATA.FOES&&window.HC_COMBAT_DATA.FOES[F.key],maxEnemy=Math.max(1,Number(F.top)||(foeData&&Number(foeData[1]))||Number(F.hp)||1),enemyHp=Math.max(0,Number(F.hp)||0);
+ const F=S.fight||{},foeData=window.HC_COMBAT_DATA&&window.HC_COMBAT_DATA.FOES&&window.HC_COMBAT_DATA.FOES[F.key],enemies=window.HC&&HC.combatRules&&HC.combatRules.enemies?HC.combatRules.enemies(S):(F.enemies||[F]),target=F.targetEnemyId||((enemies[0]||{}).id),selected=enemies.find(e=>e.id===target)||enemies[0]||F,enemy=String(selected.n||selected.name||selected.key||"Opponent"),maxEnemy=Math.max(1,Number(selected.max)||Number(selected.top)||(foeData&&Number(foeData[1]))||Number(selected.hp)||1),enemyHp=Math.max(0,Number(selected.hp)||0);
  const head=make("div","hc-combat-head");
  const h=make("h2","",enemy);const hp=make("div","hc-combat-hp",enemyHp+" / "+maxEnemy+" HP");head.append(h,hp);
  const bar=make("div","hc-combat-track");const fill=make("i");fill.style.width=Math.max(0,Math.min(100,enemyHp/maxEnemy*100))+"%";bar.appendChild(fill);
+ const targetPicker=make("section","hc-combat-targets");if(enemies.length>1){targetPicker.appendChild(make("h3","","Targets"));enemies.forEach(e=>{const b=make("button",e.id===target?"hc-target-active":"",e.n+" · "+Math.max(0,Number(e.hp)||0)+"/"+(Number(e.max)||Number(e.hp)||1)+" HP");b.disabled=!!e.defeated||Number(e.hp)<=0;b.addEventListener("click",()=>{if(window.HC&&HC.combatRules)HC.combatRules.selectTarget(S,e.id);if(typeof save==="function")save();if(typeof draw==="function")draw()});targetPicker.appendChild(b)});}
  const player=make("div","hc-combat-player");const ph=make("div","hc-combat-hp",S.name+" · "+S.hp+" / "+S.max+" HP · AC "+(typeof ac==="function"?ac():"—"));player.appendChild(ph);
  const pbar=make("div","hc-combat-track");pbar.classList.add("hc-combat-player");const pf=make("i");pf.style.width=Math.max(0,Math.min(100,(Number(S.hp)||0)/Math.max(1,Number(S.max)||1)*100))+"%";pbar.appendChild(pf);player.appendChild(pbar);
  const logs=top.querySelector(".log");
- top.replaceChildren(head,bar,player);if(logs)top.appendChild(logs);
+ top.replaceChildren(head,bar,player);if(enemies.length>1)top.appendChild(targetPicker);if(logs)top.appendChild(logs);
  const rule=support&&support.querySelector("[data-hc-combat-rules]");
  support?.replaceChildren();if(rule)support.appendChild(rule);
  const tactics=enc&&enc.querySelector('[data-hc-combat="1"]');

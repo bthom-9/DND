@@ -30,17 +30,98 @@ console.log("Running shared combat rules tests...");
 test("Initiative includes each active companion in the shared order",()=>{
   const s=makeState("Emberford",false);s.party=[{name:"Ari"},{name:"Bram"}];
   const rolls=[10,15,12,8],c=rules.start(s,{enemyKey:"wolf",roll:()=>rolls.shift()});
-  assert.deepStrictEqual(c.order.map(a=>a.id),["companion:0","companion:1","hero","enemy"]);
+  assert.deepStrictEqual(c.order.map(a=>a.id),["companion:0","companion:1","hero","enemy:0"]);
 });
+test("Each enemy receives a distinct initiative slot and turn resource set",()=>{
+  const s=makeState("Emberford",false);
+  s.fight.enemies=[
+    {id:"enemy:0",key:"wolf",n:"Wolf",hp:12,max:12,ac:13},
+    {id:"enemy:1",key:"goblin",n:"Goblin",hp:7,max:7,ac:15},
+    {id:"enemy:2",key:"bandit",n:"Bandit",hp:11,max:11,ac:12}
+  ];
+  const rolls=[20,5,15,10];const c=rules.start(s,{roll:()=>rolls.shift()});
+  assert.deepStrictEqual(c.order.map(a=>a.id),["hero","enemy:1","enemy:2","enemy:0"]);
+  c.order.filter(a=>a.id.startsWith("enemy:")).forEach(a=>assert.ok(c.actorResources[a.id]));
+});
+
+test("Selecting a target routes damage to that enemy only",()=>{
+  const s=makeState("Emberford",false);
+  s.fight.enemies=[
+    {id:"enemy:0",key:"wolf",n:"Wolf",hp:12,max:12,ac:13},
+    {id:"enemy:1",key:"goblin",n:"Goblin",hp:7,max:7,ac:15}
+  ];
+  const c=rules.start(s,{roll:()=>20});
+  assert.strictEqual(rules.selectTarget(s,"enemy:1").n,"Goblin");
+  const result=rules.attack(s,"enemy:1",{roll:()=>20,attackBonus:5,damage:4});
+  assert.strictEqual(result.hit,true);
+  const list=rules.enemies(s);
+  assert.strictEqual(list.find(e=>e.id==="enemy:1").hp,3);
+  assert.strictEqual(list.find(e=>e.id==="enemy:0").hp,12);
+  assert.strictEqual(c.targetEnemyId,"enemy:1");
+});
+
+test("Defeating one enemy removes only its turn and selects a surviving target",()=>{
+  const s=makeState("Emberford",false);
+  s.fight.enemies=[
+    {id:"enemy:0",key:"wolf",n:"Wolf",hp:12,max:12,ac:13},
+    {id:"enemy:1",key:"goblin",n:"Goblin",hp:7,max:7,ac:15}
+  ];
+  const c=rules.start(s,{roll:()=>20});
+  rules.attack(s,"enemy:1",{roll:()=>20,attackBonus:10,damage:20});
+  assert.strictEqual(rules.enemies(s).find(e=>e.id==="enemy:1").defeated,true);
+  assert.strictEqual(c.order.some(a=>a.id==="enemy:1"),false);
+  assert.strictEqual(c.order.some(a=>a.id==="enemy:0"),true);
+  assert.strictEqual(c.targetEnemyId,"enemy:0");
+  assert.ok(s.fight);
+});
+
+test("Combat ends only after every enemy is defeated",()=>{
+  const s=makeState("Emberford",false);let victories=0;
+  s.fight.enemies=[
+    {id:"enemy:0",key:"wolf",n:"Wolf",hp:4,max:4,ac:13},
+    {id:"enemy:1",key:"goblin",n:"Goblin",hp:4,max:4,ac:15}
+  ];
+  s.fight.win="c:next";const c=rules.start(s,{roll:()=>20});
+  rules.attack(s,"enemy:0",{roll:()=>20,attackBonus:10,damage:10});
+  assert.ok(s.fight);assert.strictEqual(c.order.filter(a=>a.id.startsWith("enemy:")).length,1);
+  rules.attack(s,"enemy:1",{roll:()=>20,attackBonus:10,damage:10});
+  assert.strictEqual(s.fight,null);
+});
+
+test("Multi-enemy encounters preserve surface and dungeon location context",()=>{
+  for(const underground of [false,true]){
+    const s=makeState("Emberford",underground);
+    s.fight.enemies=[
+      {id:"enemy:0",key:"wolf",n:"Wolf",hp:12,max:12},
+      {id:"enemy:1",key:"goblin",n:"Goblin",hp:7,max:7}
+    ];
+    const c=rules.start(s,{roll:()=>20});
+    assert.strictEqual(c.location.type,underground?"dungeon":"surface");
+    assert.strictEqual(c.order.filter(x=>x.id.startsWith("enemy:")).length,2);
+  }
+});
+
+test("Every surviving enemy gets one turn in initiative order",()=>{
+  const s=makeState("Emberford",false);
+  s.fight.enemies=[
+    {id:"enemy:0",key:"wolf",n:"Wolf",hp:12,max:12,ac:13},
+    {id:"enemy:1",key:"goblin",n:"Goblin",hp:7,max:7,ac:15}
+  ];
+  const c=rules.start(s,{roll:()=>20});const turns=[];
+  assert.strictEqual(rules.endTurn(s,()=>turns.push(c.currentActor)),true);
+  assert.deepStrictEqual(turns,["enemy:0","enemy:1"]);
+  assert.strictEqual(c.currentActor,"hero");
+});
+
 test("Initiative is rolled for both sides and uses Dexterity modifiers", () => {
   const s = makeState("Emberford", false);
   const rolls = [10,12];
   const c = rules.start(s, { enemyKey: "wolf", roll: () => rolls.shift() });
-  assert.strictEqual(c.order[0].id, "enemy");
+  assert.strictEqual(c.order[0].id, "enemy:0");
   assert.strictEqual(c.order[0].initiative, 14);
   assert.strictEqual(c.order[1].initiative, 12);
   assert.strictEqual(c.round, 1);
-  assert.strictEqual(c.currentActor, "enemy");
+  assert.strictEqual(c.currentActor, "enemy:0");
 });
 
 test("The same combat state works on the surface and underground", () => {
@@ -492,7 +573,7 @@ test("A companion attack receives advantage from a valid Help action",()=>{
 
 test("A companion attack receives advantage against a prone target",()=>{
   const {state,env,rules,emitted}=makeCompanionRuntime(50,false,[4,18,10,10]);
-  state.fight.combat.conditions.enemy.prone={rounds:1,data:null};
+  assert.strictEqual(rules.applyCondition(state,"enemy","prone",1),true);
   assert.strictEqual(rules.endPlayerTurn(state),true);
   const attack=emitted.find(e=>e.name==="combat:companion_attack");
   assert.strictEqual(attack.payload.advantage,true);

@@ -213,6 +213,20 @@ def verify_viewport(browser, width, height):
       })()
     """)
     assert dungeon_entry == {"combat": True, "location": "dungeon"}, f"Direct dungeon encounter bypassed shared combat: {dungeon_entry}"
+    multi_enemy = page.evaluate("""
+      (() => {
+        S.fight = null;
+        fight(["wolf", "goblin"], "");
+        const initial = { count: HC.combatRules.enemies(S).filter(e => !e.defeated).length,
+          target: S.fight.targetEnemyId, actors: HC.combatRules.current(S).order.filter(a => a.id.startsWith("enemy:")).length };
+        return initial;
+      })()
+    """)
+    assert multi_enemy == {"count": 2, "target": "enemy:0", "actors": 2}, f"Multi-enemy dungeon encounter was not initialized: {multi_enemy}"
+    assert page.locator(".hc-combat-targets button").count() == 2, "Combat screen must expose each living enemy as a target"
+    page.locator(".hc-combat-targets button", has_text="Goblin").click()
+    assert page.evaluate("S.fight.targetEnemyId") == "enemy:1", "Target selection did not update the selected enemy"
+    page.evaluate("S.fight = null; save(); draw()")
     page.evaluate("tab = 'Map'; draw()")
     page.get_by_role("button", name="Open menu").click()
     assert page.locator("#side button", has_text="Town").count() == 0, "Town navigation must be unavailable while underground"
