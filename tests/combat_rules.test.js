@@ -388,12 +388,13 @@ function makeAreaSpellRuntime(rolls=[15,5],enemyHp=50) {
   const data={SP:{"Fireball":[3,"save",8,6],"Shatter":[2,"save",3,8],"Lightning Bolt":[3,"save",8,6],"Moonbeam":[2,"save",2,10],"Inflict Wounds":[1,"hit",3,10]},
     LIST:{Sorcerer:"Fireball,Shatter,Lightning Bolt,Moonbeam,Inflict Wounds"},C:{Sorcerer:[6,5,4,10,9,[2,5],[],5]},
     FOES:{wolf:["Wolf",enemyHp,13,4,1,6,0,50],goblin:["Goblin",enemyHp,15,2,1,6,0,50]}};
-  const queue=rolls.slice(),events=[];let damageRolls=0,xp=0,after=0;
+  const queue=[],events=[];let damageRolls=0,xp=0,after=0;
   const env={document:{},S:state,HC_COMBAT_DATA:data,d:()=>queue.shift()??10,roll:n=>{damageRolls++;return n*3;},
     prof:()=>2,sm:()=>3,gear:()=>0,slots:()=>[2,2,2],turn:action=>env.cast(action),say:()=>{},save:()=>{},draw:()=>{},
     enemy:()=>{},xp:()=>{xp++;},after:()=>{after++;}};
   const local=attachCombatRules({bus:{emit:(name,payload)=>events.push({name,payload})},spells:{slotsFor:()=>[2,2,2]}},env);
   local.beginEncounter(state,{enemyKey:"wolf",enemyDex:-20,roll:()=>20});
+  queue.push(...rolls);
   return {state,env,rules:local,events,queue,get damageRolls(){return damageRolls;},get xp(){return xp;},get after(){return after;}};
 }
 
