@@ -65,7 +65,7 @@ def verify_viewport(browser, width, height):
     next_turn = page.evaluate("({ round: HC.combatRules.current(S).round, action: HC.combatRules.current(S).resources.action, bonus: HC.combatRules.current(S).resources.bonusAction, reaction: HC.combatRules.current(S).resources.reaction })")
     assert next_turn == {"round": 2, "action": True, "bonus": True, "reaction": True}, f"Turn resources did not refresh correctly: {next_turn}"
     page.evaluate("S.hp = S.max - 1")
-    page.evaluate("turn('potion')")
+    page.evaluate("HC.combatRules.useHealingPotion(S, 'hero')")
     potion_state = page.evaluate("({potions:S.potions, actor:HC.combatRules.current(S).currentActor, action:HC.combatRules.current(S).resources.action, hp:S.hp, max:S.max, method:typeof HC.combatRules.useHealingPotion})")
     assert potion_state["potions"] == 0 and potion_state["action"] is False, f"Using a potion must consume the action: {potion_state}"
     spell_economy = page.evaluate("""
