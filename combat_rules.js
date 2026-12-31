@@ -74,7 +74,7 @@
       p.hp=Math.max(0,Math.min(Number(p.maxHp),Number(p.hp)));
       if(!Number.isFinite(Number(p.ac))||Number(p.ac)<=0)p.ac=12;
       if(!Number.isFinite(Number(p.speed))||Number(p.speed)<=0)p.speed=30;
-      if(!Number.isFinite(Number(p.dexterity)))p.dexterity=10;
+      if(!Number.isFinite(Number(p.dexterity)))p.dexterity=12;
       if(!Number.isFinite(Number(p.attackBonus)))p.attackBonus=2+proficiency;
       if(!Number.isFinite(Number(p.damageDice)))p.damageDice=1;
       if(!Number.isFinite(Number(p.damageSides)))p.damageSides=6;
