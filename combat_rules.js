@@ -198,22 +198,26 @@
       }
       const round=c.round; F.round=round-1;
       try {
-        if (data.FOES && data.FOES[F.key] && typeof legacyEnemy==="function") {
-          legacyEnemy();
-        } else {
-          // Delve encounters use their own AC/attack/damage fields rather than
-          // the surface FOES table, but still resolve through this same turn.
-          const natural=roll20(), heroAC=typeof env.ac==="function"?(Number(env.ac())||10):10;
-          const hit=natural===20 || (natural!==1 && natural+(Number(F.atk)||0)>=heroAC);
-          if (hit) {
-            const dice=Math.max(1,Number(F.damageDice)||1), sides=Math.max(2,Number(F.damageSides)||6);
-            const bonus=Number(F.damageBonus)||0;
-            const damage=(typeof env.roll==="function"?env.roll(dice,sides):dice)+bonus;
-            s.hp-=damage;
-            say(F.n+" hits you for "+damage+".");
-          } else say(F.n+" misses.");
-          if (Number(s.hp)<=0 && typeof env.dying==="function") env.dying();
-        }
+        // Resolve both surface and delve foes through the shared attack path.
+        // Dodge imposes disadvantage on the next enemy attack (two d20, lower kept).
+        const foe=data.FOES && data.FOES[F.key];
+        const dodging=!!c.dodgeDisadvantage;
+        const first=roll20(), second=dodging?roll20():first, natural=Math.min(first,second);
+        c.dodgeDisadvantage=false; F.dodging=false;
+        const heroAC=typeof env.ac==="function"?(Number(env.ac())||10):10;
+        const attackBonus=foe?Number(foe[3])||0:Number(F.atk)||0;
+        const hit=natural===20 || (natural!==1 && natural+attackBonus>=heroAC);
+        emit("combat:enemy_attack",{rolls:dodging?[first,second]:[first],disadvantage:dodging,natural,attackBonus,heroAC,hit});
+        if (hit) {
+          const dice=Math.max(1,foe?Number(foe[4])||1:Number(F.damageDice)||1)*(natural===20?2:1);
+          const sides=Math.max(2,foe?Number(foe[5])||6:Number(F.damageSides)||6);
+          const bonus=foe?Number(foe[6])||0:Number(F.damageBonus)||0;
+          let damage=(typeof env.roll==="function"?env.roll(dice,sides):dice)+bonus;
+          if (s.rage) damage=Math.floor(damage/2);
+          s.hp-=damage;
+          say(F.n+" hits you for "+damage+".");
+        } else say(F.n+" misses.");
+        if (Number(s.hp)<=0 && typeof env.dying==="function") env.dying();
       } finally {
         if (boost) s.buff=Math.max(0,(Number(s.buff)||0)-boost);
         if (s.fight && s.fight.combat) s.fight.round=round;
@@ -438,7 +442,7 @@
       };
       if (/^(dash|sprint)\b/.test(q)) return action("dash",()=>{c.resources.movement+=30;say("Dash: gain 30 additional feet of movement this turn.");});
       if (/^(disengage|withdraw)\b/.test(q)) return action("disengage",()=>{s.fight.disengaged=true;say("You Disengage; movement does not provoke opportunity attacks this turn.");});
-      if (/^dodge\b/.test(q)) return action("dodge",()=>{s.fight.dodging=true;say("You Dodge; incoming attacks have disadvantage until your next turn.");});
+      if (/^dodge\b/.test(q)) return action("dodge",()=>{c.dodgeDisadvantage=true;s.fight.dodging=true;say("You Dodge; incoming attacks have disadvantage until your next turn.");});
       if (/^help\b/.test(q)) return action("help",()=>{s.fight.studied=1;say("You Help create an opening for your next attack.");});
       if (/^hide\b/.test(q)) return action("hide",()=>{const ok=typeof env.check==="function"?env.check(1,12,"Hide"):false;if(ok){s.fight.hidden=true;s.fight.studied=1;}});
       if (/^search\b/.test(q)) return action("search",()=>{const ok=typeof env.check==="function"?env.check(3,12,"Search"):false;if(ok)s.fight.studied=1;});

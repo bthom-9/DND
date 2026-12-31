@@ -133,6 +133,55 @@ function makeRuntime(rolls, heroHp, enemyAttack) {
   return { state, env, rules: localRules };
 }
 
+function makeDodgeRuntime(rolls, useSurfaceFoe) {
+  const state = {
+    name: "Test Hero", at: "Emberford", cls: "Fighter",
+    st: [10,14,10,10,10,10], hp: 20, max: 20,
+    fight: { key: "test-foe", n: "Test Foe", hp: 50, atk: 4, damageDice: 1, damageSides: 6 }
+  };
+  const data = useSurfaceFoe ? { FOES: { "test-foe": ["Test Foe",50,12,4,1,6,2,50] } } : {};
+  const rollQueue = [];
+  const env = {
+    document: {}, S: state, HC_COMBAT_DATA: data,
+    d: () => rollQueue.shift() ?? 10, ac: () => 10,
+    roll: () => 5, say: () => {}, save: () => {}, draw: () => {},
+    enemy: () => { throw new Error("legacy enemy resolver should not be called"); }
+  };
+  const emitted = [];
+  const localRules = attachCombatRules({bus:{emit:(name,payload)=>emitted.push({name,payload})}}, env);
+  localRules.beginEncounter(state, {enemyKey:"test-foe",enemyDex:-20,roll:()=>20});
+  rollQueue.push(...rolls);
+  return {state,env,rules:localRules,emitted};
+}
+
+test("Dodge imposes disadvantage on the next surface-foe attack", () => {
+  const {state,env,rules,emitted} = makeDodgeRuntime([15,2], true);
+  assert.strictEqual(env.doAction("dodge"), true);
+  assert.strictEqual(state.fight.dodging, true);
+  assert.strictEqual(state.fight.combat.dodgeDisadvantage, true);
+  assert.strictEqual(state.fight.combat.resources.action, false);
+  assert.strictEqual(rules.endPlayerTurn(state), true);
+  assert.strictEqual(state.fight.combat.round, 2);
+  assert.strictEqual(state.fight.combat.resources.action, true);
+  const attack = emitted.find(e=>e.name==="combat:enemy_attack");
+  assert.deepStrictEqual(attack.payload,{rolls:[15,2],disadvantage:true,natural:2,attackBonus:4,heroAC:10,hit:false});
+  assert.strictEqual(state.hp, 20);
+  assert.strictEqual(state.fight.dodging, false);
+  assert.strictEqual(state.fight.combat.dodgeDisadvantage, false);
+});
+
+test("Dodge imposes disadvantage on the next dungeon-foe attack", () => {
+  const {state,env,rules,emitted} = makeDodgeRuntime([15,2], false);
+  assert.strictEqual(env.doAction("dodge"), true);
+  assert.strictEqual(state.fight.dodging, true);
+  assert.strictEqual(rules.endPlayerTurn(state), true);
+  assert.strictEqual(state.fight.combat.round, 2);
+  const attack = emitted.find(e=>e.name==="combat:enemy_attack");
+  assert.deepStrictEqual(attack.payload,{rolls:[15,2],disadvantage:true,natural:2,attackBonus:4,heroAC:10,hit:false});
+  assert.strictEqual(state.hp, 20);
+  assert.strictEqual(state.fight.dodging, false);
+});
+
 test("A downed hero receives only one death save during a player turn", () => {
   const { state, rules } = makeRuntime([10,10], 0, -100);
   state.deathSaves = { successes: 0, failures: 0, stable: false };
