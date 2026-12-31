@@ -465,8 +465,11 @@
       // Preserve companion and enemy-turn processing. A spell's delegated env.cast
       // inherits the action already consumed by this wrapper.
       spellActionReserved=!!(data.SP && data.SP[action]);
-      try { return typeof legacyTurn==="function" ? legacyTurn(action) : false; }
-      finally { spellActionReserved=false; }
+      try {
+        const result=typeof legacyTurn==="function"?legacyTurn(action):false;
+        if(s.fight){syncTarget(s);finishDefeated(s);if(s.fight&&typeof env.save==="function")env.save();}
+        return result;
+      } finally {spellActionReserved=false;}
     };
 
     const legacyTactic=env.tactic;
