@@ -598,7 +598,7 @@
         const mode=conditionAttackMode(s,actor,e.id,{ranged:opts.type==="ranged",distance:spatial.distance,advantage:!!opts.advantage,disadvantage:!!opts.disadvantage});
         const first=roll20(opts.roll),second=mode.advantage||mode.disadvantage?roll20(opts.roll):first,natural=mode.advantage?Math.max(first,second):mode.disadvantage?Math.min(first,second):first;
         const total=natural+(Number(opts.attackBonus)||0),baseAC=Number(opts.ac)||Number(e.ac)||10,coverBonus=spatial.cover==="three-quarters"?5:spatial.cover==="half"?2:0,ac=baseAC+coverBonus;
-        const critical=natural===20||mode.critical,hit=natural===20||(natural!==1&&total>=ac),damage=hit?Math.max(0,Number(opts.damage)||0)*(critical?2:1):0;
+        const critical=natural===20||mode.critical,hit=natural===20||(natural!==1&&total>=ac),damage=hit?Math.max(0,Number(opts.damage)||0):0;
         if(hit){e.hp=Math.max(0,e.hp-damage);s.fight.hp=e.hp;finishDefeated(s);}
         return {ok:true,target:e.id,natural,total,hit,critical,advantage:mode.advantage,disadvantage:mode.disadvantage,damage,range,distance:spatial.distance,cover:spatial.cover,coverBonus,baseAC,ac};
       },
