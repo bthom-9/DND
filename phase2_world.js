@@ -231,11 +231,12 @@
         const sched = SCHEDULES[id];
         if (!sched) return null;
         const phase = HC.time.phase(s);
+        const schedulePhase = phase === "Late night" ? "Night" : phase;
         const w = ensureWorldState(s);
         const weather = w ? w.weather : "Clear";
         const event = w && w.activeEvents[sched.home];
-        let activity = sched[phase] || "Around town";
-        let open = sched.openPhases.includes(phase);
+        let activity = sched[schedulePhase] || "Around town";
+        let open = sched.openPhases.includes(schedulePhase);
         if (weather === "Storm" && open && !["rosa", "nera", "varka", "jessa"].includes(id)) {
           activity = "Sheltering indoors from the storm";
           open = false;
