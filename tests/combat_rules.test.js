@@ -250,4 +250,59 @@ test("Direct cantrip casting consumes an action but no spell slot", () => {
   assert.deepStrictEqual(state.used,[0,0,0,0,0]);
 });
 
+
+function makeManeuverRuntime(rolls) {
+  const state = {
+    name:"Test Hero",at:"Emberford",cls:"Fighter",st:[16,14,10,10,10,10],
+    hp:20,max:20,skills:["Athletics"],
+    fight:{key:"wolf",n:"Wolf",hp:50,atk:4,damageDice:1,damageSides:6}
+  };
+  const queue=rolls.slice(), emitted=[];
+  const data={FOES:{wolf:["Wolf",11,13,4,2,4,2,50]}};
+  const env={
+    document:{},S:state,HC_COMBAT_DATA:data,d:()=>queue.shift()??10,
+    ac:()=>10,roll:()=>4,prof:()=>2,say:()=>{},save:()=>{},draw:()=>{},
+    enemy:()=>{throw new Error("legacy enemy resolver should not run");}
+  };
+  const localRules=attachCombatRules({bus:{emit:(name,payload)=>emitted.push({name,payload})}},env);
+  localRules.beginEncounter(state,{enemyKey:"wolf",enemyDex:-20,roll:()=>20});
+  return {state,env,rules:localRules,emitted};
+}
+
+test("Grapple uses an opposed Athletics contest and applies a persistent condition", () => {
+  const {state,env,emitted}=makeManeuverRuntime([20,1]);
+  assert.strictEqual(env.doAction("grapple"),true);
+  assert.strictEqual(state.fight.combat.resources.action,false);
+  assert.ok(state.fight.combat.conditions.enemy.grappled);
+  assert.strictEqual(state.fight.combat.conditions.enemy.grappled.data.escapeDC,13);
+  assert.strictEqual(emitted.some(e=>e.name==="combat:contest"&&e.payload.kind==="grapple"),true);
+});
+
+test("A failed grapple still spends the action but does not apply a condition", () => {
+  const {state,env}=makeManeuverRuntime([1,20]);
+  assert.strictEqual(env.doAction("grapple"),true);
+  assert.strictEqual(state.fight.combat.resources.action,false);
+  assert.strictEqual(state.fight.combat.conditions.enemy.grappled,undefined);
+});
+
+test("A grappled foe can escape on its turn with a successful check", () => {
+  const {state,env,rules}=makeManeuverRuntime([20,1,20,1]);
+  assert.strictEqual(env.doAction("grapple"),true);
+  assert.ok(state.fight.combat.conditions.enemy.grappled);
+  assert.strictEqual(rules.endPlayerTurn(state),true);
+  assert.strictEqual(state.fight.combat.conditions.enemy.grappled,undefined);
+});
+
+test("Shove uses Athletics versus Acrobatics and imposes prone disadvantage", () => {
+  const {state,env,rules,emitted}=makeManeuverRuntime([20,1,15,2]);
+  assert.strictEqual(env.doAction("shove"),true);
+  assert.ok(state.fight.combat.conditions.enemy.prone);
+  assert.strictEqual(state.fight.combat.resources.action,false);
+  assert.strictEqual(rules.endPlayerTurn(state),true);
+  const attack=emitted.find(e=>e.name==="combat:enemy_attack");
+  assert.strictEqual(attack.payload.disadvantage,true);
+  assert.deepStrictEqual(attack.payload.rolls,[15,2]);
+  assert.strictEqual(state.fight.combat.conditions.enemy.prone,undefined);
+});
+
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");
