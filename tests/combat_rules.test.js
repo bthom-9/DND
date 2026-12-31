@@ -423,7 +423,7 @@ test("Area spells make independent saves for every living enemy and share one da
 });
 
 test("An area spell can defeat multiple enemies and finish the encounter exactly once",()=>{
-  const runtime=makeAreaSpellRuntime([1,1],10),{state,env}=runtime;
+  const runtime=makeAreaSpellRuntime([1,1],8),{state,env}=runtime;
   assert.strictEqual(env.turn("Shatter"),true);
   assert.strictEqual(state.fight,null);
   assert.strictEqual(runtime.xp,2,"each defeated enemy should award XP once");
