@@ -706,8 +706,8 @@ test("A successful Hide grants advantage on the next weapon attack and breaks st
 });
 
 
-function makeSpatialRuntime() {
-  const state={name:"Test Mage",at:"Emberford",cls:"Sorcerer",st:[10,14,10,10,10,16],hp:20,max:20,lv:5,used:[0,0,0,0,0],
+function makeSpatialRuntime(party) {
+  const state={name:"Test Mage",at:"Emberford",cls:"Sorcerer",st:[10,14,10,10,10,16],hp:20,max:20,lv:5,used:[0,0,0,0,0],party:party||[],
     fight:{key:"wolf",n:"Wolf",hp:20,max:20,ac:13,enemies:[
       {id:"enemy:0",key:"wolf",n:"Wolf",hp:20,max:20,ac:13},
       {id:"enemy:1",key:"goblin",n:"Goblin",hp:20,max:20,ac:15}
