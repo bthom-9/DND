@@ -110,7 +110,9 @@
         concentration:null, conditions:{hero:{},enemy:{}},
         startedAt:Number(s.time && s.time.elapsed) || 0
       };
-      s.fight.combat=c;resetResources(c,c.currentActor);
+      s.fight.combat=c;
+      c.order.forEach(actor=>{c.actorResources[actor.id]={action:true,bonusAction:true,reaction:true,movement:30,objectInteraction:true};});
+      c.resources=c.actorResources[c.currentActor];resetResources(c,c.currentActor);
       s.fight.round = 1;
       emit("combat:started",{key:s.fight.key,round:1,initiative:order.map(a=>({id:a.id,initiative:a.initiative})),location:Object.assign({},c.location)});
       return c;
