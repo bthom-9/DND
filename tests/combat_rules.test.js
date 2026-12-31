@@ -184,7 +184,7 @@ test("Direct spell casting consumes exactly one action and one spell slot", () =
   assert.strictEqual(state.fight.hp,6);
   assert.strictEqual(env.cast("Magic Missile"),false);
   assert.strictEqual(state.used[0],1);
-  assert.strictEqual(state.fight.hp,7);
+  assert.strictEqual(state.fight.hp,6);
 });
 
 test("A spell with no available slot spends neither action nor slot", () => {
