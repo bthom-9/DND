@@ -179,6 +179,20 @@
       emit("combat:movement",{feet:amount,remaining:c.resources.movement,round:c.round});
       return true;
     }
+    function movementSpeed(s,actor) {
+      if(actor==="hero")return Math.max(5,Math.floor(Number(s&&s.speed)||30));
+      if(String(actor).indexOf("companion:")===0){const p=s&&s.party&&s.party[Number(String(actor).split(":")[1])];return Math.max(5,Math.floor(Number(p&&p.speed)||30));}
+      const e=enemyList(s).find(v=>v.id===actor);return Math.max(5,Math.floor(Number(e&&e.speed)||30));
+    }
+    function dash(s,actorId) {
+      const c=active(s),actor=actorId||"hero",r=c&&c.actorResources&&c.actorResources[actor];
+      if(!c||c.currentActor!==actor||!r||r.action!==true||c.pendingOpportunityAttack)return false;
+      const extra=movementSpeed(s,actor);r.action=false;r.movement=Math.max(0,Number(r.movement)||0)+extra;
+      emit("combat:dash",{actor,extraMovement:extra,remainingMovement:r.movement,round:c.round});
+      say((actor==="hero"?"You":actor)+" takes the Dash action and gains "+extra+" ft of movement.");
+      if(typeof env.save==="function")env.save();if(typeof env.draw==="function")env.draw();
+      return {ok:true,extraMovement:extra,remainingMovement:r.movement};
+    }
     function interact(s) { return consume(s,"objectInteraction"); }
     function useReaction(s,kind) {
       const c=active(s);
@@ -330,7 +344,7 @@
     }
     const rules = {
       __sharedRules:true, BONUS_ACTIONS, SAVE_ABILITIES, CONCENTRATION_SPELLS, abilityMod:mod,
-      start,current:active,canUse,consume,useReaction,disengage,resolveOpportunityAttack,move,interact,applyCondition,removeCondition,tickConditions,endTurn,
+      start,current:active,canUse,consume,useReaction,disengage,dash,resolveOpportunityAttack,move,interact,applyCondition,removeCondition,tickConditions,endTurn,
       startConcentration,endConcentration,checkConcentration,takeDamage,
       selectTarget(s,id){const e=selectEnemy(s,id);if(!e)return false;emit("combat:target_selected",{target:e.id,name:e.n});return e;},
       enemies(s){return enemyList(s).map(e=>Object.assign({},e));},

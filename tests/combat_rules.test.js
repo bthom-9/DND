@@ -876,4 +876,30 @@ test("Hero Disengage prevents hostile opportunity attacks",()=>{
   assert.strictEqual(r.state.hp,hp);
   assert.strictEqual(r.events.some(e=>e.name==="combat:enemy_opportunity_attack"),false);
 });
+
+test("Dash spends the action and adds one full speed allowance to remaining movement",()=>{
+  const r=makeOpportunityRuntime(),c=r.state.fight.combat,resource=c.actorResources.hero;
+  c.currentActor="hero";c.resources=resource;resource.movement=10;
+  const result=r.rules.dash(r.state);
+  assert.strictEqual(result.ok,true);assert.strictEqual(result.extraMovement,30);
+  assert.strictEqual(resource.movement,40);assert.strictEqual(resource.action,false);
+  assert.ok(r.events.some(e=>e.name==="combat:dash"&&e.payload.extraMovement===30));
+  assert.ok(r.HC.tactics.renderHtml(r.state).includes('data-hc-dash="1"'));
+  assert.strictEqual(r.rules.dash(r.state),false);
+});
+test("Dash respects a character's configured speed and rejects use outside the actor's turn",()=>{
+  const r=makeOpportunityRuntime(),c=r.state.fight.combat;
+  c.currentActor="hero";c.resources=c.actorResources.hero;r.state.speed=35;
+  const result=r.rules.dash(r.state);
+  assert.strictEqual(result.extraMovement,35);assert.strictEqual(c.actorResources.hero.movement,65);
+  c.currentActor="enemy:0";
+  assert.strictEqual(r.rules.dash(r.state),false);
+});
+test("Dash cannot be used while an opportunity attack decision is pending",()=>{
+  const r=makeOpportunityRuntime(),c=r.state.fight.combat;
+  r.HC.tactics.moveTo(r.state,4,4,"enemy:0");
+  assert.ok(c.pendingOpportunityAttack);
+  assert.strictEqual(r.rules.dash(r.state),false);
+  assert.strictEqual(c.actorResources.hero.action,true);
+});
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");
