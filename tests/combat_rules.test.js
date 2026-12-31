@@ -1214,7 +1214,7 @@ test("Combat panel exposes only known, in-range companion healing spells",()=>{
   const r=configureHealingSpellRuntime(makeSpatialRuntime([{name:"Brannoc"}])),s=r.state,p=s.party[0];
   p.hp=1;p.combatStatus="active";
   const html=r.env.story();
-  assert.ok(html.includes('data-hc-healing-spells="1"'),JSON.stringify({actor:s.fight.combat.currentActor,resources:s.fight.combat.resources,known:r.env.HC_COMBAT_DATA.LIST.Cleric,slots:[r.env.slotFor("Cure Wounds"),r.env.slotFor("Healing Word")],party:p,unit:s.fight.combat.tacticalMap.units["companion:0"],html:html.slice(-1200)}));
+  assert.ok(html.includes('data-hc-healing-spells="1"'));
   assert.ok(html.includes('data-hc-heal-spell="Cure Wounds"'));
   assert.ok(html.includes('data-hc-heal-spell="Healing Word"'));
   assert.ok(html.includes('data-hc-heal-target="companion:0"'));
