@@ -338,7 +338,7 @@
       emit("combat:started",{key:s.fight.key,round:1,initiative:order.map(a=>({id:a.id,initiative:a.initiative})),location:Object.assign({},c.location)});
       return c;
     }
-    function canUse(s,r) { const c=active(s); return !!(c && c.currentActor==="hero" && c.resources && c.resources[r]===true); }
+    function canUse(s,r) { const c=active(s); return !!(c && c.currentActor==="hero" && !isIncapacitated(s,"hero") && c.resources && c.resources[r]===true); }
     function consume(s,r) {
       const c=active(s);
       if (!canUse(s,r)) return false;
@@ -348,7 +348,7 @@
     }
     function move(s,feet) {
       const c=active(s), amount=Math.floor(Number(feet)||0);
-      if (!c || c.currentActor!=="hero" || amount<=0 || amount>c.resources.movement) return false;
+      if (!c || c.currentActor!=="hero" || isMovementBlocked(s,"hero") || isIncapacitated(s,"hero") || amount<=0 || amount>c.resources.movement) return false;
       c.resources.movement-=amount;
       emit("combat:movement",{feet:amount,remaining:c.resources.movement,round:c.round});
       return true;
@@ -360,7 +360,7 @@
     }
     function dash(s,actorId) {
       const c=active(s),actor=actorId||"hero",r=c&&c.actorResources&&c.actorResources[actor];
-      if(!c||c.currentActor!==actor||!r||r.action!==true||c.pendingOpportunityAttack)return false;
+      if(!c||c.currentActor!==actor||!r||r.action!==true||c.pendingOpportunityAttack||isIncapacitated(s,actor)||isMovementBlocked(s,actor))return false;
       const extra=movementSpeed(s,actor);r.action=false;r.movement=Math.max(0,Number(r.movement)||0)+extra;
       emit("combat:dash",{actor,extraMovement:extra,remainingMovement:r.movement,round:c.round});
       say((actor==="hero"?"You":actor)+" takes the Dash action and gains "+extra+" ft of movement.");
@@ -376,7 +376,7 @@
     }
     function disengage(s,actorId) {
       const c=active(s),actor=actorId||"hero",r=c&&c.actorResources&&c.actorResources[actor];
-      if(!c||c.currentActor!==actor||!r||!r.action||c.pendingOpportunityAttack)return false;
+      if(!c||c.currentActor!==actor||!r||!r.action||c.pendingOpportunityAttack||isIncapacitated(s,actor))return false;
       r.action=false;c.disengagedActors=c.disengagedActors||{};c.disengagedActors[actor]=true;
       emit("combat:disengage",{actor,round:c.round});say((actor==="hero"?"You":actor)+" takes the Disengage action.");return true;
     }
@@ -403,12 +403,13 @@
       const c=active(s);
       if(!c||!name)return false;
       const key=target==="enemy"?(c.targetEnemyId||"enemy"):target;
-      if(key!=="hero"&&!String(key).startsWith("enemy:"))return false;
+      const valid=key==="hero"||String(key).startsWith("enemy:")||(/^companion:\\d+$/.test(String(key))&&s.party&&s.party[Number(String(key).split(":")[1])]);
+      if(!valid)return false;
       c.conditions[key]=c.conditions[key]||{};
       c.conditions[key][name]={rounds:Math.max(1,Math.floor(Number(rounds)||1)),data:data||null};
       if(String(key).startsWith("enemy:"))c.conditions.enemy=c.conditions[key];
-      if(target==="hero"&&["incapacitated","paralyzed","petrified","stunned","unconscious"].includes(name))endConcentration(s,"incapacitated");
-      emit("combat:condition_applied",{target:target,condition:name,rounds:c.conditions[target][name].rounds});
+      if(key==="hero"&&INCAPACITATING_CONDITIONS.has(name))endConcentration(s,"incapacitated");
+      emit("combat:condition_applied",{target:key,condition:name,rounds:c.conditions[key][name].rounds});
       return true;
     }
     function removeCondition(s,target,name) {
@@ -426,6 +427,8 @@
         c.conditions[key][name].rounds--;
         if(c.conditions[key][name].rounds<=0){delete c.conditions[key][name];expired.push(name);}
       });
+      if(String(key).startsWith("enemy:"))c.conditions.enemy=c.conditions[key];
+      expired.forEach(name=>emit("combat:condition_expired",{target:key,condition:name}));
       return expired;
     }
     function endConcentration(s,reason) {
