@@ -1035,4 +1035,54 @@ test("Accepting raider terms removes the enemy without XP or a victory reward",(
   assert.ok(r.events.some(e=>e.name==="combat:enemy_surrendered"));
   assert.ok(r.events.some(e=>e.name==="combat:ended"&&e.payload.outcome==="enemies_surrendered"));
 });
+
+test("Companions receive persistent level-scaled HP, AC, speed, and combat stats",()=>{
+  const r=makeSpatialRuntime([{name:"Brannoc"}]),p=r.state.party[0],c=r.state.fight.combat;
+  assert.strictEqual(p.maxHp,25);assert.strictEqual(p.hp,25);assert.strictEqual(p.ac,12);
+  assert.strictEqual(p.speed,30);assert.strictEqual(p.attackBonus,4);
+  assert.strictEqual(p.damageDice,1);assert.strictEqual(p.damageSides,6);
+  assert.ok(c.order.some(a=>a.id==="companion:0"));
+  assert.ok(c.tacticalMap.units["companion:0"]);
+});
+
+test("Enemy selects the closest active companion and applies damage to companion HP",()=>{
+  const r=makeSpatialRuntime([{name:"Brannoc"}]),s=r.state,c=s.fight.combat,m=c.tacticalMap,p=s.party[0];
+  c.order=c.order.filter(a=>a.id!=="enemy:1");delete c.actorResources["enemy:1"];delete m.units["enemy:1"];
+  s.fight.enemies=s.fight.enemies.filter(e=>e.id!=="enemy:1");
+  m.units.hero.x=1;m.units.hero.y=6;m.units["companion:0"].x=1;m.units["companion:0"].y=3;
+  m.units["enemy:0"].x=2;m.units["enemy:0"].y=3;
+  const heroHp=s.hp,companionHp=p.hp;
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  assert.strictEqual(s.hp,heroHp);
+  assert.strictEqual(p.hp,companionHp-4);
+  const attack=r.events.filter(e=>e.name==="combat:enemy_attack").pop();
+  assert.strictEqual(attack.payload.targetId,"companion:0");
+  assert.strictEqual(attack.payload.targetName,"Brannoc");
+  assert.ok(r.events.some(e=>e.name==="combat:companion_damaged"&&e.payload.actor==="companion:0"));
+});
+
+test("A companion at zero HP becomes unconscious, leaves initiative, and recovers on long rest",()=>{
+  const r=makeSpatialRuntime([{name:"Brannoc",hp:3}]),s=r.state,c=s.fight.combat,m=c.tacticalMap,p=s.party[0];
+  c.order=c.order.filter(a=>a.id!=="enemy:1");delete c.actorResources["enemy:1"];delete m.units["enemy:1"];
+  s.fight.enemies=s.fight.enemies.filter(e=>e.id!=="enemy:1");
+  m.units.hero.x=1;m.units.hero.y=6;m.units["companion:0"].x=1;m.units["companion:0"].y=3;
+  m.units["enemy:0"].x=2;m.units["enemy:0"].y=3;
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  assert.strictEqual(p.hp,0);assert.strictEqual(p.combatStatus,"unconscious");
+  assert.strictEqual(c.order.some(a=>a.id==="companion:0"),false);
+  assert.strictEqual(m.units["companion:0"],undefined);
+  s.fight=null;
+  const restored=r.rules.restoreCompanions(s);
+  assert.strictEqual(restored.ok,true);assert.strictEqual(restored.count,1);
+  assert.strictEqual(p.hp,p.maxHp);assert.strictEqual(p.combatStatus,"active");
+});
+
+test("Departed party slots do not shift active companion combatant IDs",()=>{
+  const r=makeSpatialRuntime([{name:"Former",status:"departed"},{name:"Brannoc"}]),c=r.state.fight.combat,m=c.tacticalMap;
+  assert.ok(c.order.some(a=>a.id==="companion:1"));
+  assert.strictEqual(c.order.some(a=>a.id==="companion:0"),false);
+  assert.ok(m.units["companion:1"]);
+  assert.strictEqual(m.units["companion:0"],undefined);
+});
+
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");
