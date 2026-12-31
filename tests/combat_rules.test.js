@@ -573,7 +573,7 @@ test("A companion attack receives advantage from a valid Help action",()=>{
 
 test("A companion attack receives advantage against a prone target",()=>{
   const {state,env,rules,emitted}=makeCompanionRuntime(50,false,[4,18,10,10]);
-  state.fight.combat.conditions.enemy.prone={rounds:1,data:null};
+  assert.strictEqual(rules.applyCondition(state,"enemy","prone",1),true);
   assert.strictEqual(rules.endPlayerTurn(state),true);
   const attack=emitted.find(e=>e.name==="combat:companion_attack");
   assert.strictEqual(attack.payload.advantage,true);
