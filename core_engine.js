@@ -728,6 +728,32 @@
     }
   };
 
+  /* ---------------- CANONICAL CURRENT-LOCATION CONTEXT ---------------- */
+  // s.at remains the persistent world-region anchor used by maps, travel and NPC systems.
+  // While a delve is active, this resolver makes the dungeon the sole current location
+  // and retains the parent region only as contextual metadata.
+  const location = {
+    current(s, subarea) {
+      if (!s || typeof s !== "object") {
+        return { type: "unknown", area: "Unknown location", subarea: null, label: "Unknown location" };
+      }
+      const delve = s.core && s.core.delve;
+      if (delve && delve.active) {
+        // The dungeon replaces the surface region as the current area. Keep the
+        // entrance region only as parent metadata for maps/travel and world systems.
+        const area = String(delve.biomeLabel || "Dungeon");
+        const parentRegion = String(delve.place || s.at || "Unknown region");
+        const fullDetail = String(subarea || area + " — Underground");
+        const prefix = area + " — ";
+        const detail = fullDetail.startsWith(prefix) ? fullDetail.slice(prefix.length) : fullDetail;
+        return { type: "dungeon", area, parentRegion, subarea: detail, label: area + " — " + detail };
+      }
+      const area = String(s.at || "Unknown location");
+      const detail = subarea ? String(subarea) : null;
+      return { type: "surface", area, subarea: detail, label: detail ? area + " — " + detail : area };
+    }
+  };
+
   /* ---------------- MIGRATION & BACKUPS ---------------- */
   const save = {
     SCHEMA_VERSION,
@@ -823,6 +849,7 @@
     npcs,
     flags,
     time,
+    location,
     save
   };
 });

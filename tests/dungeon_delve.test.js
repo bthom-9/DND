@@ -90,7 +90,9 @@ test("surface and dungeon are mutually exclusive current locations; active delve
   const s = { at: "Mirewood", day: 2, hp: 24, max: 24, gold: 0, xp: 0, st: [10, 10, 10, 10, 10, 10], journal: [] };
   const d = HC.delve.start(s, { seed: "single-location", biome: "sanctum", tiers: 3 });
   assert.strictEqual(HC.delve.currentLocationLabel(s), "Flooded Sanctum — Threshold");
-  assert(!HC.delve.currentLocationLabel(s).includes("Mirewood"));
+  assert.strictEqual(HC.location.current(s, HC.delve.currentLocationLabel(s)).label, "Flooded Sanctum — Threshold");
+  assert.strictEqual(HC.location.current(s).parentRegion, "Mirewood");
+  assert.strictEqual(HC.location.current(s).type, "dungeon");
   const same = HC.delve.start(s, { seed: "must-not-replace", biome: "ruin", tiers: 3 });
   assert.strictEqual(same, d);
   assert.strictEqual(d.seed, "single-location");

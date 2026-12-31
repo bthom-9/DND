@@ -60,10 +60,10 @@ const isTown=()=>!!(S&&(S.at==="Emberford"||(typeof CITY!=="undefined"&&!!CITY[S
 const currentPlace=()=>isDelving()&&window.HC&&HC.delve&&HC.delve.currentLocationLabel?HC.delve.currentLocationLabel(S):S.at;
 const AREA_LABELS={inn:"Inn & Tavern",market:"Market",square:"Town Square",outskirts:"Outskirts",gate:"Town Gate",entrance:"Dungeon Entrance"};
 function locationBannerLabel(){
- if(isDelving())return String(currentPlace()||"Underground");
+ const detail=isDelving()?String(currentPlace()||"Underground"):AREA_LABELS[selectedArea];
+ if(window.HC&&HC.location&&typeof HC.location.current==="function")return HC.location.current(S,detail).label;
  const place=String((S&&S.at)||"Unknown location");
- const subarea=AREA_LABELS[selectedArea];
- return subarea?place+" — "+subarea:place;
+ return detail?place+" — "+detail:place;
 }
 function syncLocationBanner(){
  if(!S)return;

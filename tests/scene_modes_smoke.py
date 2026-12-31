@@ -85,9 +85,11 @@ def run_viewport(browser, width, height):
     assert page.locator("#list button", has_text="Look for work").count() == 0
 
     # A conversation that escalates to violence switches to a clean combat-only screen.
-    page.evaluate("S.hp = S.max = 200; S.fight = null; fight('bandit', '');")
+    page.evaluate("S.hp = S.max = 200; S.fight = null; fight('bandit', ''); S.fight.hp = 1000; S.fight.top = 1000;")
     assert page.locator("[data-hc-mode='combat']").is_visible()
     assert page.locator(".hc-dm-composer input[aria-label='What do you do?']").is_visible(), "Free-text DM composer must remain available during combat"
+    # Keep the encounter alive so this assertion measures action-economy consumption,
+    # not whether a random attack roll happened to defeat the low-HP bandit.
     page.locator(".hc-dm-composer input").fill("I attack the bandit")
     page.locator(".hc-dm-composer button[type='submit']").click()
     assert page.evaluate("HC.combatRules.current(S).resources.action === false"), "Typed combat action did not resolve through the shared combat action economy"

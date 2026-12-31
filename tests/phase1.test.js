@@ -204,6 +204,19 @@ test("Action-cost time engine processes 0m, 5m, 1d, 10d, and 30d jumps without t
   assert.strictEqual(s.hp, 1); // Floored safely at 1 HP
 });
 
+test("Canonical location resolver makes active dungeon exclusive while retaining its parent region", () => {
+  const s = HC.save.repair({ at: "Mirewood", day: 2, journal: [], st: [10, 10, 10, 10, 10, 10], core: { delve: { active: true, place: "Mirewood", biomeLabel: "Flooded Sanctum" } } });
+  const underground = HC.location.current(s, "Flooded Sanctum — Threshold");
+  assert.strictEqual(underground.type, "dungeon");
+  assert.strictEqual(underground.area, "Flooded Sanctum");
+  assert.strictEqual(underground.parentRegion, "Mirewood");
+  assert.strictEqual(underground.label, "Flooded Sanctum — Threshold");
+  s.core.delve.active = false;
+  const surface = HC.location.current(s, "Inn & Tavern");
+  assert.strictEqual(surface.type, "surface");
+  assert.strictEqual(surface.label, "Mirewood — Inn & Tavern");
+});
+
 test("Consequence flags ledger stores and queries choices by actor and tag", () => {
   const s = HC.save.repair({ day: 5, at: "Saltmarrow", journal: [], st: [10, 10, 10, 10, 10, 10] });
   HC.flags.set(s, "bridge:spared-tolls", { actor: "Orrin the Mapmaker", type: "spared", tags: ["mercy", "road"] });
