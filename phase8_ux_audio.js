@@ -233,7 +233,7 @@
     if (typeof document !== "undefined" && typeof window !== "undefined") {
       const style = document.createElement("style");
       style.textContent = `
-        #hc-audio-btn{position:fixed;right:12px;bottom:14px;z-index:99;min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid #d9a441;background:#1a1208ee;color:#ffe9a8;font:bold 12px ui-monospace,Menlo,monospace;cursor:pointer}
+        #hc-audio-btn{position:fixed;right:12px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:99;min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid #d9a441;background:#1a1208ee;color:#ffe9a8;font:bold 12px ui-monospace,Menlo,monospace;cursor:pointer}
         .hc-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#e4432f;margin-left:4px;vertical-align:super}
       `;
       document.head.appendChild(style);
