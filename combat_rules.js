@@ -1000,7 +1000,7 @@
             if(!p||!p.name||p.status==="departed"||!c.order.some(a=>a.id===id)||Number(p.hp)>=Number(p.maxHp))return;
             const check=targetCheck(s,id,SPELL_RANGES[spell]||120,"hero");if(!check.ok)return;
             const name=String(p.name).replace(/[&<>"]/g,"");
-            healingSpellButtons.push('<button type="button" data-hc-heal-spell="'+spell+'" data-hc-heal-target="'+id+'" onclick="HC.combatRules.castHealingSpell(S,\\''+spell+'\\',\\''+id+'\\')">'+spell+' on '+name+' ('+(Number(p.hp)||0)+'/'+(Number(p.maxHp)||0)+')</button>');
+            healingSpellButtons.push('<button type="button" data-hc-heal-spell="'+spell+'" data-hc-heal-target="'+id+'" onclick="HC.combatRules.castHealingSpell(S,\''+spell+'\',\''+id+'\')">'+spell+' on '+name+' ('+(Number(p.hp)||0)+'/'+(Number(p.maxHp)||0)+')</button>');
           });
         });
       }
