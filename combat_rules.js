@@ -574,16 +574,20 @@
         }
         // A grappled foe spends its action attempting to escape; it cannot also attack.
         if (!grapple) {
-        // Enemies close on the nearest visible, reachable party member before attacking.
-        let canAttackFromHere=true;
+        // Ranged archetypes hold distance when a clear shot is available; other foes close to melee.
+        const rangedProfiles={goblin:{range:80,label:"shortbow"},bandit:{range:80,label:"crossbow"},skeleton:{range:80,label:"shortbow"}};
+        const rangedProfile=rangedProfiles[F.key]||null;
+        let attackType="melee",attackRange=5,canAttackFromHere=true,attackDistance=0,attackVisible=true;
         if(HC.tactics&&typeof HC.tactics.unit==="function"&&HC.tactics.unit(s,actorId)&&HC.tactics.unit(s,combatTarget.id)){
-          let distance=HC.tactics.distance(s,actorId,combatTarget.id),visible=HC.tactics.lineOfSight(s,actorId,combatTarget.id);
-          if(distance>5||!visible){
-            const movement=HC.tactics.approach(s,actorId,combatTarget.id,5);
-            distance=HC.tactics.distance(s,actorId,combatTarget.id);visible=HC.tactics.lineOfSight(s,actorId,combatTarget.id);
-            canAttackFromHere=distance<=5&&visible;
-            emit("combat:enemy_tactical_move",{actor:actorId,target:combatTarget.id,targetName:combatTarget.name,moved:!!(movement&&movement.ok&&movement.moved),distance,visible,remainingMovement:c.actorResources&&c.actorResources[actorId]?c.actorResources[actorId].movement:0,reason:movement&&movement.reason||null});
-            if(!canAttackFromHere)say(F.n+" advances toward "+combatTarget.name+" but cannot reach them through the terrain.");
+          attackDistance=HC.tactics.distance(s,actorId,combatTarget.id);
+          attackVisible=HC.tactics.lineOfSight(s,actorId,combatTarget.id);
+          if(rangedProfile&&attackDistance>5){attackType="ranged";attackRange=rangedProfile.range;}
+          if(attackDistance>attackRange||!attackVisible){
+            const movement=HC.tactics.approach(s,actorId,combatTarget.id,attackRange);
+            attackDistance=HC.tactics.distance(s,actorId,combatTarget.id);attackVisible=HC.tactics.lineOfSight(s,actorId,combatTarget.id);
+            canAttackFromHere=attackDistance<=attackRange&&attackVisible;
+            emit("combat:enemy_tactical_move",{actor:actorId,target:combatTarget.id,targetName:combatTarget.name,moved:!!(movement&&movement.ok&&movement.moved),distance:attackDistance,visible:attackVisible,attackRange,attackType,remainingMovement:c.actorResources&&c.actorResources[actorId]?c.actorResources[actorId].movement:0,reason:movement&&movement.reason||null});
+            if(!canAttackFromHere)say(F.n+" repositions toward "+combatTarget.name+" but has no clear attack.");
           }
         }
         const aiState={key:F.key,name:F.n,hp:Number(target.hp)||0,maxHp:Number(target.max)||Number(F.max)||Number(target.hp)||1,round:c.round};
@@ -621,7 +625,7 @@
           const dodging=!!c.dodgeDisadvantage;
           const enemyConditions=c.conditions[actorId]||c.conditions.enemy||{},targetConditions=c.conditions[combatTarget.id]||{};
           const prone=!!enemyConditions.prone,hiddenTarget=!!targetConditions.hidden;
-          const disadvantage=dodging||prone||hiddenTarget;
+          const rangedThreat=attackType==="ranged"&&HC.tactics&&typeof HC.tactics.distance==="function"&&c.order.some(a=>a.id!==actorId&&(a.id==="hero"||a.id.indexOf("companion:")===0)&&HC.tactics.unit(s,a.id)&&HC.tactics.distance(s,actorId,a.id)<=5);\n          const disadvantage=dodging||prone||hiddenTarget||rangedThreat;
           const first=roll20(), second=disadvantage?roll20():first, natural=Math.min(first,second);
           c.dodgeDisadvantage=false; F.dodging=false;
           const targetBaseAC=combatTarget.id==="hero"?(typeof env.ac==="function"?(Number(env.ac())||10):10):(Number(combatTarget.member&&combatTarget.member.ac)||12);
@@ -636,7 +640,7 @@
           const sides=Math.max(2,foe?Number(foe[5])||6:Number(F.damageSides)||6);
           const baseDamageBonus=foe?Number(foe[6])||0:Number(F.damageBonus)||0;
           const damageBonus=baseDamageBonus+(phaseTwo?2:0);
-          emit("combat:enemy_attack",{rolls:disadvantage?[first,second]:[first],disadvantage,natural,attackBonus,heroAC,hit,phase:phaseTwo?2:1,heavyBlow,damageDice,sides,damageBonus,targetId:combatTarget.id,targetName:combatTarget.name,cover:coverType,coverBonus});
+          emit("combat:enemy_attack",{rolls:disadvantage?[first,second]:[first],disadvantage,natural,attackBonus,heroAC,hit,phase:phaseTwo?2:1,heavyBlow,attackType,range:attackRange,distance:attackDistance,weapon:rangedProfile&&attackType==="ranged"?rangedProfile.label:null,damageDice,sides,damageBonus,targetId:combatTarget.id,targetName:combatTarget.name,cover:coverType,coverBonus});
           if (hit) {
             const dice=damageDice*(natural===20?2:1);
             let damage=(typeof env.roll==="function"?env.roll(dice,sides):dice)+damageBonus;
