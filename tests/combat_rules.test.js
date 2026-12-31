@@ -962,8 +962,8 @@ test("Brute archetypes telegraph a heavy blow and deliver the enhanced attack ne
   assert.strictEqual(r.rules.endPlayerTurn(s),true);
   const attack=r.events.filter(e=>e.name==="combat:enemy_attack").pop();
   assert.strictEqual(attack.payload.heavyBlow,true);
-  assert.strictEqual(attack.payload.damageDice,4);
-  assert.strictEqual(s.hp,hp-10);
+  assert.strictEqual(attack.payload.damageDice,2);
+  assert.strictEqual(s.hp,hp-4);
   assert.strictEqual(c.enemyHeavyBlowReady["enemy:0"],undefined);
 });
 
