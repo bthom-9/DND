@@ -83,7 +83,8 @@
       return p;
     }
     function companionActors(s,opts) {
-      const party=Array.isArray(s.party)&&s.party.length?s.party:(s.pal?[{name:s.pal}]:[]);
+      if(!Array.isArray(s.party)||!s.party.length)s.party=s.pal?[{name:s.pal,ok:1}]:[];
+      const party=s.party;
       return party.map((p,i)=>({p,i})).filter(v=>{const p=ensureCompanionVitals(s,v.p);return p&&p.name&&p.status!=="departed"&&p.active!==false&&p.combatStatus!=="unconscious"&&Number(p.hp)>0;})
         .map(({p,i})=>({id:"companion:"+i,name:p.name,companionName:p.name,companionIndex:i,
           initiative:roll20(opts.roll)+(Number.isFinite(p.dexterity)?mod(p.dexterity):1),
