@@ -385,8 +385,8 @@ function makeAreaSpellRuntime(rolls=[15,5],enemyHp=50) {
       {id:"enemy:0",key:"wolf",n:"Wolf",hp:enemyHp,max:enemyHp,ac:13,saveMods:{1:0}},
       {id:"enemy:1",key:"goblin",n:"Goblin",hp:enemyHp,max:enemyHp,ac:15,saveMods:{1:0}}
     ]}};
-  const data={SP:{"Fireball":[3,"save",8,6],"Shatter":[2,"save",3,8],"Lightning Bolt":[3,"save",8,6],"Inflict Wounds":[1,"hit",3,10]},
-    LIST:{Sorcerer:"Fireball,Shatter,Lightning Bolt,Inflict Wounds"},C:{Sorcerer:[6,5,4,10,9,[2,5],[],5]},
+  const data={SP:{"Fireball":[3,"save",8,6],"Shatter":[2,"save",3,8],"Lightning Bolt":[3,"save",8,6],"Moonbeam":[2,"save",2,10],"Inflict Wounds":[1,"hit",3,10]},
+    LIST:{Sorcerer:"Fireball,Shatter,Lightning Bolt,Moonbeam,Inflict Wounds"},C:{Sorcerer:[6,5,4,10,9,[2,5],[],5]},
     FOES:{wolf:["Wolf",enemyHp,13,4,1,6,0,50],goblin:["Goblin",enemyHp,15,2,1,6,0,50]}};
   const queue=rolls.slice(),events=[];let damageRolls=0,xp=0,after=0;
   const env={document:{},S:state,HC_COMBAT_DATA:data,d:()=>queue.shift()??10,roll:n=>{damageRolls++;return n*3;},
@@ -410,12 +410,12 @@ function makeConcentrationRuntime(rolls=[15,5],classSaves=[2]) {
 }
 
 test("Area spells make independent saves for every living enemy and share one damage roll",()=>{
-  const {state,env,events,damageRolls}=makeAreaSpellRuntime([15,5],50);
+  const runtime=makeAreaSpellRuntime([15,5],50),{state,env,events}=runtime;
   assert.strictEqual(env.turn("Fireball"),true);
   const foes=state.fight.enemies;
   assert.strictEqual(foes[0].hp,38,"successful save should halve the shared damage roll");
   assert.strictEqual(foes[1].hp,26,"failed save should take full damage");
-  assert.strictEqual(damageRolls,1,"spell damage should be rolled once and reused across targets");
+  assert.strictEqual(runtime.damageRolls,1,"spell damage should be rolled once and reused across targets");
   const resolved=events.filter(e=>e.name==="combat:spell_target_resolved");
   assert.deepStrictEqual(resolved.map(e=>e.payload.target),["enemy:0","enemy:1"]);
   assert.deepStrictEqual(resolved.map(e=>e.payload.success),[true,false]);
@@ -423,18 +423,17 @@ test("Area spells make independent saves for every living enemy and share one da
 });
 
 test("An area spell can defeat multiple enemies and finish the encounter exactly once",()=>{
-  const {state,env,xp,after}=makeAreaSpellRuntime([1,1],10);
+  const runtime=makeAreaSpellRuntime([1,1],10),{state,env}=runtime;
   assert.strictEqual(env.turn("Shatter"),true);
   assert.strictEqual(state.fight,null);
-  assert.strictEqual(xp,2,"each defeated enemy should award XP once");
-  assert.strictEqual(after,1,"encounter victory should resolve once after the final enemy falls");
+  assert.strictEqual(runtime.xp,2,"each defeated enemy should award XP once");
+  assert.strictEqual(runtime.after,1,"encounter victory should resolve once after the final enemy falls");
 });
 
 test("Non-area saving-throw spells remain single-target",()=>{
   const {state,env}=makeAreaSpellRuntime([5,5],50);
-  state.fight.enemies[1].hp=50;
-  env.turn("Shatter");
-  assert.strictEqual(state.fight.enemies[0].hp,41);
+  env.turn("Moonbeam");
+  assert.strictEqual(state.fight.enemies[0].hp,44);
   assert.strictEqual(state.fight.enemies[1].hp,50);
 });
 
