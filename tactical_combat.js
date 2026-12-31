@@ -65,6 +65,23 @@
    if(intersections===1)return "half";
    return "none";
   }
+  function approach(s,actorId,targetId,reach){
+   const m=mapFor(s),c=s&&s.fight&&s.fight.combat,actor=actorId||c&&c.currentActor,target=targetId||"hero",from=m&&m.units[actor],to=m&&m.units[target],r=c&&c.actorResources&&c.actorResources[actor],maxReach=Math.max(CELL_FEET,Number(reach)||CELL_FEET);
+   if(!m||!c||!from||!to||!r||c.currentActor!==actor)return {ok:false,reason:"The combatant cannot move now."};
+   if(distance(s,actor,target)<=maxReach)return {ok:true,moved:false,alreadyInReach:true,remaining:r.movement};
+   const candidates=[];
+   for(let y=0;y<HEIGHT;y++)for(let x=0;x<WIDTH;x++){
+    if(Math.max(Math.abs(x-to.x),Math.abs(y-to.y))*CELL_FEET>maxReach||blocked(m,x,y)||occupied(m,x,y,actor))continue;
+    const route=path(m,from,{x,y},actor);if(!route)continue;
+    const feet=route.length*CELL_FEET;if(feet>Number(r.movement||0))continue;
+    const cover=coverTo(s,target,{x,y}),coverScore=cover==="three-quarters"?2:cover==="half"?1:0;
+    candidates.push({x,y,feet,route,coverScore});
+   }
+   candidates.sort((a,b)=>a.feet-b.feet||b.coverScore-a.coverScore||a.y-b.y||a.x-b.x);
+   if(!candidates.length)return {ok:false,reason:"No reachable square is available within movement.",blocked:true};
+   const best=candidates[0],result=moveTo(s,best.x,best.y,actor);
+   return Object.assign({moved:!!result.ok,goal:{x:best.x,y:best.y},cover:coverTo(s,target,{x:best.x,y:best.y})},result);
+  }
   function renderHtml(s){
    const m=mapFor(s),c=s&&s.fight&&s.fight.combat;if(!m||!c)return "";const at={};Object.values(m.units).forEach(u=>{at[key(u.x,u.y)]=u});let cells="";
    for(let y=0;y<m.height;y++)for(let x=0;x<m.width;x++){
@@ -76,7 +93,7 @@
    const heroResources=c.actorResources&&c.actorResources.hero||{},dashControl=c.currentActor==="hero"?'<div style="display:flex;gap:8px;align-items:center;margin:8px 0"><button type="button" data-hc-dash="1" '+(heroResources.action?'':'disabled')+' onclick="if(window.HC&&HC.combatRules){HC.combatRules.dash(S)}">Dash (+'+(Number(s.speed)||30)+' ft movement)</button><span class="dim">Action: '+(heroResources.action?'available':'used')+'</span></div>':"";
    return '<section data-hc-tactical-map="1" style="margin:12px 0;padding:10px;border:1px solid var(--line,#665);border-radius:12px;background:var(--card,#20201d)"><h3 style="margin:0 0 6px">Tactical map</h3>'+reactionPrompt+dashControl+'<p class="dim" style="margin:0 0 8px">Grid: 5 ft per square · Hero: '+(hero.x+1)+','+(hero.y+1)+' · Tap an empty square to move</p><div role="group" aria-label="Combat map" style="display:grid;grid-template-columns:repeat('+m.width+',minmax(0,1fr));gap:2px;touch-action:manipulation">'+cells+'</div><p class="dim" style="font-size:.82em;margin:7px 0 0">H Hero · A Ally · E Enemy · ■ Wall · ▧ Cover · Movement remaining: '+(heroResources.movement||0)+' ft</p></section>';
   }
-  const api={__gridTactics:true,width:WIDTH,height:HEIGHT,cellFeet:CELL_FEET,initialize,moveTo,unit,distance,lineOfSight,coverTo,renderHtml,canTarget:(s,a,b,r)=>distance(s,a,b)<=Number(r)&&lineOfSight(s,a,b)};
+  const api={__gridTactics:true,width:WIDTH,height:HEIGHT,cellFeet:CELL_FEET,initialize,moveTo,approach,unit,distance,lineOfSight,coverTo,renderHtml,canTarget:(s,a,b,r)=>distance(s,a,b)<=Number(r)&&lineOfSight(s,a,b)};
   HC.tactics=api;return api;
  }
  return {attach,WIDTH,HEIGHT,CELL_FEET};
