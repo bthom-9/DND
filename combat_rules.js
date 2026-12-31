@@ -45,8 +45,12 @@
       const conditions=conditionsFor(s,actorId);
       return (Array.isArray(names)?names:[names]).some(name=>!!conditions[name]);
     }
-    function isIncapacitated(s,actorId) { return hasCondition(s,actorId,Array.from(INCAPACITATING_CONDITIONS)); }
-    function isMovementBlocked(s,actorId) { return hasCondition(s,actorId,Array.from(MOVEMENT_BLOCKING_CONDITIONS)); }
+    function isIncapacitated(s,actorId) {
+      if(actorId==="hero"&&Number(s&&s.hp)<=0)return true;
+      if(String(actorId).startsWith("companion:")){const p=s&&s.party&&s.party[Number(String(actorId).split(":")[1])];if(!p||Number(p.hp)<=0)return true;}
+      return hasCondition(s,actorId,Array.from(INCAPACITATING_CONDITIONS));
+    }
+    function isMovementBlocked(s,actorId) { return isIncapacitated(s,actorId)||hasCondition(s,actorId,Array.from(MOVEMENT_BLOCKING_CONDITIONS)); }
     function conditionAttackMode(s,attackerId,targetId,opts) {
       opts=opts||{};
       const attacker=conditionsFor(s,attackerId),target=conditionsFor(s,targetId),distance=Number(opts.distance)||0,ranged=!!opts.ranged;
@@ -411,6 +415,7 @@
       c.conditions[key]=c.conditions[key]||{};
       c.conditions[key][name]={rounds:Math.max(1,Math.floor(Number(rounds)||1)),data:data||null};
       if(String(key).startsWith("enemy:"))c.conditions.enemy=c.conditions[key];
+      if(String(key).startsWith("companion:")&&name==="unconscious"){const p=s.party[Number(String(key).split(":")[1])];if(p)p.combatStatus="unconscious";}
       if(key==="hero"&&INCAPACITATING_CONDITIONS.has(name))endConcentration(s,"incapacitated");
       emit("combat:condition_applied",{target:key,condition:name,rounds:c.conditions[key][name].rounds});
       return true;
@@ -420,7 +425,8 @@
       const key=target==="enemy"?(c&&c.targetEnemyId)||"enemy":target;
       if(!c||!c.conditions[key]||!c.conditions[key][name])return false;
       delete c.conditions[key][name];
-      emit("combat:condition_removed",{target:target,condition:name});
+      if(name==="unconscious"&&String(key).startsWith("companion:")){const p=s.party&&s.party[Number(String(key).split(":")[1])];if(p&&Number(p.hp)>0)p.combatStatus="active";}
+      emit("combat:condition_removed",{target:key,condition:name});
       return true;
     }
     function tickConditions(s,target) {
@@ -431,6 +437,7 @@
         if(c.conditions[key][name].rounds<=0){delete c.conditions[key][name];expired.push(name);}
       });
       if(String(key).startsWith("enemy:"))c.conditions.enemy=c.conditions[key];
+      if(expired.includes("unconscious")&&String(key).startsWith("companion:")){const p=s.party&&s.party[Number(String(key).split(":")[1])];if(p&&Number(p.hp)>0)p.combatStatus="active";}
       expired.forEach(name=>emit("combat:condition_expired",{target:key,condition:name}));
       return expired;
     }
