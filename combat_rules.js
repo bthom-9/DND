@@ -144,7 +144,9 @@
           if (s.fight) {
             c.currentActor="hero";
             resetResources(c);
-            if (Number(s.hp)<=0) { rules.rollDeathSave(s); c.deathSaveRolled=true; }
+            // If the opening enemy turn drops the hero, the first death save belongs
+            // to the hero's next turn, not immediately after the enemy attack.
+            c.deathSaveRolled=false;
           }
         } else {
           c.currentActor="hero";
@@ -398,8 +400,13 @@
         executingEnemy=true; try { env.enemy(); } finally { executingEnemy=false; }
       });
       if (s.fight && s.hp<=0) {
-        const next=active(s); if (next) { next.deathSaveRolled=false; rules.rollDeathSave(s); next.deathSaveRolled=true; }
-      } else if (s.fight && s.deathSaves && s.hp>0) s.deathSaves=null;
+        // Do not roll here: an enemy may just have knocked the hero unconscious.
+        // The next save is resolved once, when the player ends their next turn.
+        const next=active(s); if (next) next.deathSaveRolled=false;
+      } else if (s.fight && s.deathSaves && s.hp>0) {
+        s.deathSaves=null;
+        const next=active(s); if (next) next.deathSaveRolled=false;
+      }
       if (typeof env.save==="function") env.save();
       if (typeof env.draw==="function") env.draw();
       return ok;

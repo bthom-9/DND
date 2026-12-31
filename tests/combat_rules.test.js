@@ -115,4 +115,39 @@ test("Attack and saving-throw helpers enforce natural 1 and natural 20 rules", (
   assert.strictEqual(success.success, true);
 });
 
+
+function makeRuntime(rolls, heroHp, enemyAttack) {
+  const state = {
+    name: "Test Hero", at: "Emberford", cls: "Fighter",
+    st: [10,14,10,10,10,10], hp: heroHp, max: 20,
+    fight: { key: "test-foe", n: "Test Foe", hp: 50, atk: enemyAttack, damageDice: 1, damageSides: 6 }
+  };
+  const env = {
+    document: {}, S: state, d: () => rolls.shift() ?? 10,
+    ac: () => 10, roll: () => 20, say: () => {}, save: () => {}, draw: () => {},
+    enemy: () => {}
+  };
+  const localHC = { bus: { emit: () => {} } };
+  const localRules = attachCombatRules(localHC, env);
+  localRules.beginEncounter(state, { enemyKey: "test-foe", roll: () => 20 });
+  return { state, env, rules: localRules };
+}
+
+test("A downed hero receives only one death save during a player turn", () => {
+  const { state, rules } = makeRuntime([10,10], 0, -100);
+  state.deathSaves = { successes: 0, failures: 0, stable: false };
+  assert.strictEqual(rules.endPlayerTurn(state), true);
+  assert.deepStrictEqual(state.deathSaves, { successes: 1, failures: 0, stable: false });
+  assert.strictEqual(state.fight.combat.deathSaveRolled, false);
+});
+
+test("An enemy knocking the hero unconscious does not trigger an immediate death save", () => {
+  const { state, rules } = makeRuntime([10,10], 20, 10);
+  assert.strictEqual(rules.endPlayerTurn(state), true);
+  assert.strictEqual(state.hp, 0);
+  assert.strictEqual(state.deathSaves.successes, 0);
+  assert.strictEqual(state.deathSaves.failures, 0);
+  assert.strictEqual(state.fight.combat.deathSaveRolled, false);
+});
+
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");
