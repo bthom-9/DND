@@ -352,13 +352,14 @@
 
     const legacyFight=env.fight;
     env.fight=function(key,win,boss) {
-      const s=env.S, foe=data.FOES && data.FOES[key];
-      if (!s || !foe || s.fight) return typeof legacyFight==="function" ? legacyFight(key,win,boss) : null;
-      s.fight={key:key,n:foe[0],hp:foe[1],win:win,round:1};
-      s.rage=0; s.buff=0;
-      if (env.draft) env.draft.scene=null;
-      say(foe[0]+" approaches. Roll initiative.");
-      return rules.beginEncounter(s,{enemyKey:key});
+      const s=env.S,keys=Array.isArray(key)?key:[key];
+      if(!s||s.fight||!keys.length)return typeof legacyFight==="function"?legacyFight(key,win,boss):null;
+      const enemies=keys.map((k,i)=>{const f=data.FOES&&data.FOES[k];return f?{id:"enemy:"+i,key:k,n:f[0],hp:f[1],max:f[1],ac:f[2],atk:f[3],damageDice:f[4],damageSides:f[5],damageBonus:f[6],win,defeated:false}:null;}).filter(Boolean);
+      if(!enemies.length)return typeof legacyFight==="function"?legacyFight(key,win,boss):null;
+      const first=enemies[0];s.fight={key:first.key,n:first.n,hp:first.hp,max:first.max,ac:first.ac,atk:first.atk,win,enemies,targetEnemyId:first.id,round:1};
+      s.rage=0;s.buff=0;if(env.draft)env.draft.scene=null;
+      say(enemies.map(e=>e.n).join(", ")+" approach. Roll initiative.");
+      return rules.beginEncounter(s,{enemyKey:first.key});
     };
 
     rules.rollDeathSave=function(s) {
