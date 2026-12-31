@@ -109,11 +109,11 @@ def verify_viewport(browser, width, height):
         const old = window.d;
         window.d = () => 1;
         S.fight = null; S.cls = 'Fighter'; S.lv = 5; S.st = [16, 16, 14, 10, 10, 10];
-        S.hp = 5; S.max = 20; S.pal = 'Brannoc'; S.used = [0, 0, 0, 0, 0];
+        S.hp = 5; S.max = 20; S.pal = 'Brannoc'; S.party = [{name:'Brannoc'}]; S.used = [0, 0, 0, 0, 0];
         fight('wolf', ''); S.fight.hp = 100; turn('atk');
         const action = HC.combatRules.current(S).resources.action; HC.combatRules.endPlayerTurn(S);
         const result = { hp: S.hp, companion: S.pal, action };
-        S.fight = null; S.pal = ''; S.hp = S.max; window.d = old; draw();
+        S.fight = null; S.pal = ''; S.party = []; S.hp = S.max; window.d = old; draw();
         return result;
       })()
     """)
