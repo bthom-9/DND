@@ -38,7 +38,8 @@
       c.turnNumber=(c.turnNumber||0)+1;return r;
     }
     function companionActors(s,opts) {
-      return (Array.isArray(s.party)?s.party:[]).filter(p=>p&&p.name&&p.status!=="departed"&&p.active!==false)
+      const party=Array.isArray(s.party)&&s.party.length?s.party:(s.pal?[{name:s.pal}]:[]);
+      return party.filter(p=>p&&p.name&&p.status!=="departed"&&p.active!==false)
         .map((p,i)=>({id:"companion:"+i,name:p.name,companionName:p.name,companionIndex:i,
           initiative:roll20(opts.roll)+(Number.isFinite(p.dexterity)?mod(p.dexterity):1),
           dexterity:Number.isFinite(p.dexterity)?mod(p.dexterity):1}));
