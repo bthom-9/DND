@@ -276,8 +276,10 @@
         opts=opts||{};
         if (opts.enemyStats && data.FOES && opts.enemyKey) data.FOES[opts.enemyKey]=opts.enemyStats;
         const c=start(s,opts);
-        if (!c) return null;
+        if(!c)return null;
+        const initialTarget=c.targetEnemyId;
         if(c.currentActor!=="hero")runNonHeroActors(s,()=>{executingEnemy=true;try{if(typeof env.enemy==="function")env.enemy();}finally{executingEnemy=false;}});
+        if(s.fight&&initialTarget)selectEnemy(s,initialTarget);
         if(s.fight&&c.currentActor==="hero"){c.deathSaveRolled=false;s.fight.round=c.round;emit("combat:turn_started",{actor:"hero",round:c.round,resources:Object.assign({},c.resources)});}
         if (typeof env.save==="function") env.save();
         if (typeof env.draw==="function") env.draw();
