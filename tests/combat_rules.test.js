@@ -32,6 +32,74 @@ test("Initiative includes each active companion in the shared order",()=>{
   const rolls=[10,15,12,8],c=rules.start(s,{enemyKey:"wolf",roll:()=>rolls.shift()});
   assert.deepStrictEqual(c.order.map(a=>a.id),["companion:0","companion:1","hero","enemy"]);
 });
+test("Each enemy receives a distinct initiative slot and turn resource set",()=>{
+  const s=makeState("Emberford",false);
+  s.fight.enemies=[
+    {id:"enemy:0",key:"wolf",n:"Wolf",hp:12,max:12,ac:13},
+    {id:"enemy:1",key:"goblin",n:"Goblin",hp:7,max:7,ac:15},
+    {id:"enemy:2",key:"bandit",n:"Bandit",hp:11,max:11,ac:12}
+  ];
+  const rolls=[20,5,15,10];const c=rules.start(s,{roll:()=>rolls.shift()});
+  assert.deepStrictEqual(c.order.map(a=>a.id),["hero","enemy:1","enemy:2","enemy:0"]);
+  c.order.filter(a=>a.id.startsWith("enemy:")).forEach(a=>assert.ok(c.actorResources[a.id]));
+});
+
+test("Selecting a target routes damage to that enemy only",()=>{
+  const s=makeState("Emberford",false);
+  s.fight.enemies=[
+    {id:"enemy:0",key:"wolf",n:"Wolf",hp:12,max:12,ac:13},
+    {id:"enemy:1",key:"goblin",n:"Goblin",hp:7,max:7,ac:15}
+  ];
+  const c=rules.start(s,{roll:()=>20});
+  assert.strictEqual(rules.selectTarget(s,"enemy:1").n,"Goblin");
+  const result=rules.attack(s,"enemy:1",{roll:()=>20,attackBonus:5,damage:4});
+  assert.strictEqual(result.hit,true);
+  const list=rules.enemies(s);
+  assert.strictEqual(list.find(e=>e.id==="enemy:1").hp,3);
+  assert.strictEqual(list.find(e=>e.id==="enemy:0").hp,12);
+  assert.strictEqual(c.targetEnemyId,"enemy:1");
+});
+
+test("Defeating one enemy removes only its turn and selects a surviving target",()=>{
+  const s=makeState("Emberford",false);
+  s.fight.enemies=[
+    {id:"enemy:0",key:"wolf",n:"Wolf",hp:12,max:12,ac:13},
+    {id:"enemy:1",key:"goblin",n:"Goblin",hp:7,max:7,ac:15}
+  ];
+  const c=rules.start(s,{roll:()=>20});
+  rules.attack(s,"enemy:1",{roll:()=>20,attackBonus:10,damage:20});
+  assert.strictEqual(rules.enemies(s).find(e=>e.id==="enemy:1").defeated,true);
+  assert.strictEqual(c.order.some(a=>a.id==="enemy:1"),false);
+  assert.strictEqual(c.order.some(a=>a.id==="enemy:0"),true);
+  assert.strictEqual(c.targetEnemyId,"enemy:0");
+  assert.ok(s.fight);
+});
+
+test("Combat ends only after every enemy is defeated",()=>{
+  const s=makeState("Emberford",false);let victories=0;
+  s.fight.enemies=[
+    {id:"enemy:0",key:"wolf",n:"Wolf",hp:4,max:4,ac:13},
+    {id:"enemy:1",key:"goblin",n:"Goblin",hp:4,max:4,ac:15}
+  ];
+  s.fight.win="c:next";const c=rules.start(s,{roll:()=>20});
+  rules.attack(s,"enemy:0",{roll:()=>20,attackBonus:10,damage:10});
+  assert.ok(s.fight);assert.strictEqual(c.order.filter(a=>a.id.startsWith("enemy:")).length,1);
+  rules.attack(s,"enemy:1",{roll:()=>20,attackBonus:10,damage:10});
+  assert.strictEqual(s.fight,null);
+});
+
+test("Every surviving enemy gets one turn in initiative order",()=>{
+  const s=makeState("Emberford",false);
+  s.fight.enemies=[
+    {id:"enemy:0",key:"wolf",n:"Wolf",hp:12,max:12,ac:13},
+    {id:"enemy:1",key:"goblin",n:"Goblin",hp:7,max:7,ac:15}
+  ];
+  const c=rules.start(s,{roll:()=>20});const turns=[];
+  assert.strictEqual(rules.endTurn(s,()=>turns.push(c.currentActor)),true);
+  assert.deepStrictEqual(turns,["enemy:0","enemy:1"]);
+  assert.strictEqual(c.currentActor,"hero");
+});
+
 test("Initiative is rolled for both sides and uses Dexterity modifiers", () => {
   const s = makeState("Emberford", false);
   const rolls = [10,12];
