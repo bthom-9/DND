@@ -53,7 +53,7 @@
       const F=s&&s.fight,list=enemyList(s),e=id?list.find(x=>x.id===id&&!x.defeated&&Number(x.hp)>0):list.find(x=>!x.defeated&&Number(x.hp)>0);
       if(!F||!e)return null;
       F.targetEnemyId=e.id;F.key=e.key;F.n=e.n;F.hp=e.hp;F.max=e.max;F.ac=e.ac;F.atk=e.atk;F.damageDice=e.damageDice;F.damageSides=e.damageSides;F.damageBonus=e.damageBonus;
-      const c=active(s);if(c){c.conditions=c.conditions||{};c.conditions[e.id]=c.conditions[e.id]||{};c.conditions.enemy=c.conditions[e.id];}
+      const c=active(s);if(c){c.targetEnemyId=e.id;c.conditions=c.conditions||{};c.conditions[e.id]=c.conditions[e.id]||{};c.conditions.enemy=c.conditions[e.id];}
       return e;
     }
     function syncTarget(s) {
