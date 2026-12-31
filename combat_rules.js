@@ -211,9 +211,9 @@
       const actual=Math.min(maxHp-before,healing);
       s.potions=potionCount-1;
       if(target==="hero"){
-        s.hp=Math.min(maxHp,before+healing);if(s.hp>0)s.deathSaves=null;
+        s.hp=Math.min(maxHp,before+healing);if(s.hp>0){s.deathSaves=null;removeCondition(s,"hero","unconscious");}
       }else{
-        member.hp=Math.min(maxHp,before+healing);member.combatStatus="active";
+        member.hp=Math.min(maxHp,before+healing);member.combatStatus="active";removeCondition(s,target,"unconscious");
         const unit=c.tacticalMap&&c.tacticalMap.units&&c.tacticalMap.units[target];if(unit)unit.kind="companion";
       }
       emit("combat:healing_potion_used",{actor:"hero",target,amount:actual,rolled:healing,hp:target==="hero"?s.hp:member.hp,maxHp});
@@ -926,14 +926,14 @@
         const amount=Math.max(0,rollDamage(dice,sides)+castingMod),healingTarget=c.healingTargetId||"hero";
         if(healingTarget==="hero"){
           const before=Number(s.hp)||0;s.hp=Math.min(Number(s.max)||amount,before+amount);
-          if(s.hp>0)s.deathSaves=null;
+          if(s.hp>0){s.deathSaves=null;removeCondition(s,"hero","unconscious");}
           emit("combat:healing_spell_target_resolved",{spell:name,target:"hero",amount:Math.max(0,s.hp-before),hp:s.hp,maxHp:s.max});
           say(name+" restores "+Math.max(0,s.hp-before)+" HP to you.");
         }else{
           const idx=Number(String(healingTarget).split(":")[1]),member=s.party&&s.party[idx];
           if(!member)return false;
           ensureCompanionVitals(s,member);
-          const before=Number(member.hp)||0;member.hp=Math.min(Number(member.maxHp)||amount,before+amount);member.combatStatus="active";
+          const before=Number(member.hp)||0;member.hp=Math.min(Number(member.maxHp)||amount,before+amount);member.combatStatus="active";removeCondition(s,healingTarget,"unconscious");
           const unit=c.tacticalMap&&c.tacticalMap.units&&c.tacticalMap.units[healingTarget];if(unit)unit.kind="companion";
           emit("combat:healing_spell_target_resolved",{spell:name,target:healingTarget,amount:Math.max(0,member.hp-before),hp:member.hp,maxHp:member.maxHp});
           say(name+" restores "+Math.max(0,member.hp-before)+" HP to "+member.name+".");
