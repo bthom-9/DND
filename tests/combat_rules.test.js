@@ -947,4 +947,41 @@ test("Enemy cannot make a melee attack through a complete wall barrier",()=>{
   assert.strictEqual(r.HC.tactics.lineOfSight(s,"enemy:0","hero"),false);
   assert.strictEqual(r.events.some(e=>e.name==="combat:enemy_attack"),false);
 });
+
+test("Brute archetypes telegraph a heavy blow and deliver the enhanced attack next turn",()=>{
+  const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
+  c.order=c.order.filter(a=>a.id!=="enemy:1");delete c.actorResources["enemy:1"];delete m.units["enemy:1"];
+  m.units.hero.x=1;m.units.hero.y=4;m.units["enemy:0"].x=4;m.units["enemy:0"].y=4;
+  r.HC.combat={evaluateAI:enc=>enc.round===3?{action:"heavy_blow",text:"The foe winds up a crushing blow."}:{action:"attack"}};
+  c.round=3;
+  const hp=s.hp;
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  assert.strictEqual(s.hp,hp);
+  assert.ok(r.events.some(e=>e.name==="combat:enemy_intent"&&e.payload.action==="heavy_blow"));
+  c.round=4;r.env.roll=count=>count*2;
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  const attack=r.events.filter(e=>e.name==="combat:enemy_attack").pop();
+  assert.strictEqual(attack.payload.heavyBlow,true);
+  assert.strictEqual(attack.payload.damageDice,4);
+  assert.strictEqual(s.hp,hp-10);
+  assert.strictEqual(c.enemyHeavyBlowReady["enemy:0"],undefined);
+});
+
+test("Tactician archetypes enter phase two once and retain the phase combat bonus",()=>{
+  const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
+  c.order=c.order.filter(a=>a.id!=="enemy:1");delete c.actorResources["enemy:1"];delete m.units["enemy:1"];
+  m.units.hero.x=1;m.units.hero.y=4;m.units["enemy:0"].x=4;m.units["enemy:0"].y=4;
+  s.fight.enemies[0].hp=10;r.rules.selectTarget(s,"enemy:0");
+  r.HC.combat={evaluateAI:enc=>enc.hp<=enc.maxHp/2?{action:"phase_two",text:"The foe changes tactics."}:{action:"attack"}};
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  let attack=r.events.filter(e=>e.name==="combat:enemy_attack").pop();
+  assert.strictEqual(attack.payload.phase,2);
+  assert.strictEqual(attack.payload.attackBonus,6);
+  assert.strictEqual(r.events.filter(e=>e.name==="combat:enemy_phase_changed").length,1);
+  c.round=2;
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  attack=r.events.filter(e=>e.name==="combat:enemy_attack").pop();
+  assert.strictEqual(attack.payload.attackBonus,6);
+  assert.strictEqual(r.events.filter(e=>e.name==="combat:enemy_phase_changed").length,1);
+});
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");
