@@ -207,6 +207,7 @@
         const heroAC=typeof env.ac==="function"?(Number(env.ac())||10):10;
         const attackBonus=foe?Number(foe[3])||0:Number(F.atk)||0;
         const hit=natural===20 || (natural!==1 && natural+attackBonus>=heroAC);
+        emit("combat:enemy_attack",{rolls:dodging?[first,second]:[first],disadvantage:dodging,natural,attackBonus,heroAC,hit});
         if (hit) {
           const dice=Math.max(1,foe?Number(foe[4])||1:Number(F.damageDice)||1)*(natural===20?2:1);
           const sides=Math.max(2,foe?Number(foe[5])||6:Number(F.damageSides)||6);
