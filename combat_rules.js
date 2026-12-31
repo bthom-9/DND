@@ -584,11 +584,14 @@
         const e=selectEnemy(s,target==="enemy"?c.targetEnemyId:target);if(!e)return {ok:false,reason:"Target is defeated."};
         opts=opts||{};const range=Number.isFinite(Number(opts.range))?Number(opts.range):(opts.type==="ranged"?60:5);
         const actor=opts.actorId||"hero",spatial=targetCheck(s,e.id,range,actor);
+        if(isIncapacitated(s,actor))return {ok:false,reason:"The attacker is incapacitated."};
         if(!spatial.ok){emit("combat:attack_rejected",{actor,target:e.id,range,distance:spatial.distance,reason:spatial.reason});return {ok:false,reason:spatial.reason,range,distance:spatial.distance};}
-        const natural=roll20(opts.roll),total=natural+(Number(opts.attackBonus)||0),baseAC=Number(opts.ac)||Number(e.ac)||10,coverBonus=spatial.cover==="three-quarters"?5:spatial.cover==="half"?2:0,ac=baseAC+coverBonus;
-        const hit=natural===20||(natural!==1&&total>=ac),damage=hit?Math.max(0,Number(opts.damage)||0):0;
+        const mode=conditionAttackMode(s,actor,e.id,{ranged:opts.type==="ranged",distance:spatial.distance,advantage:!!opts.advantage,disadvantage:!!opts.disadvantage});
+        const first=roll20(opts.roll),second=mode.advantage||mode.disadvantage?roll20(opts.roll):first,natural=mode.advantage?Math.max(first,second):mode.disadvantage?Math.min(first,second):first;
+        const total=natural+(Number(opts.attackBonus)||0),baseAC=Number(opts.ac)||Number(e.ac)||10,coverBonus=spatial.cover==="three-quarters"?5:spatial.cover==="half"?2:0,ac=baseAC+coverBonus;
+        const critical=natural===20||mode.critical,hit=natural===20||(natural!==1&&total>=ac),damage=hit?Math.max(0,Number(opts.damage)||0)*(critical?2:1):0;
         if(hit){e.hp=Math.max(0,e.hp-damage);s.fight.hp=e.hp;finishDefeated(s);}
-        return {ok:true,target:e.id,natural,total,hit,critical:natural===20,damage,range,distance:spatial.distance,cover:spatial.cover,coverBonus,baseAC,ac};
+        return {ok:true,target:e.id,natural,total,hit,critical,advantage:mode.advantage,disadvantage:mode.disadvantage,damage,range,distance:spatial.distance,cover:spatial.cover,coverBonus,baseAC,ac};
       },
       savingThrow(s,index,dc,opts) {
         opts=opts||{}; const natural=roll20(opts.roll);
