@@ -298,6 +298,69 @@ function makeSpellActionRuntime() {
   return {state,env,rules:localRules};
 }
 
+function makeConcentrationRuntime(rolls=[15,5],classSaves=[2]) {
+  const state=makeState("Emberford",false);state.cls="Wizard";state.lv=5;state.used=[0,0,0,0,0];
+  const data={SP:{"Moonbeam":[2,"save",2,10],"Spirit Guardians":[3,"save",3,8],"Fire Bolt":[0,"hit",1,10]},
+    LIST:{Wizard:"Moonbeam,Spirit Guardians,Fire Bolt"},C:{Wizard:[0,0,0,0,0,classSaves,[],5]},
+    FOES:{wolf:["Wolf",11,13,4,1,6,0,50]}};
+  const queue=rolls.slice(),events=[],env={document:{},S:state,HC_COMBAT_DATA:data,d:()=>queue.shift()??10,
+    roll:()=>4,sm:()=>3,prof:()=>2,ac:()=>10,say:()=>{},save:()=>{},draw:()=>{},turn:action=>env.cast(action),enemy:()=>{}};
+  const local=attachCombatRules({bus:{emit:(name,payload)=>events.push({name,payload})},spells:{slotsFor:()=>[2,2,2]}},env);
+  local.beginEncounter(state,{enemyKey:"wolf",enemyDex:-20,roll:()=>20});
+  return {state,env,rules:local,events,queue};
+}
+
+test("Casting a concentration spell starts concentration and replaces the previous spell",()=>{
+  const {state,env,events}=makeConcentrationRuntime();
+  assert.strictEqual(env.turn("Moonbeam"),true);assert.strictEqual(state.fight.combat.concentration,"Moonbeam");
+  assert.strictEqual(rules.beginHeroTurn(state),true);
+  assert.strictEqual(env.turn("Spirit Guardians"),true);assert.strictEqual(state.fight.combat.concentration,"Spirit Guardians");
+  assert.ok(events.some(e=>e.name==="combat:concentration_ended"&&e.payload.spell==="Moonbeam"&&e.payload.reason==="replaced"));
+  assert.ok(events.some(e=>e.name==="combat:concentration_started"&&e.payload.spell==="Spirit Guardians"));
+});
+
+test("Concentration saves use Constitution and DC 10 or half damage, whichever is higher",()=>{
+  const {state,rules,events}=makeConcentrationRuntime([20,20]);
+  rules.startConcentration(state,"Moonbeam");
+  const small=rules.checkConcentration(state,8,{roll:()=>20});assert.strictEqual(small.dc,10);assert.strictEqual(small.success,true);
+  const large=rules.checkConcentration(state,26,{roll:()=>20});assert.strictEqual(large.dc,13);assert.strictEqual(large.success,true);
+  assert.strictEqual(events.filter(e=>e.name==="combat:concentration_save").length,2);
+});
+
+test("A failed concentration save ends the spell and reports the failed check",()=>{
+  const {state,rules,events}=makeConcentrationRuntime([5]);
+  rules.startConcentration(state,"Moonbeam");
+  const result=rules.checkConcentration(state,24,{roll:()=>1});
+  assert.strictEqual(result.dc,12);assert.strictEqual(result.success,false);assert.strictEqual(state.fight.combat.concentration,null);
+  assert.ok(events.some(e=>e.name==="combat:concentration_ended"&&e.payload.reason==="failed_save"));
+});
+
+test("Taking damage automatically triggers exactly one concentration save",()=>{
+  const {state,rules,events}=makeConcentrationRuntime([15]);
+  rules.startConcentration(state,"Moonbeam");
+  assert.strictEqual(rules.takeDamage(state,14,"test"),14);
+  assert.strictEqual(state.hp,6);
+  assert.strictEqual(events.filter(e=>e.name==="combat:concentration_save").length,1);
+});
+
+test("Incapacitation and unconsciousness end concentration without a save",()=>{
+  const {state,rules,events}=makeConcentrationRuntime();
+  rules.startConcentration(state,"Moonbeam");
+  rules.applyCondition(state,"hero","stunned",1);
+  assert.strictEqual(state.fight.combat.concentration,null);
+  rules.startConcentration(state,"Moonbeam");state.hp=0;
+  const result=rules.checkConcentration(state,1);
+  assert.strictEqual(result.checked,false);assert.strictEqual(state.fight.combat.concentration,null);
+  assert.strictEqual(events.filter(e=>e.name==="combat:concentration_save").length,0);
+});
+
+test("A failed concentration save does not consume another actor's action or spell slot",()=>{
+  const {state,rules}=makeConcentrationRuntime([1]);
+  rules.startConcentration(state,"Moonbeam");
+  const before=state.used.slice();rules.checkConcentration(state,30);
+  assert.deepStrictEqual(state.used,before);
+});
+
 test("Bonus-action leveled spell blocks another leveled spell but permits an action cantrip", () => {
   const {state,env}=makeSpellActionRuntime();
   assert.strictEqual(env.turn("Healing Word"),true);

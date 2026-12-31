@@ -146,6 +146,7 @@
       const c=active(s);
       if (!c || !["hero","enemy"].includes(target) || !name) return false;
       c.conditions[target][name]={rounds:Math.max(1,Math.floor(Number(rounds)||1)),data:data||null};
+      if(target==="hero"&&["incapacitated","paralyzed","petrified","stunned","unconscious"].includes(name))endConcentration(s,"incapacitated");
       emit("combat:condition_applied",{target:target,condition:name,rounds:c.conditions[target][name].rounds});
       return true;
     }
@@ -164,6 +165,43 @@
         if (c.conditions[target][name].rounds<=0) { delete c.conditions[target][name]; expired.push(name); }
       });
       return expired;
+    }
+    function endConcentration(s,reason) {
+      const c=active(s);if(!c||!c.concentration)return false;
+      const spell=c.concentration;c.concentration=null;
+      emit("combat:concentration_ended",{spell,reason:reason||"ended"});
+      say(spell+" concentration ends"+(reason==="replaced"?" as you begin concentrating on another spell.":"."));
+      return true;
+    }
+    function startConcentration(s,spell) {
+      const c=active(s);if(!c||!CONCENTRATION_SPELLS.has(spell))return false;
+      if(c.concentration===spell)return true;
+      if(c.concentration)endConcentration(s,"replaced");
+      c.concentration=spell;emit("combat:concentration_started",{spell});
+      say("You begin concentrating on "+spell+".");return true;
+    }
+    function checkConcentration(s,damage,opts) {
+      opts=opts||{};const c=active(s),amount=Math.max(0,Number(damage)||0);
+      if(!c||!c.concentration||amount<=0)return {checked:false,success:null,dc:null};
+      const incapacitated=c.conditions.hero&&["incapacitated","paralyzed","petrified","stunned","unconscious"].some(n=>!!c.conditions.hero[n]);
+      if(Number(s.hp)<=0||incapacitated) {
+        const spell=c.concentration;endConcentration(s,Number(s.hp)<=0?"unconscious":"incapacitated");
+        return {checked:false,success:false,dc:null,spell,reason:"incapacitated"};
+      }
+      const dc=Math.max(10,Math.floor(amount/2)),saves=data.C&&data.C[s.cls]&&data.C[s.cls][5];
+      const proficient=Array.isArray(saves)&&saves.includes(2);
+      const proficiency=proficient&&typeof env.prof==="function"?(Number(env.prof())||0):0;
+      const natural=roll20(opts.roll),total=natural+mod(s.st&&s.st[2])+proficiency,success=total>=dc;
+      emit("combat:concentration_save",{spell:c.concentration,damage:amount,dc,natural,total,proficiency,success});
+      if(!success)endConcentration(s,"failed_save");
+      else say("Concentration holds: "+total+" vs DC "+dc+".");
+      return {checked:true,success,dc,natural,total,proficiency};
+    }
+    function takeDamage(s,amount,source) {
+      const damage=Math.max(0,Number(amount)||0);if(!s||damage<=0)return 0;
+      s.hp=Number(s.hp||0)-damage;checkConcentration(s,damage);
+      emit("combat:damage_taken",{amount:damage,source:source||"unknown",hp:s.hp});
+      return damage;
     }
     function endTurn(s,enemyTurn) {
       const c=active(s);if(!c||c.currentActor!=="hero")return false;advanceActor(c);return runNonHeroActors(s,enemyTurn);
@@ -203,7 +241,8 @@
     }
     const rules = {
       __sharedRules:true, BONUS_ACTIONS, SAVE_ABILITIES, CONCENTRATION_SPELLS, abilityMod:mod,
-      start, current:active, canUse, consume, useReaction, move, interact, applyCondition, removeCondition, tickConditions, endTurn,
+      start,current:active,canUse,consume,useReaction,move,interact,applyCondition,removeCondition,tickConditions,endTurn,
+      startConcentration,endConcentration,checkConcentration,takeDamage,
       beginEncounter(s, opts) {
         opts=opts||{};
         if (opts.enemyStats && data.FOES && opts.enemyKey) data.FOES[opts.enemyKey]=opts.enemyStats;
@@ -296,7 +335,7 @@
           const bonus=foe?Number(foe[6])||0:Number(F.damageBonus)||0;
           let damage=(typeof env.roll==="function"?env.roll(dice,sides):dice)+bonus;
           if (s.rage) damage=Math.floor(damage/2);
-          s.hp-=damage;
+          takeDamage(s,damage,"enemy:"+F.key);
           say(F.n+" hits you for "+damage+".");
         } else say(F.n+" misses.");
         if (Number(s.hp)<=0 && typeof env.dying==="function") env.dying();
@@ -308,12 +347,7 @@
       }
       if (s.fight && queued && enemyAttacked) { c.reactionQueued=null; say(queued==="shield"?"Shield reaction resolves.":"Your readied reaction is spent."); }
       if (s.fight) tickConditions(s,"enemy");
-      if (s.fight && c.concentration && Number(s.hp)<before) {
-        const damage=before-Number(s.hp), dc=Math.max(10,Math.floor(damage/2));
-        const saves=data.C && data.C[s.cls] && data.C[s.cls][5];
-        const proficiency=saves && saves.includes(2) && typeof env.prof==="function" ? env.prof() : 0;
-        if (roll20()+mod(s.st && s.st[2])+proficiency<dc) { say(c.concentration+" concentration breaks."); c.concentration=null; }
-      }
+
     };
 
     const legacyFight=env.fight;
@@ -341,7 +375,7 @@
       else if (natural>=10) s.deathSaves.successes++;
       else s.deathSaves.failures++;
       if (s.deathSaves.successes>=3) { s.deathSaves.stable=true; say("Three successes. You are stable but unconscious."); }
-      else if (s.deathSaves.failures>=3) { s.dead=1; s.fight=null; say("Three failed death saves. Your character dies."); }
+      else if(s.deathSaves.failures>=3){endConcentration(s,"death");s.dead=1;s.fight=null;say("Three failed death saves. Your character dies.");}
       else say("Death save: "+s.deathSaves.successes+" successes, "+s.deathSaves.failures+" failures.");
       return true;
     };
@@ -349,7 +383,7 @@
     env.dying=function() {
       const s=env.S;
       if (s && s.fight) {
-        s.hp=0; s.deathSaves=s.deathSaves || {successes:0,failures:0,stable:false};
+        s.hp=0;endConcentration(s,"unconscious");s.deathSaves=s.deathSaves || {successes:0,failures:0,stable:false};
         say("You fall unconscious. Death saves begin on your turn.");
         return false;
       }
@@ -480,7 +514,7 @@
         const amount=total>=dc?Math.floor(full/2):full;
         F.hp=Math.max(0,F.hp-amount); say(name+": "+amount+" damage"+(amount<full?" after a successful save.":"."));
       }
-      if (CONCENTRATION_SPELLS.has(name)) active(s).concentration=name;
+      if(CONCENTRATION_SPELLS.has(name))startConcentration(s,name);
       emit("combat:spell_cast",{name:name,level:level,slotLevel:slot,kind:kind});
       return true;
     };
@@ -522,6 +556,7 @@
       if (!c || !s.fight) return html;
       const status=n=>c.resources[n]?"Available":"Used";
       const tactical=[];
+      if(c.concentration)tactical.push("Concentrating: "+c.concentration);
       if (c.conditions.enemy && c.conditions.enemy.grappled) tactical.push("Enemy grappled");
       if (c.conditions.enemy && c.conditions.enemy.prone) tactical.push("Enemy prone");
       const tacticalStatus=tactical.length?"<p>"+tactical.join(" · ")+"</p>":"";
