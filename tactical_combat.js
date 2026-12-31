@@ -71,13 +71,17 @@
    if(distance(s,actor,target)<=maxReach)return {ok:true,moved:false,alreadyInReach:true,remaining:r.movement};
    const candidates=[];
    for(let y=0;y<HEIGHT;y++)for(let x=0;x<WIDTH;x++){
-    if(Math.max(Math.abs(x-to.x),Math.abs(y-to.y))*CELL_FEET>maxReach||blocked(m,x,y)||occupied(m,x,y,actor))continue;
+    if(blocked(m,x,y)||occupied(m,x,y,actor))continue;
     const route=path(m,from,{x,y},actor);if(!route)continue;
     const feet=route.length*CELL_FEET;if(feet>Number(r.movement||0))continue;
+    const targetDistance=Math.max(Math.abs(x-to.x),Math.abs(y-to.y))*CELL_FEET;
     const cover=coverTo(s,target,{x,y}),coverScore=cover==="three-quarters"?2:cover==="half"?1:0;
-    candidates.push({x,y,feet,route,coverScore});
+    candidates.push({x,y,feet,route,targetDistance,coverScore});
    }
-   candidates.sort((a,b)=>a.feet-b.feet||b.coverScore-a.coverScore||a.y-b.y||a.x-b.x);
+   // Prefer a square in melee reach; otherwise advance to the closest reachable
+   // square so distant enemies make progress over successive turns.
+   candidates.sort((a,b)=>(a.targetDistance<=maxReach?0:1)-(b.targetDistance<=maxReach?0:1)
+    ||a.targetDistance-b.targetDistance||a.feet-b.feet||b.coverScore-a.coverScore||a.y-b.y||a.x-b.x);
    if(!candidates.length)return {ok:false,reason:"No reachable square is available within movement.",blocked:true};
    const best=candidates[0],result=moveTo(s,best.x,best.y,actor);
    return Object.assign({moved:!!result.ok,goal:{x:best.x,y:best.y},cover:coverTo(s,target,{x:best.x,y:best.y})},result);
