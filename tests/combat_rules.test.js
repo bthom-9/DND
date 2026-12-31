@@ -768,4 +768,35 @@ test("Area spells resolve only against enemies with valid range and line of sigh
   assert.strictEqual(state.fight.enemies[1].hp,20);
 });
 
+
+test("Half cover adds two AC to weapon attacks",()=>{
+  const {state,rules}=makeSpatialRuntime(),m=state.fight.combat.tacticalMap;
+  m.units.hero.x=6;m.units.hero.y=2;m.units["enemy:0"].x=8;m.units["enemy:0"].y=2;
+  m.cover=[{x:7,y:2}];m.walls=[];
+  const result=rules.attack(state,"enemy:0",{type:"ranged",range:60,roll:()=>12,attackBonus:0,damage:4});
+  assert.strictEqual(result.cover,"half");assert.strictEqual(result.coverBonus,2);assert.strictEqual(result.ac,15);assert.strictEqual(result.hit,false);
+});
+test("Three-quarters cover adds five AC to weapon attacks",()=>{
+  const {state,rules}=makeSpatialRuntime(),m=state.fight.combat.tacticalMap;
+  m.units.hero.x=6;m.units.hero.y=2;m.units["enemy:0"].x=9;m.units["enemy:0"].y=2;
+  m.cover=[{x:7,y:2},{x:8,y:2}];m.walls=[];
+  const result=rules.attack(state,"enemy:0",{type:"ranged",range:60,roll:()=>14,attackBonus:0,damage:4});
+  assert.strictEqual(result.cover,"three-quarters");assert.strictEqual(result.coverBonus,5);assert.strictEqual(result.ac,18);assert.strictEqual(result.hit,false);
+});
+test("Total cover blocks attacks and targeted spells before resource consumption",()=>{
+  const {state,rules,env}=makeSpatialRuntime(),m=state.fight.combat.tacticalMap;
+  m.units.hero.x=3;m.units.hero.y=0;m.units["enemy:0"].x=7;m.units["enemy:0"].y=0;
+  const attack=rules.attack(state,"enemy:0",{type:"ranged",range:60,roll:()=>20,attackBonus:20,damage:10});
+  assert.strictEqual(attack.ok,false);assert.strictEqual(attack.reason,"The target is blocked by terrain.");
+  assert.strictEqual(env.turn("Fire Bolt"),false);assert.strictEqual(state.fight.combat.actorResources.hero.action,true);
+  assert.strictEqual(state.used[0],0);
+});
+test("Cover classification distinguishes clear, half, and three-quarters lines",()=>{
+  const {state,HC}=makeSpatialRuntime(),m=state.fight.combat.tacticalMap;
+  m.units.hero.x=6;m.units.hero.y=2;m.units["enemy:0"].x=9;m.units["enemy:0"].y=2;m.walls=[];
+  m.cover=[];assert.strictEqual(HC.tactics.coverTo(state,"hero","enemy:0"),"none");
+  m.cover=[{x:7,y:2}];assert.strictEqual(HC.tactics.coverTo(state,"hero","enemy:0"),"half");
+  m.cover=[{x:7,y:2},{x:8,y:2}];assert.strictEqual(HC.tactics.coverTo(state,"hero","enemy:0"),"three-quarters");
+});
+
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");
