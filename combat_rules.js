@@ -34,6 +34,8 @@
     function resetResources(c) {
       c.resources = { action:true, bonusAction:true, reaction:true, movement:30, objectInteraction:true };
       c.reactionQueued = null;
+      c.leveledSpellCast = false;
+      c.bonusActionSpellCast = false;
       c.turnNumber = (c.turnNumber || 0) + 1;
     }
     function start(s, opts) {
@@ -361,6 +363,11 @@
       if (data.SP && data.SP[action]) {
         const known=data.LIST && data.LIST[s.cls] && data.LIST[s.cls].split(",").includes(action);
         if (!known) { say("That spell is not known to this character."); return false; }
+        const combat=active(s),level=data.SP[action][0];
+        if (level>0 && (combat.bonusActionSpellCast || (BONUS_ACTIONS.has(action) && combat.leveledSpellCast))) {
+          say("You cannot cast another leveled spell this turn after casting a bonus-action spell, or cast a bonus-action spell after another leveled spell.");
+          return false;
+        }
         if (data.SP[action][0]>0 && typeof env.slotFor==="function" && !env.slotFor(action)) { say("No spell slot of the required level remains."); return false; }
       }
       if (!consume(s,resource)) { say(resource==="action"?"Your action has already been used this turn.":"Your bonus action has already been used this turn."); return false; }
@@ -399,6 +406,11 @@
       if (!known) { say("That spell is not known to this character."); return false; }
       if (!spellActionReserved && !canUse(s,"action")) { say("Your action has already been used this turn."); return false; }
       const level=sp[0],kind=sp[1],base=sp[2],sides=sp[3]||0;
+      const c=active(s);
+      if (level>0 && (c.bonusActionSpellCast || (BONUS_ACTIONS.has(name) && c.leveledSpellCast))) {
+        say("You cannot cast another leveled spell this turn after casting a bonus-action spell, or cast a bonus-action spell after another leveled spell.");
+        return false;
+      }
       s.used=Array.isArray(s.used)?s.used:[0,0,0,0,0];
       let slot=0;
       if (level>0) {
@@ -407,7 +419,8 @@
       }
       // Validate all spell prerequisites before spending the action or slot.
       if (!spellActionReserved && !consume(s,"action")) return false;
-      if (level>0) s.used[slot-1]=(s.used[slot-1]||0)+1;
+      if (level>0) { s.used[slot-1]=(s.used[slot-1]||0)+1; c.leveledSpellCast=true; }
+      if (BONUS_ACTIONS.has(name)) c.bonusActionSpellCast=true;
       const ability=data.C && data.C[s.cls] ? data.C[s.cls][7] : 5;
       const castingMod=typeof env.sm==="function"?env.sm(ability):0;
       const extra=Math.max(0,slot-level);
