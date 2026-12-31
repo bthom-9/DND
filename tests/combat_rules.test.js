@@ -778,7 +778,7 @@ test("Half cover adds two AC to weapon attacks",()=>{
 });
 test("Three-quarters cover adds five AC to weapon attacks",()=>{
   const {state,rules}=makeSpatialRuntime(),m=state.fight.combat.tacticalMap;
-  m.units.hero.x=6;m.units.hero.y=2;m.units["enemy:0"].x=9;m.units["enemy:0"].y=2;
+  m.units.hero.x=6;m.units.hero.y=2;m.units["enemy:0"].x=10;m.units["enemy:0"].y=2;
   m.cover=[{x:7,y:2},{x:8,y:2}];m.walls=[];
   const result=rules.attack(state,"enemy:0",{type:"ranged",range:60,roll:()=>14,attackBonus:0,damage:4});
   assert.strictEqual(result.cover,"three-quarters");assert.strictEqual(result.coverBonus,5);assert.strictEqual(result.ac,18);assert.strictEqual(result.hit,false);
@@ -793,7 +793,7 @@ test("Total cover blocks attacks and targeted spells before resource consumption
 });
 test("Cover classification distinguishes clear, half, and three-quarters lines",()=>{
   const {state,HC}=makeSpatialRuntime(),m=state.fight.combat.tacticalMap;
-  m.units.hero.x=6;m.units.hero.y=2;m.units["enemy:0"].x=9;m.units["enemy:0"].y=2;m.walls=[];
+  m.units.hero.x=6;m.units.hero.y=2;m.units["enemy:0"].x=10;m.units["enemy:0"].y=2;m.walls=[];
   m.cover=[];assert.strictEqual(HC.tactics.coverTo(state,"hero","enemy:0"),"none");
   m.cover=[{x:7,y:2}];assert.strictEqual(HC.tactics.coverTo(state,"hero","enemy:0"),"half");
   m.cover=[{x:7,y:2},{x:8,y:2}];assert.strictEqual(HC.tactics.coverTo(state,"hero","enemy:0"),"three-quarters");
