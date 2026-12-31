@@ -102,8 +102,14 @@
       const c=active(s);if(c){c.targetEnemyId=e.id;c.conditions=c.conditions||{};c.conditions[e.id]=c.conditions[e.id]||{};c.conditions.enemy=c.conditions[e.id];}
       return e;
     }
+    function enemyAttackProfile(s,enemyId) {
+      const enemy=enemyList(s).find(e=>e.id===enemyId),foe=enemy&&data.FOES&&data.FOES[enemy.key];
+      const ranged=!!(foe&&foe[10]==="ranged"),normalRange=Math.max(5,Number(foe&&foe[8])||5);
+      const longRange=Math.max(normalRange,Number(foe&&foe[9])||normalRange);
+      return {type:ranged?"ranged":"melee",ranged,normalRange:ranged?normalRange:5,longRange:ranged?longRange:5};
+    }
     function chooseEnemyTarget(s,enemyId) {
-      const party=Array.isArray(s&&s.party)?s.party:[],candidates=[];
+      const party=Array.isArray(s&&s.party)?s.party:[],candidates=[],profile=enemyAttackProfile(s,enemyId);
       const heroAC=typeof env.ac==="function"?(Number(env.ac())||10):10;
       const hasActiveCompanion=party.some(p=>p&&p.name&&p.status!=="departed"&&p.active!==false&&Number(p.hp)>0&&p.combatStatus!=="unconscious");
       if(Number(s.hp)>0||!hasActiveCompanion)candidates.push({id:"hero",name:s.name||"You",hp:Number(s.hp)||0,ac:heroAC,member:null});
@@ -119,12 +125,13 @@
         v.distance=HC.tactics&&typeof HC.tactics.distance==="function"?HC.tactics.distance(s,enemyId,v.id):0;
         v.visible=HC.tactics&&typeof HC.tactics.lineOfSight==="function"?HC.tactics.lineOfSight(s,enemyId,v.id):true;
         v.cover=HC.tactics&&typeof HC.tactics.coverTo==="function"?HC.tactics.coverTo(s,enemyId,v.id):"none";
-        v.inReach=v.visible&&v.distance<=5;
+        v.inReach=v.visible&&v.distance<=profile.longRange;
+        v.preferredRange=v.visible&&v.distance<=profile.normalRange;
       });
-      if(!candidates.length)candidates.push({id:"hero",name:s.name||"You",hp:Number(s.hp)||0,ac:heroAC,member:null,distance:0,visible:true,inReach:true});
-      candidates.sort((a,b)=>(a.inReach?0:1)-(b.inReach?0:1)||(a.visible?0:1)-(b.visible?0:1)||a.distance-b.distance||a.ac-b.ac||(a.id==="hero"?-1:(b.id==="hero"?1:a.id.localeCompare(b.id))));
+      if(!candidates.length)candidates.push({id:"hero",name:s.name||"You",hp:Number(s.hp)||0,ac:heroAC,member:null,distance:0,visible:true,inReach:true,preferredRange:true});
+      candidates.sort((a,b)=>(a.preferredRange?0:1)-(b.preferredRange?0:1)||(a.inReach?0:1)-(b.inReach?0:1)||(a.visible?0:1)-(b.visible?0:1)||a.distance-b.distance||a.ac-b.ac||(a.id==="hero"?-1:(b.id==="hero"?1:a.id.localeCompare(b.id))));
       const chosen=candidates[0]||null;
-      if(chosen)emit("combat:enemy_target_selected",{actor:enemyId,target:chosen.id,name:chosen.name,distance:chosen.distance,visible:chosen.visible,ac:chosen.ac});
+      if(chosen)emit("combat:enemy_target_selected",{actor:enemyId,target:chosen.id,name:chosen.name,distance:chosen.distance,visible:chosen.visible,ac:chosen.ac,attackType:profile.type,range:profile.normalRange,longRange:profile.longRange});
       return chosen;
     }
     function takeCompanionDamage(s,actorId,amount,source) {
@@ -574,16 +581,19 @@
         }
         // A grappled foe spends its action attempting to escape; it cannot also attack.
         if (!grapple) {
-        // Enemies close on the nearest visible, reachable party member before attacking.
+        // Melee foes close to five feet. Ranged foes use normal/long weapon ranges,
+        // but reposition around blocked lines of sight rather than firing through walls.
+        const profile=enemyAttackProfile(s,actorId);
         let canAttackFromHere=true;
         if(HC.tactics&&typeof HC.tactics.unit==="function"&&HC.tactics.unit(s,actorId)&&HC.tactics.unit(s,combatTarget.id)){
           let distance=HC.tactics.distance(s,actorId,combatTarget.id),visible=HC.tactics.lineOfSight(s,actorId,combatTarget.id);
-          if(distance>5||!visible){
-            const movement=HC.tactics.approach(s,actorId,combatTarget.id,5);
+          if(distance>profile.longRange||!visible){
+            const approachRange=profile.ranged&&visible?profile.normalRange:5;
+            const movement=HC.tactics.approach(s,actorId,combatTarget.id,approachRange);
             distance=HC.tactics.distance(s,actorId,combatTarget.id);visible=HC.tactics.lineOfSight(s,actorId,combatTarget.id);
-            canAttackFromHere=distance<=5&&visible;
-            emit("combat:enemy_tactical_move",{actor:actorId,target:combatTarget.id,targetName:combatTarget.name,moved:!!(movement&&movement.ok&&movement.moved),distance,visible,remainingMovement:c.actorResources&&c.actorResources[actorId]?c.actorResources[actorId].movement:0,reason:movement&&movement.reason||null});
-            if(!canAttackFromHere)say(F.n+" advances toward "+combatTarget.name+" but cannot reach them through the terrain.");
+            canAttackFromHere=distance<=profile.longRange&&visible;
+            emit("combat:enemy_tactical_move",{actor:actorId,target:combatTarget.id,targetName:combatTarget.name,moved:!!(movement&&movement.ok&&movement.moved),distance,visible,attackType:profile.type,range:profile.normalRange,longRange:profile.longRange,remainingMovement:c.actorResources&&c.actorResources[actorId]?c.actorResources[actorId].movement:0,reason:movement&&movement.reason||null});
+            if(!canAttackFromHere)say(F.n+" repositions toward "+combatTarget.name+" but cannot get a clear attack.");
           }
         }
         const aiState={key:F.key,name:F.n,hp:Number(target.hp)||0,maxHp:Number(target.max)||Number(F.max)||Number(target.hp)||1,round:c.round};
@@ -621,7 +631,9 @@
           const dodging=!!c.dodgeDisadvantage;
           const enemyConditions=c.conditions[actorId]||c.conditions.enemy||{},targetConditions=c.conditions[combatTarget.id]||{};
           const prone=!!enemyConditions.prone,hiddenTarget=!!targetConditions.hidden;
-          const disadvantage=dodging||prone||hiddenTarget;
+          const targetDistance=HC.tactics&&typeof HC.tactics.distance==="function"?HC.tactics.distance(s,actorId,combatTarget.id):0;
+          const rangeDisadvantage=profile.ranged&&(targetDistance<=5||targetDistance>profile.normalRange);
+          const disadvantage=dodging||prone||hiddenTarget||rangeDisadvantage;
           const first=roll20(), second=disadvantage?roll20():first, natural=Math.min(first,second);
           c.dodgeDisadvantage=false; F.dodging=false;
           const targetBaseAC=combatTarget.id==="hero"?(typeof env.ac==="function"?(Number(env.ac())||10):10):(Number(combatTarget.member&&combatTarget.member.ac)||12);
@@ -636,7 +648,7 @@
           const sides=Math.max(2,foe?Number(foe[5])||6:Number(F.damageSides)||6);
           const baseDamageBonus=foe?Number(foe[6])||0:Number(F.damageBonus)||0;
           const damageBonus=baseDamageBonus+(phaseTwo?2:0);
-          emit("combat:enemy_attack",{rolls:disadvantage?[first,second]:[first],disadvantage,natural,attackBonus,heroAC,hit,phase:phaseTwo?2:1,heavyBlow,damageDice,sides,damageBonus,targetId:combatTarget.id,targetName:combatTarget.name,cover:coverType,coverBonus});
+          emit("combat:enemy_attack",{rolls:disadvantage?[first,second]:[first],disadvantage,natural,attackBonus,heroAC,hit,phase:phaseTwo?2:1,heavyBlow,damageDice,sides,damageBonus,targetId:combatTarget.id,targetName:combatTarget.name,cover:coverType,coverBonus,attackType:profile.type,range:profile.normalRange,longRange:profile.longRange,distance:targetDistance});
           if (hit) {
             const dice=damageDice*(natural===20?2:1);
             let damage=(typeof env.roll==="function"?env.roll(dice,sides):dice)+damageBonus;
