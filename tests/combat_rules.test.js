@@ -152,7 +152,7 @@ function makeDodgeRuntime(rolls, useSurfaceFoe) {
 }
 
 test("Dodge imposes disadvantage on the next surface-foe attack", () => {
-  const {state,env} = makeDodgeRuntime([15,2], true);
+  const {state,env,rules} = makeDodgeRuntime([15,2], true);
   assert.strictEqual(env.doAction("dodge"), true);
   assert.strictEqual(state.fight.dodging, true);
   assert.strictEqual(state.fight.combat.resources.action, false);
@@ -164,7 +164,7 @@ test("Dodge imposes disadvantage on the next surface-foe attack", () => {
 });
 
 test("Dodge imposes disadvantage on the next dungeon-foe attack", () => {
-  const {state,env} = makeDodgeRuntime([15,2], false);
+  const {state,env,rules} = makeDodgeRuntime([15,2], false);
   assert.strictEqual(env.doAction("dodge"), true);
   assert.strictEqual(state.fight.dodging, true);
   assert.strictEqual(rules.endPlayerTurn(state), true);
