@@ -1088,7 +1088,7 @@ test("Departed party slots do not shift active companion combatant IDs",()=>{
 
 test("Goblin ranged archetype fires from bow range without closing to melee",()=>{
   const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
-  s.fight.enemies=s.fight.enemies.slice(0,1);c.order=c.order.filter(a=>a.id==="hero"||a.id==="enemy:0");c.turnIndex=0;c.currentActor="hero";
+  s.fight.enemies=s.fight.enemies.slice(0,1);s.fight.enemies[0].key="goblin";s.fight.enemies[0].n="Goblin";c.order=c.order.filter(a=>a.id==="hero"||a.id==="enemy:0");c.turnIndex=0;c.currentActor="hero";
   m.units.hero.x=1;m.units.hero.y=4;m.units["enemy:0"].x=8;m.units["enemy:0"].y=4;
   const before={x:m.units["enemy:0"].x,y:m.units["enemy:0"].y};
   assert.strictEqual(r.rules.endPlayerTurn(s),true);
@@ -1103,7 +1103,7 @@ test("Goblin ranged archetype fires from bow range without closing to melee",()=
 
 test("Ranged archetype switches to melee when its target is within five feet",()=>{
   const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
-  s.fight.enemies=s.fight.enemies.slice(0,1);c.order=c.order.filter(a=>a.id==="hero"||a.id==="enemy:0");c.turnIndex=0;c.currentActor="hero";
+  s.fight.enemies=s.fight.enemies.slice(0,1);s.fight.enemies[0].key="goblin";s.fight.enemies[0].n="Goblin";c.order=c.order.filter(a=>a.id==="hero"||a.id==="enemy:0");c.turnIndex=0;c.currentActor="hero";
   m.units.hero.x=1;m.units.hero.y=4;m.units["enemy:0"].x=2;m.units["enemy:0"].y=4;
   assert.strictEqual(r.rules.endPlayerTurn(s),true);
   const attack=r.events.find(e=>e.name==="combat:enemy_attack");
@@ -1114,7 +1114,7 @@ test("Ranged archetype switches to melee when its target is within five feet",()
 
 test("Ranged enemy cannot shoot through a wall",()=>{
   const r=makeSpatialRuntime(),s=r.state,c=s.fight.combat,m=c.tacticalMap;
-  s.fight.enemies=s.fight.enemies.slice(0,1);c.order=c.order.filter(a=>a.id==="hero"||a.id==="enemy:0");c.turnIndex=0;c.currentActor="hero";
+  s.fight.enemies=s.fight.enemies.slice(0,1);s.fight.enemies[0].key="goblin";s.fight.enemies[0].n="Goblin";c.order=c.order.filter(a=>a.id==="hero"||a.id==="enemy:0");c.turnIndex=0;c.currentActor="hero";
   m.units.hero.x=1;m.units.hero.y=4;m.units["enemy:0"].x=8;m.units["enemy:0"].y=4;
   m.walls.push({x:4,y:4});
   assert.strictEqual(r.rules.endPlayerTurn(s),true);
