@@ -542,9 +542,11 @@
       if(!c)return typeof legacyEnemy==="function"?legacyEnemy():undefined;
       const actor=c.order[c.turnIndex],target=selectEnemy(s,actor&&actor.id&&actor.id.indexOf("enemy:")===0?actor.id:c.targetEnemyId);
       if(!target)return;
-      const queued=c.reactionQueued, before=Number(s.hp)||0, boost=queued==="shield"?5:(queued==="brace"?2:0);
-      const grappledAtTurnStart=!!(c.conditions.enemy && c.conditions.enemy.grappled);
-      const boostApplied=!!boost&&!grappledAtTurnStart;
+      const actorId=actor&&actor.id||"enemy:0",combatTarget=chooseEnemyTarget(s,actorId);
+      if(!combatTarget)return;
+      const queued=c.reactionQueued,boost=queued==="shield"?5:(queued==="brace"?2:0);
+      const grappledAtTurnStart=!!(c.conditions[actorId]&&c.conditions[actorId].grappled||c.conditions.enemy&&c.conditions.enemy.grappled);
+      const boostApplied=!!boost&&!grappledAtTurnStart&&combatTarget.id==="hero";
       let enemyAttacked=false;
       if (boostApplied) s.buff=(Number(s.buff)||0)+boost;
       if (queued==="readied-attack" && F.hp>0 && typeof env.hit==="function" && data.C && data.C[s.cls]) {
@@ -569,18 +571,16 @@
         }
         // A grappled foe spends its action attempting to escape; it cannot also attack.
         if (!grapple) {
-        // Enemy turns use the tactical grid: close to melee range before attacking.
-        // If terrain or movement prevents reaching the hero, spend the turn repositioning
-        // instead of resolving an impossible melee strike from across the map.
+        // Enemies close on the nearest visible, reachable party member before attacking.
         let canAttackFromHere=true;
-        const actorId=actor&&actor.id||"enemy:0";
-        if(HC.tactics&&typeof HC.tactics.unit==="function"&&HC.tactics.unit(s,actorId)&&HC.tactics.unit(s,"hero")){
-          if(HC.tactics.distance(s,actorId,"hero")>5){
-            const movement=HC.tactics.approach(s,actorId,"hero",5);
-            const distance=HC.tactics.distance(s,actorId,"hero");
-            canAttackFromHere=distance<=5;
-            emit("combat:enemy_tactical_move",{actor:actorId,target:"hero",moved:!!(movement&&movement.ok&&movement.moved),distance,remainingMovement:c.actorResources&&c.actorResources[actorId]?c.actorResources[actorId].movement:0,reason:movement&&movement.reason||null});
-            if(!canAttackFromHere)say(F.n+" advances but cannot reach you through the terrain.");
+        if(HC.tactics&&typeof HC.tactics.unit==="function"&&HC.tactics.unit(s,actorId)&&HC.tactics.unit(s,combatTarget.id)){
+          let distance=HC.tactics.distance(s,actorId,combatTarget.id),visible=HC.tactics.lineOfSight(s,actorId,combatTarget.id);
+          if(distance>5||!visible){
+            const movement=HC.tactics.approach(s,actorId,combatTarget.id,5);
+            distance=HC.tactics.distance(s,actorId,combatTarget.id);visible=HC.tactics.lineOfSight(s,actorId,combatTarget.id);
+            canAttackFromHere=distance<=5&&visible;
+            emit("combat:enemy_tactical_move",{actor:actorId,target:combatTarget.id,targetName:combatTarget.name,moved:!!(movement&&movement.ok&&movement.moved),distance,visible,remainingMovement:c.actorResources&&c.actorResources[actorId]?c.actorResources[actorId].movement:0,reason:movement&&movement.reason||null});
+            if(!canAttackFromHere)say(F.n+" advances toward "+combatTarget.name+" but cannot reach them through the terrain.");
           }
         }
         const aiState={key:F.key,name:F.n,hp:Number(target.hp)||0,maxHp:Number(target.max)||Number(F.max)||Number(target.hp)||1,round:c.round};
@@ -616,12 +616,15 @@
           // Dodge imposes disadvantage on the next enemy attack (two d20, lower kept).
           const foe=data.FOES && data.FOES[F.key];
           const dodging=!!c.dodgeDisadvantage;
-          const prone=!!(c.conditions.enemy && c.conditions.enemy.prone);
-          const hiddenHero=!!(c.conditions.hero && c.conditions.hero.hidden);
-          const disadvantage=dodging||prone||hiddenHero;
+          const enemyConditions=c.conditions[actorId]||c.conditions.enemy||{},targetConditions=c.conditions[combatTarget.id]||{};
+          const prone=!!enemyConditions.prone,hiddenTarget=!!targetConditions.hidden;
+          const disadvantage=dodging||prone||hiddenTarget;
           const first=roll20(), second=disadvantage?roll20():first, natural=Math.min(first,second);
           c.dodgeDisadvantage=false; F.dodging=false;
-          const heroAC=typeof env.ac==="function"?(Number(env.ac())||10):10;
+          const targetBaseAC=combatTarget.id==="hero"?(typeof env.ac==="function"?(Number(env.ac())||10):10):(Number(combatTarget.member&&combatTarget.member.ac)||12);
+          const coverType=HC.tactics&&typeof HC.tactics.coverTo==="function"?HC.tactics.coverTo(s,actorId,combatTarget.id):"none";
+          const coverBonus=coverType==="three-quarters"?5:coverType==="half"?2:0;
+          const heroAC=targetBaseAC+coverBonus;
           const baseAttackBonus=foe?Number(foe[3])||0:Number(F.atk)||0;
           const attackBonus=baseAttackBonus+(phaseTwo?2:0);
           const hit=natural===20 || (natural!==1 && natural+attackBonus>=heroAC);
@@ -630,15 +633,20 @@
           const sides=Math.max(2,foe?Number(foe[5])||6:Number(F.damageSides)||6);
           const baseDamageBonus=foe?Number(foe[6])||0:Number(F.damageBonus)||0;
           const damageBonus=baseDamageBonus+(phaseTwo?2:0);
-          emit("combat:enemy_attack",{rolls:disadvantage?[first,second]:[first],disadvantage,natural,attackBonus,heroAC,hit,phase:phaseTwo?2:1,heavyBlow,damageDice,sides,damageBonus});
+          emit("combat:enemy_attack",{rolls:disadvantage?[first,second]:[first],disadvantage,natural,attackBonus,heroAC,hit,phase:phaseTwo?2:1,heavyBlow,damageDice,sides,damageBonus,targetId:combatTarget.id,targetName:combatTarget.name,cover:coverType,coverBonus});
           if (hit) {
             const dice=damageDice*(natural===20?2:1);
             let damage=(typeof env.roll==="function"?env.roll(dice,sides):dice)+damageBonus;
-            if (s.rage) damage=Math.floor(damage/2);
-            takeDamage(s,damage,"enemy:"+F.key);
-            say(F.n+" hits you for "+damage+(heavyBlow?" with a crushing blow.":"."));
+            if (combatTarget.id==="hero") {
+              if (s.rage) damage=Math.floor(damage/2);
+              takeDamage(s,damage,"enemy:"+F.key);
+              say(F.n+" hits you for "+damage+(heavyBlow?" with a crushing blow.":"."));
+              if (Number(s.hp)<=0 && typeof env.dying==="function") env.dying();
+            } else {
+              takeCompanionDamage(s,combatTarget.id,damage,"enemy:"+F.key);
+              say(F.n+" hits "+combatTarget.name+" for "+damage+(heavyBlow?" with a crushing blow.":"."));
+            }
           } else say(F.n+" misses.");
-          if (Number(s.hp)<=0 && typeof env.dying==="function") env.dying();
           enemyAttacked=true;
           if(heavyBlow)delete c.enemyHeavyBlowReady[actorId];
         }
@@ -647,7 +655,7 @@
         if (boostApplied) s.buff=Math.max(0,(Number(s.buff)||0)-boost);
         if (s.fight && s.fight.combat) s.fight.round=round;
       }
-      if (s.fight && queued && enemyAttacked) { c.reactionQueued=null; say(queued==="shield"?"Shield reaction resolves.":"Your readied reaction is spent."); }
+      if (s.fight && queued && enemyAttacked && (boostApplied||queued==="readied-attack")) { c.reactionQueued=null; say(queued==="shield"?"Shield reaction resolves.":"Your readied reaction is spent."); }
       if(s.fight)tickConditions(s,target.id);
 
     };
