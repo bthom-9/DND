@@ -283,7 +283,7 @@ function makeSpellActionRuntime() {
   };
   const env={document:{},S:state,HC_COMBAT_DATA:data,d:()=>15,roll:()=>4,prof:()=>2,sm:()=>3,gear:()=>0,
     slots:()=>[2,2,0],turn:action=>env.cast(action),say:()=>{},save:()=>{},draw:()=>{},enemy:()=>{}};
-  const localRules=attachCombatRules({bus:{emit:()=>{}}},env);
+  const localRules=attachCombatRules({bus:{emit:()=>{}},spells:{slotsFor:()=>[2,2,0]}},env);
   localRules.beginEncounter(state,{enemyKey:"wolf",enemyDex:-20,roll:()=>20});
   return {state,env,rules:localRules};
 }
