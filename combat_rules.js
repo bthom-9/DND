@@ -102,9 +102,10 @@
       return e;
     }
     function chooseEnemyTarget(s,enemyId) {
-      const c=active(s),party=Array.isArray(s&&s.party)?s.party:[],candidates=[];
+      const party=Array.isArray(s&&s.party)?s.party:[],candidates=[];
       const heroAC=typeof env.ac==="function"?(Number(env.ac())||10):10;
-      candidates.push({id:"hero",name:s.name||"You",hp:Number(s.hp)||0,ac:heroAC,member:null});
+      const hasActiveCompanion=party.some(p=>p&&p.name&&p.status!=="departed"&&p.active!==false&&Number(p.hp)>0&&p.combatStatus!=="unconscious");
+      if(Number(s.hp)>0||!hasActiveCompanion)candidates.push({id:"hero",name:s.name||"You",hp:Number(s.hp)||0,ac:heroAC,member:null});
       party.forEach((p,i)=>{
         ensureCompanionVitals(s,p);
         if(!p||!p.name||p.status==="departed"||p.active===false||p.combatStatus==="unconscious"||Number(p.hp)<=0)return;
@@ -119,7 +120,8 @@
         v.cover=HC.tactics&&typeof HC.tactics.coverTo==="function"?HC.tactics.coverTo(s,enemyId,v.id):"none";
         v.inReach=v.visible&&v.distance<=5;
       });
-      candidates.sort((a,b)=>(a.inReach?0:1)-(b.inReach?0:1)||(a.visible?0:1)-(b.visible?0:1)||a.distance-b.distance||a.ac-b.ac||(a.id==="hero"?-1:1));
+      if(!candidates.length)candidates.push({id:"hero",name:s.name||"You",hp:Number(s.hp)||0,ac:heroAC,member:null,distance:0,visible:true,inReach:true});
+      candidates.sort((a,b)=>(a.inReach?0:1)-(b.inReach?0:1)||(a.visible?0:1)-(b.visible?0:1)||a.distance-b.distance||a.ac-b.ac||(a.id==="hero"?-1:(b.id==="hero"?1:a.id.localeCompare(b.id))));
       const chosen=candidates[0]||null;
       if(chosen)emit("combat:enemy_target_selected",{actor:enemyId,target:chosen.id,name:chosen.name,distance:chosen.distance,visible:chosen.visible,ac:chosen.ac});
       return chosen;
