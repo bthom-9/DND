@@ -101,13 +101,14 @@
     function companionAttack(s,actor) {
       const c=active(s),F=s&&s.fight,member=s&&s.party&&s.party[actor.companionIndex],r=c&&c.actorResources&&c.actorResources[actor.id],target=F&&selectEnemy(s,c.targetEnemyId||F.targetEnemyId);
       if(!c||!F||!target||!member||!r||!r.action)return false;
-      const spatial=targetCheck(s,target.id,5,actor.id);
-      if(!spatial.ok){say(spatial.reason+" Companion attacks require 5-foot reach.");emit("combat:attack_rejected",{actor:actor.id,target:target.id,reason:spatial.reason,range:5,distance:spatial.distance});return false;}
-      r.action=false;
       if(actor.companionName==="Brannoc"&&Number(s.hp)<(Number(s.max)||1)/2) {
+        r.action=false;
         const amount=(typeof env.d==="function"?env.d(8):5)+2;s.hp=Math.min(Number(s.max)||s.hp,s.hp+amount);
         say(actor.name+" restores "+amount+" HP.");emit("combat:companion_action",{actor:actor.id,action:"heal",amount});return true;
       }
+      const spatial=targetCheck(s,target.id,5,actor.id);
+      if(!spatial.ok){say(spatial.reason+" Companion attacks require 5-foot reach.");emit("combat:attack_rejected",{actor:actor.id,target:target.id,reason:spatial.reason,range:5,distance:spatial.distance});return false;}
+      r.action=false;
       const helped=!!(c.helpAdvantageFor&&c.helpAdvantageFor[actor.id]),prone=!!((c.conditions[target.id]||c.conditions.enemy||{}).prone),adv=helped||prone;
       const a=roll20(),b=adv?roll20():a,natural=Math.max(a,b),bonus=Number(member.attackBonus)||3;
       const ac=Number(target.ac)||(data.FOES&&data.FOES[target.key]?Number(data.FOES[target.key][2]):10);
