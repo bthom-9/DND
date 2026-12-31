@@ -57,9 +57,34 @@
       if(c.disengagedActors)delete c.disengagedActors[actor];
       c.turnNumber=(c.turnNumber||0)+1;return r;
     }
+    function ensureCompanionVitals(s,p) {
+      if(!s||!p)return p;
+      const level=Math.max(1,Math.min(12,Math.floor(Number(s.lv)||1)));
+      const proficiency=typeof env.prof==="function"?(Number(env.prof())||2):Math.min(4,2+Math.floor((level-1)/4));
+      if(!Number.isFinite(Number(p.maxHp))||Number(p.maxHp)<=0){
+        p.maxHp=10+3*level;
+        if(!Number.isFinite(Number(p.hp)))p.hp=p.maxHp;
+        p.combatLevel=level;
+      }else{
+        const prior=Math.max(1,Math.floor(Number(p.combatLevel)||level)),gain=Math.max(0,level-prior)*3;
+        if(gain){p.maxHp+=gain;if(Number(p.hp)>0)p.hp+=gain;}
+        p.combatLevel=level;
+      }
+      if(!Number.isFinite(Number(p.hp)))p.hp=p.maxHp;
+      p.hp=Math.max(0,Math.min(Number(p.maxHp),Number(p.hp)));
+      if(!Number.isFinite(Number(p.ac))||Number(p.ac)<=0)p.ac=12;
+      if(!Number.isFinite(Number(p.speed))||Number(p.speed)<=0)p.speed=30;
+      if(!Number.isFinite(Number(p.dexterity)))p.dexterity=10;
+      if(!Number.isFinite(Number(p.attackBonus)))p.attackBonus=2+proficiency;
+      if(!Number.isFinite(Number(p.damageDice)))p.damageDice=1;
+      if(!Number.isFinite(Number(p.damageSides)))p.damageSides=6;
+      if(!Number.isFinite(Number(p.damageBonus)))p.damageBonus=2;
+      p.combatStatus=Number(p.hp)>0?"active":"unconscious";
+      return p;
+    }
     function companionActors(s,opts) {
       const party=Array.isArray(s.party)&&s.party.length?s.party:(s.pal?[{name:s.pal}]:[]);
-      return party.filter(p=>p&&p.name&&p.status!=="departed"&&p.active!==false)
+      return party.map(p=>ensureCompanionVitals(s,p)).filter(p=>p&&p.name&&p.status!=="departed"&&p.active!==false&&p.combatStatus!=="unconscious"&&Number(p.hp)>0)
         .map((p,i)=>({id:"companion:"+i,name:p.name,companionName:p.name,companionIndex:i,
           initiative:roll20(opts.roll)+(Number.isFinite(p.dexterity)?mod(p.dexterity):1),
           dexterity:Number.isFinite(p.dexterity)?mod(p.dexterity):1}));
@@ -75,6 +100,56 @@
       F.targetEnemyId=e.id;F.key=e.key;F.n=e.n;F.hp=e.hp;F.max=e.max;F.ac=e.ac;F.atk=e.atk;F.damageDice=e.damageDice;F.damageSides=e.damageSides;F.damageBonus=e.damageBonus;
       const c=active(s);if(c){c.targetEnemyId=e.id;c.conditions=c.conditions||{};c.conditions[e.id]=c.conditions[e.id]||{};c.conditions.enemy=c.conditions[e.id];}
       return e;
+    }
+    function chooseEnemyTarget(s,enemyId) {
+      const c=active(s),party=Array.isArray(s&&s.party)?s.party:[],candidates=[];
+      const heroAC=typeof env.ac==="function"?(Number(env.ac())||10):10;
+      candidates.push({id:"hero",name:s.name||"You",hp:Number(s.hp)||0,ac:heroAC,member:null});
+      party.forEach((p,i)=>{
+        ensureCompanionVitals(s,p);
+        if(!p||!p.name||p.status==="departed"||p.active===false||p.combatStatus==="unconscious"||Number(p.hp)<=0)return;
+        const id="companion:"+i;
+        if(HC.tactics&&typeof HC.tactics.unit==="function"&&!HC.tactics.unit(s,id))return;
+        candidates.push({id,name:p.name,hp:Number(p.hp),ac:Number(p.ac)||12,member:p});
+      });
+      if(HC.tactics&&typeof HC.tactics.unit==="function"&&!HC.tactics.unit(s,enemyId))return candidates[0];
+      candidates.forEach(v=>{
+        v.distance=HC.tactics&&typeof HC.tactics.distance==="function"?HC.tactics.distance(s,enemyId,v.id):0;
+        v.visible=HC.tactics&&typeof HC.tactics.lineOfSight==="function"?HC.tactics.lineOfSight(s,enemyId,v.id):true;
+        v.cover=HC.tactics&&typeof HC.tactics.coverTo==="function"?HC.tactics.coverTo(s,enemyId,v.id):"none";
+        v.inReach=v.visible&&v.distance<=5;
+      });
+      candidates.sort((a,b)=>(a.inReach?0:1)-(b.inReach?0:1)||(a.visible?0:1)-(b.visible?0:1)||a.distance-b.distance||a.ac-b.ac||(a.id==="hero"?-1:1));
+      const chosen=candidates[0]||null;
+      if(chosen)emit("combat:enemy_target_selected",{actor:enemyId,target:chosen.id,name:chosen.name,distance:chosen.distance,visible:chosen.visible,ac:chosen.ac});
+      return chosen;
+    }
+    function takeCompanionDamage(s,actorId,amount,source) {
+      const idx=Number(String(actorId||"").split(":")[1]),member=s&&s.party&&s.party[idx],c=active(s);
+      if(!member||!c||!Number.isFinite(idx))return {ok:false,reason:"Companion is unavailable."};
+      ensureCompanionVitals(s,member);
+      const damage=Math.max(0,Math.floor(Number(amount)||0)),before=Number(member.hp)||0;
+      member.hp=Math.max(0,before-damage);
+      member.combatStatus=member.hp>0?"active":"unconscious";
+      emit("combat:companion_damaged",{actor:actorId,name:member.name,source,damage,hp:member.hp,maxHp:member.maxHp,unconscious:member.hp<=0});
+      say(member.name+(member.hp<=0?" falls unconscious.":" takes "+damage+" damage."));
+      if(member.hp<=0){
+        const at=c.order.findIndex(a=>a.id===actorId);
+        if(at>=0){c.order.splice(at,1);if(at<=c.turnIndex)c.turnIndex--;delete c.actorResources[actorId];}
+        if(c.tacticalMap&&c.tacticalMap.units)delete c.tacticalMap.units[actorId];
+        if(c.conditions){delete c.conditions[actorId];}
+      }
+      return {ok:true,damage,hp:member.hp,unconscious:member.hp<=0};
+    }
+    function restoreCompanions(s) {
+      if(!s||!Array.isArray(s.party)||s.fight)return {ok:false,reason:"Companions can only recover during a rest outside combat."};
+      let restored=0;
+      s.party.forEach(p=>{
+        if(!p||!p.name||p.status==="departed")return;
+        ensureCompanionVitals(s,p);p.hp=p.maxHp;p.combatStatus="active";restored++;
+      });
+      emit("combat:companions_restored",{count:restored});
+      return {ok:true,count:restored};
     }
     function syncTarget(s) {
       const F=s&&s.fight;if(!F)return null;
