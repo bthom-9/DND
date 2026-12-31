@@ -387,15 +387,75 @@ test("Help requires a distinct active ally and grants that companion advantage",
   assert.strictEqual(rules.help(s,"hero","hero"),false);assert.strictEqual(rules.help(s,"hero","companion:0"),true);
   assert.strictEqual(c.actorResources.hero.action,false);assert.strictEqual(c.helpAdvantageFor["companion:0"],true);
 });
-test("Help grants advantage to the next weapon attack and is then consumed",()=>{
-  const {state,env,queue,emitted}=makeHelpHideRuntime([3,17]);
-  assert.strictEqual(env.doAction("help"),true);
-  assert.strictEqual(state.fight.combat.resources.action,false);
-  assert.strictEqual(state.fight.combat.helpAdvantage,true);
-  env.hit(8,2,"Test attack");
-  assert.strictEqual(state.fight.lastAttackRoll,17);
-  assert.ok(!state.fight.combat.helpAdvantage);
-  assert.strictEqual(emitted.some(e=>e.name==="combat:advantage_used"&&e.payload.source==="help"),true);
+test("Help cannot target yourself",()=>{
+  const {state,env}=makeHelpHideRuntime([3,17]);
+  assert.strictEqual(env.doAction("help"),false);
+  assert.strictEqual(state.fight.combat.resources.action,true);
+});
+
+function makeCompanionRuntime(hp=50,underground=false) {
+  const state={name:"Test Hero",at:"Emberford",cls:"Fighter",st:[12,16,10,10,10,10],hp:20,max:20,
+    party:[{name:"Ari",attackBonus:3,damageDice:1,damageSides:6,damageBonus:3}],
+    core:{delve:{active:underground}},fight:{key:"wolf",n:"Wolf",hp,ac:13}};
+  const rolls=[4,18,10,10],emitted=[];let i=0;
+  const env={document:{},S:state,HC_COMBAT_DATA:{FOES:{wolf:["Wolf",11,13,4,1,4,2,50]}},
+    d:()=>rolls[i++]??10,roll:()=>4,ac:()=>10,prof:()=>2,say:()=>{},save:()=>{},draw:()=>{},
+    xp:()=>{},note:()=>{},after:()=>{},enemy:()=>{}};
+  const r=attachCombatRules({bus:{emit:(name,payload)=>emitted.push({name,payload})}},env);
+  r.beginEncounter(state,{enemyKey:"wolf",enemyDex:-20,roll:()=>20});
+  return {state,env,rules:r,emitted};
+}
+
+test("Companion takes its own initiative turn and attacks after the hero ends their turn",()=>{
+  const {state,env,rules,emitted}=makeCompanionRuntime();
+  assert.strictEqual(state.fight.combat.order.some(a=>a.id==="companion:0"),true);
+  assert.strictEqual(env.doAction("attack"),true);
+  assert.strictEqual(rules.endPlayerTurn(state),true);
+  const attack=emitted.find(e=>e.name==="combat:companion_attack");
+  assert.ok(attack);
+  assert.strictEqual(attack.payload.actor,"companion:0");
+  assert.strictEqual(attack.payload.hit,true);
+});
+
+test("A companion attack receives advantage from a valid Help action",()=>{
+  const {state,env,rules,emitted}=makeCompanionRuntime();
+  assert.strictEqual(env.doAction("help Ari"),true);
+  assert.strictEqual(rules.endPlayerTurn(state),true);
+  const attack=emitted.find(e=>e.name==="combat:companion_attack");
+  assert.strictEqual(attack.payload.advantage,true);
+  assert.strictEqual(attack.payload.source,"help");
+  assert.deepStrictEqual(attack.payload.rolls,[4,18]);
+});
+
+test("A companion attack receives advantage against a prone target",()=>{
+  const {state,env,rules,emitted}=makeCompanionRuntime();
+  state.fight.combat.conditions.enemy.prone={rounds:1,data:null};
+  assert.strictEqual(rules.endPlayerTurn(state),true);
+  const attack=emitted.find(e=>e.name==="combat:companion_attack");
+  assert.strictEqual(attack.payload.advantage,true);
+  assert.strictEqual(attack.payload.source,"prone_target");
+});
+
+test("A companion defeating the enemy ends combat and awards victory once",()=>{
+  const {state,rules,emitted}=makeCompanionRuntime(1);
+  let awards=0;const original=state.fight.combat;
+  // The companion's guaranteed hit deals enough damage to finish this encounter.
+  const envXp=()=>{awards++};
+  // Replace the fixture callback through its captured environment.
+  const runtime=makeCompanionRuntime(1);
+  runtime.env.xp=envXp;
+  assert.strictEqual(runtime.rules.endPlayerTurn(runtime.state),true);
+  assert.strictEqual(runtime.state.fight,null);
+  assert.strictEqual(awards,1);
+});
+
+test("Companion turns use the same scheduler in surface and dungeon encounters",()=>{
+  for(const underground of [false,true]) {
+    const runtime=makeCompanionRuntime(50,underground);
+    assert.strictEqual(runtime.state.fight.combat.location.type,underground?"dungeon":"surface");
+    assert.strictEqual(runtime.rules.endPlayerTurn(runtime.state),true);
+    assert.ok(runtime.emitted.some(e=>e.name==="combat:companion_attack"));
+  }
 });
 
 test("Hide compares Stealth against foe passive Perception and grants hidden condition",()=>{
