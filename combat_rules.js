@@ -149,9 +149,10 @@
       }
       return {ok:true,damage,hp:member.hp,unconscious:member.hp<=0};
     }
-    function useHealingPotion(s,targetId) {
+    function useHealingPotion(s,targetId,actionAlreadyConsumed) {
       const c=active(s),target=targetId||"hero",potionCount=Math.max(0,Number(s&&s.potions)||0);
-      if(!c||c.currentActor!=="hero"||!c.resources||c.resources.action!==true)return {ok:false,reason:"A potion requires your action on your turn."};
+      if(!c||c.currentActor!=="hero"||!c.resources)return {ok:false,reason:"A potion requires your action on your turn."};
+      if(actionAlreadyConsumed?c.resources.action!==false:c.resources.action!==true)return {ok:false,reason:"A potion requires your action on your turn."};
       if(Number(s.hp)<=0)return {ok:false,reason:"You cannot use an item while unconscious."};
       if(potionCount<=0)return {ok:false,reason:"No healing potions remain."};
       let member=null,before=0,maxHp=0;
@@ -162,7 +163,7 @@
         ensureCompanionVitals(s,member);before=Number(member.hp)||0;maxHp=Number(member.maxHp)||before;
         if(before>=maxHp)return {ok:false,reason:member.combatStatus==="unconscious"?"That companion cannot be healed.":"That companion is already at full HP."};
       }
-      if(!consume(s,"action"))return {ok:false,reason:"Your action is unavailable."};
+      if(!actionAlreadyConsumed&&!consume(s,"action"))return {ok:false,reason:"Your action is unavailable."};
       const rolled=typeof env.roll==="function"?env.roll(2,4):rollDamage(2,4),healing=Math.max(1,Number(rolled)||0)+2;
       const actual=Math.min(maxHp-before,healing);
       s.potions=potionCount-1;
