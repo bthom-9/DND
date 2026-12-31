@@ -16,7 +16,7 @@ function ensureVitals(c){
  else{const prior=Math.max(1,Math.floor(Number(c.combatLevel)||level)),gain=Math.max(0,level-prior)*3;if(gain){c.maxHp+=gain;if(Number(c.hp)>0)c.hp+=gain;changed=true}if(Number(c.combatLevel)!==level){c.combatLevel=level;changed=true}}
  if(!Number.isFinite(Number(c.hp))){c.hp=c.maxHp;changed=true}
  const hp=Math.max(0,Math.min(Number(c.maxHp),Number(c.hp)));if(hp!==Number(c.hp)){c.hp=hp;changed=true}
- const defaults={ac:12,speed:30,dexterity:10,attackBonus:2+(typeof prof==='function'?prof():2),damageDice:1,damageSides:6,damageBonus:2};
+ const defaults={ac:12,speed:30,dexterity:12,attackBonus:2+(typeof prof==='function'?prof():2),damageDice:1,damageSides:6,damageBonus:2};
  Object.keys(defaults).forEach(k=>{if(!Number.isFinite(Number(c[k]))){c[k]=defaults[k];changed=true}});
  const status=Number(c.hp)>0?'active':'unconscious';if(c.combatStatus!==status){c.combatStatus=status;changed=true}
  return changed
