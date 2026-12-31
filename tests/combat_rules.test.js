@@ -1061,7 +1061,7 @@ test("Enemy selects the closest active companion and applies damage to companion
   assert.ok(r.events.some(e=>e.name==="combat:companion_damaged"&&e.payload.actor==="companion:0"));
 });
 
-test("A companion at zero HP becomes unconscious, leaves initiative, and recovers on long rest",()=>{
+test("A companion at zero HP remains in initiative as downed and recovers on long rest",()=>{
   const r=makeSpatialRuntime([{name:"Brannoc",hp:3}]),s=r.state,c=s.fight.combat,m=c.tacticalMap,p=s.party[0];
   c.order=c.order.filter(a=>a.id!=="enemy:1");delete c.actorResources["enemy:1"];delete m.units["enemy:1"];
   s.fight.enemies=s.fight.enemies.filter(e=>e.id!=="enemy:1");
@@ -1069,8 +1069,8 @@ test("A companion at zero HP becomes unconscious, leaves initiative, and recover
   m.units["enemy:0"].x=2;m.units["enemy:0"].y=3;
   assert.strictEqual(r.rules.endPlayerTurn(s),true);
   assert.strictEqual(p.hp,0);assert.strictEqual(p.combatStatus,"unconscious");
-  assert.strictEqual(c.order.some(a=>a.id==="companion:0"),false);
-  assert.strictEqual(m.units["companion:0"],undefined);
+  assert.strictEqual(c.order.some(a=>a.id==="companion:0"),true);
+  assert.strictEqual(m.units["companion:0"].kind,"downed");
   s.fight=null;
   const restored=r.rules.restoreCompanions(s);
   assert.strictEqual(restored.ok,true);assert.strictEqual(restored.count,1);
@@ -1137,5 +1137,40 @@ test("Ranged enemy cannot fire through a complete wall barrier",()=>{
   assert.strictEqual(s.hp,hp);
   assert.strictEqual(r.events.some(e=>e.name==="combat:enemy_attack"),false);
   assert.strictEqual(r.HC.tactics.lineOfSight(s,"enemy:0","hero"),false);
+});
+
+test("Hero can spend an action and potion to revive an unconscious companion",()=>{
+  const r=makeSpatialRuntime([{name:"Brannoc"}]),s=r.state,c=s.fight.combat,m=c.tacticalMap,p=s.party[0];
+  s.potions=1;
+  r.rules.takeCompanionDamage(s,"companion:0",p.hp,"test");
+  assert.strictEqual(p.hp,0);assert.strictEqual(p.combatStatus,"unconscious");
+  assert.strictEqual(m.units["companion:0"].kind,"downed");
+  const html=r.env.story();
+  assert.ok(html.includes('data-hc-potion-controls="1"'));
+  assert.ok(html.includes('data-hc-potion-target="companion:0"'));
+  const result=r.rules.useHealingPotion(s,"companion:0");
+  assert.strictEqual(result.ok,true);assert.strictEqual(result.amount,6);
+  assert.strictEqual(p.hp,6);assert.strictEqual(p.combatStatus,"active");
+  assert.strictEqual(m.units["companion:0"].kind,"companion");
+  assert.strictEqual(s.potions,0);assert.strictEqual(c.resources.action,false);
+  assert.ok(r.events.some(e=>e.name==="combat:healing_potion_used"&&e.payload.target==="companion:0"));
+});
+
+test("An unconscious companion skips its turn until healed",()=>{
+  const r=makeSpatialRuntime([{name:"Brannoc"}]),s=r.state,c=s.fight.combat,m=c.tacticalMap,p=s.party[0];
+  c.order=c.order.filter(a=>a.id!=="enemy:1");delete c.actorResources["enemy:1"];delete m.units["enemy:1"];
+  s.fight.enemies=s.fight.enemies.filter(e=>e.id!=="enemy:1");
+  r.rules.takeCompanionDamage(s,"companion:0",p.hp,"test");
+  assert.strictEqual(r.rules.endPlayerTurn(s),true);
+  assert.ok(r.events.some(e=>e.name==="combat:companion_turn_skipped"&&e.payload.actor==="companion:0"));
+  assert.strictEqual(r.events.some(e=>e.name==="combat:companion_attack"),false);
+});
+
+test("Healing potion rejects unavailable actions and does not consume inventory",()=>{
+  const r=makeSpatialRuntime([{name:"Brannoc"}]),s=r.state,c=s.fight.combat,p=s.party[0];
+  s.potions=1;c.resources.action=false;
+  const result=r.rules.useHealingPotion(s,"companion:0");
+  assert.strictEqual(result.ok,false);assert.strictEqual(s.potions,1);
+  assert.strictEqual(p.hp,p.maxHp);
 });
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");
