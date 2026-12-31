@@ -91,7 +91,8 @@ test("combat routes crafted weapon bonuses, delve boss phases, and delve victori
   assert(eco.includes("HC.stats.weaponBonus(S)"), "crafted weapon bonus must reach the shared damage calculation");
   assert(eco.includes("HC.delve.checkBossPhase(S)"), "delve boss phase must be checked in the enemy turn");
   assert(eco.includes("HC.combat.resolveVictory=win"), "delve-aware win handler must be exposed to the base combat loop");
-  assert(html.includes("HC.combat.resolveVictory"));
+  const combatRules = fs.readFileSync(path.join(ROOT, "combat_rules.js"), "utf8");
+  assert(combatRules.includes("HC.combat.resolveVictory"), "shared combat rules must resolve delve victory after the final enemy falls");
   const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
   assert(sw.includes("hollow-crown-v51"), "changed PWA assets must invalidate the previous service-worker cache");
   assert(eco.includes("if(a=='feint')"), "Feint button must have a working tactic handler");
