@@ -87,7 +87,7 @@
       const F=s.fight,e=syncTarget(s);if(!e||Number(e.hp)>0)return false;
       e.hp=0;e.defeated=true;
       const c=active(s),actorId=e.id,name=e.n,key=e.key;
-      if(c){const at=c.order.findIndex(a=>a.id===actorId);if(at>=0){c.order.splice(at,1);delete c.actorResources[actorId];if(at<c.turnIndex)c.turnIndex--;if(c.turnIndex>=c.order.length)c.turnIndex=0;}}
+      if(c){if(c.pendingEnemyOffer&&c.pendingEnemyOffer.enemyId===actorId)c.pendingEnemyOffer=null;const at=c.order.findIndex(a=>a.id===actorId);if(at>=0){c.order.splice(at,1);delete c.actorResources[actorId];if(at<c.turnIndex)c.turnIndex--;if(c.turnIndex>=c.order.length)c.turnIndex=0;}}
       const foe=data.FOES&&data.FOES[key];if(foe&&typeof env.xp==="function")env.xp(foe[7]);
       say(name+" falls.");emit("combat:enemy_defeated",{id:actorId,key,name,remaining:enemyList(s).filter(x=>!x.defeated&&Number(x.hp)>0).length});
       const remaining=enemyList(s).filter(x=>!x.defeated&&Number(x.hp)>0);
@@ -98,6 +98,26 @@
         if(typeof env.note==="function")env.note("Defeated "+name+".");if(typeof env.d==="function"&&env.d(100)>97&&typeof env.loot==="function")env.loot();
         if(typeof env.after==="function")env.after(win);}
       return true;
+    }
+    function removeEnemyFromCombat(s,enemyId,outcome) {
+      const F=s&&s.fight,c=active(s),enemy=enemyList(s).find(e=>e.id===enemyId&&!e.defeated);
+      if(!F||!c||!enemy)return {ok:false,reason:"That enemy is no longer in combat."};
+      enemy.defeated=true;enemy[outcome]=true;
+      if(outcome==="surrendered"){
+        s.spared=Array.isArray(s.spared)?s.spared:[];
+        if(!s.spared.includes(enemy.n))s.spared.push(enemy.n);
+      }
+      if(c.pendingEnemyOffer&&c.pendingEnemyOffer.enemyId===enemyId)c.pendingEnemyOffer=null;
+      const at=c.order.findIndex(actor=>actor.id===enemyId);
+      if(at>=0){c.order.splice(at,1);if(at<=c.turnIndex)c.turnIndex--;delete c.actorResources[enemyId];}
+      if(c.tacticalMap&&c.tacticalMap.units)delete c.tacticalMap.units[enemyId];
+      const remaining=enemyList(s).filter(e=>!e.defeated&&Number(e.hp)>0);
+      emit(outcome==="fled"?"combat:enemy_fled":"combat:enemy_surrendered",{id:enemyId,key:enemy.key,name:enemy.n,remaining:remaining.length});
+      say(outcome==="fled"?enemy.n+" flees from the fight.":enemy.n+" yields and is spared.");
+      if(remaining.length){selectEnemy(s,remaining[0].id);return {ok:true,remaining:remaining.length};}
+      s.fight=null;
+      emit("combat:ended",{key:F.key,outcome:outcome==="fled"?"enemies_escaped":"enemies_surrendered",enemy:enemy.n});
+      return {ok:true,remaining:0,ended:true};
     }
     function companionAttack(s,actor) {
       const c=active(s),F=s&&s.fight,member=s&&s.party&&s.party[actor.companionIndex],r=c&&c.actorResources&&c.actorResources[actor.id],target=F&&selectEnemy(s,c.targetEnemyId||F.targetEnemyId);
@@ -347,6 +367,23 @@
       start,current:active,canUse,consume,useReaction,disengage,dash,resolveOpportunityAttack,move,interact,applyCondition,removeCondition,tickConditions,endTurn,
       startConcentration,endConcentration,checkConcentration,takeDamage,
       selectTarget(s,id){const e=selectEnemy(s,id);if(!e)return false;emit("combat:target_selected",{target:e.id,name:e.n});return e;},
+      resolveEnemyOffer(s,accept){
+        const c=active(s),offer=c&&c.pendingEnemyOffer;
+        if(!c||!offer)return {ok:false,reason:"There is no enemy offer to resolve."};
+        const enemy=enemyList(s).find(e=>e.id===offer.enemyId&&!e.defeated&&Number(e.hp)>0);
+        c.pendingEnemyOffer=null;
+        if(!enemy)return {ok:false,reason:"The enemy is no longer available."};
+        if(!accept){
+          c.enemyOffersDeclined=c.enemyOffersDeclined||{};c.enemyOffersDeclined[offer.enemyId]=true;
+          emit("combat:enemy_offer_declined",{enemy:offer.enemyId,round:c.round});
+          say("You reject "+enemy.n+"'s offer. It will continue fighting.");
+          if(typeof env.save==="function")env.save();if(typeof env.draw==="function")env.draw();
+          return {ok:true,accepted:false};
+        }
+        const result=removeEnemyFromCombat(s,offer.enemyId,"surrendered");
+        if(typeof env.save==="function")env.save();if(typeof env.draw==="function")env.draw();
+        return Object.assign({accepted:true},result);
+      },
       enemies(s){return enemyList(s).map(e=>Object.assign({},e));},
       beginEncounter(s, opts) {
         opts=opts||{};
@@ -474,6 +511,18 @@
         const aiState={key:F.key,name:F.n,hp:Number(target.hp)||0,maxHp:Number(target.max)||Number(F.max)||Number(target.hp)||1,round:c.round};
         const decision=HC.combat&&typeof HC.combat.evaluateAI==="function"
           ? HC.combat.evaluateAI(aiState) : {action:"attack"};
+        if(decision.action==="flee"){
+          removeEnemyFromCombat(s,actorId,"fled");
+          return;
+        }
+        c.enemyOffersDeclined=c.enemyOffersDeclined||{};
+        if(decision.action==="offer_terms"&&!c.enemyOffersDeclined[actorId]&&!c.pendingEnemyOffer){
+          c.pendingEnemyOffer={enemyId:actorId,name:target.n,key:target.key,round:c.round,text:decision.text||target.n+" offers terms."};
+          emit("combat:enemy_offer_terms",Object.assign({},c.pendingEnemyOffer));
+          say(c.pendingEnemyOffer.text);
+          tickConditions(s,target.id);
+          return;
+        }
         c.enemyHeavyBlowReady=c.enemyHeavyBlowReady||{};
         c.enemyPhases=c.enemyPhases||{};
         if(decision.action==="heavy_blow"&&!c.enemyHeavyBlowReady[actorId]){
@@ -770,8 +819,11 @@
       if (c.conditions.enemy && c.conditions.enemy.prone) tactical.push("Enemy prone");
       const tacticalStatus=tactical.length?"<p>"+tactical.join(" · ")+"</p>":"";
       const death=Number(s.hp)<=0?"<p><b>Unconscious</b> · Death saves "+(s.deathSaves?s.deathSaves.successes+"/3 successes, "+s.deathSaves.failures+"/3 failures":"pending")+"</p>":"";
+      const offer=c.pendingEnemyOffer;
+      const safeOffer=offer?String(offer.text||offer.name+" offers terms.").replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch])):"";
+      const offerHtml=offer?'<aside data-hc-enemy-offer="1" style="margin:8px 0;padding:10px;border:1px solid var(--accent,#b89a63);border-radius:8px"><strong>'+safeOffer+'</strong><p><button type="button" onclick="HC.combatRules.resolveEnemyOffer(S,true)">Accept terms</button> <button type="button" onclick="HC.combatRules.resolveEnemyOffer(S,false)">Reject</button></p></aside>':"";
       const reaction=c.resources.reaction?"Ready a brace reaction (+2 AC, house rule)":"Reaction used";
-      return html+"<section data-hc-combat-rules=\"1\" class=\"life-panel\"><h3>Combat · Round "+c.round+"</h3><p>Initiative: "+c.order.map(a=>a.name+" "+a.initiative).join(" · ")+"</p><p>Current turn: "+((c.order.find(a=>a.id===c.currentActor)||{}).name||c.currentActor)+"</p><p>Action: "+status("action")+" · Bonus action: "+status("bonusAction")+" · Reaction: "+status("reaction")+" · Movement: "+c.resources.movement+" ft</p>"+death+"<p><button type=\"button\" "+(c.resources.reaction?"":"disabled")+" onclick=\"HC.combatRules.useReaction(S,'brace');if(typeof save==='function')save();if(typeof draw==='function')draw()\">"+reaction+"</button> <button type=\"button\" onclick=\"HC.combatRules.endPlayerTurn(S);if(typeof save==='function')save();if(typeof draw==='function')draw()\">End turn</button></p></section>";
+      return html+offerHtml+"<section data-hc-combat-rules=\"1\" class=\"life-panel\"><h3>Combat · Round "+c.round+"</h3><p>Initiative: "+c.order.map(a=>a.name+" "+a.initiative).join(" · ")+"</p><p>Current turn: "+((c.order.find(a=>a.id===c.currentActor)||{}).name||c.currentActor)+"</p><p>Action: "+status("action")+" · Bonus action: "+status("bonusAction")+" · Reaction: "+status("reaction")+" · Movement: "+c.resources.movement+" ft</p>"+death+"<p><button type=\"button\" "+(c.resources.reaction?"":"disabled")+" onclick=\"HC.combatRules.useReaction(S,'brace');if(typeof save==='function')save();if(typeof draw==='function')draw()\">"+reaction+"</button> <button type=\"button\" onclick=\"HC.combatRules.endPlayerTurn(S);if(typeof save==='function')save();if(typeof draw==='function')draw()\">End turn</button></p></section>";
     };
 
     rules.endPlayerTurn=function(s) {
