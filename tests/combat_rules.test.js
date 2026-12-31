@@ -313,6 +313,7 @@ function makeConcentrationRuntime(rolls=[15,5],classSaves=[2]) {
 test("Casting a concentration spell starts concentration and replaces the previous spell",()=>{
   const {state,env,events}=makeConcentrationRuntime();
   assert.strictEqual(env.turn("Moonbeam"),true);assert.strictEqual(state.fight.combat.concentration,"Moonbeam");
+  assert.strictEqual(rules.beginHeroTurn(state),true);
   assert.strictEqual(env.turn("Spirit Guardians"),true);assert.strictEqual(state.fight.combat.concentration,"Spirit Guardians");
   assert.ok(events.some(e=>e.name==="combat:concentration_ended"&&e.payload.spell==="Moonbeam"&&e.payload.reason==="replaced"));
   assert.ok(events.some(e=>e.name==="combat:concentration_started"&&e.payload.spell==="Spirit Guardians"));
