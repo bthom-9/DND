@@ -59,9 +59,11 @@
     if(x===b.x&&y===b.y)break;
     if(m.cover.some(p=>p.x===x&&p.y===y))intersections++;
    }
+   const adjacentCover=m.cover.some(p=>Math.max(Math.abs(p.x-b.x),Math.abs(p.y-b.y))<=1&&Math.max(Math.abs(p.x-a.x),Math.abs(p.y-a.y))>1);
+   if(adjacentCover)return "half";
    if(intersections>=2)return "three-quarters";
    if(intersections===1)return "half";
-   return m.cover.some(p=>Math.max(Math.abs(p.x-b.x),Math.abs(p.y-b.y))<=1&&Math.max(Math.abs(p.x-a.x),Math.abs(p.y-a.y))>1)?"half":"none";
+   return "none";
   }
   function renderHtml(s){
    const m=mapFor(s),c=s&&s.fight&&s.fight.combat;if(!m||!c)return "";const at={};Object.values(m.units).forEach(u=>{at[key(u.x,u.y)]=u});let cells="";
