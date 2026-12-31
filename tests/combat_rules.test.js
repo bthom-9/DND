@@ -805,7 +805,7 @@ function makeOpportunityRuntime() {
     fight:{key:"wolf",n:"Wolf",hp:18,max:18,ac:13}};
   const events=[],env={document:{},S:state,HC_COMBAT_DATA:{FOES:{wolf:["Wolf",11,13,4,1,6,0,50]},C:{Fighter:[1,2,8,10,10,[0,1],[],5]}},
     d:()=>15,roll:()=>4,sm:()=>2,prof:()=>2,ac:()=>13,say:()=>{},save:()=>{},draw:()=>{},
-    hit:()=>{const enemy=HC.tactics.unit(state,"enemy:0");assert.strictEqual(HC.tactics.distance(state,"hero","enemy:0"),5);return true;}};
+    hit:()=>{const enemy=localHC.tactics.unit(state,"enemy:0");assert.ok(enemy);assert.strictEqual(localHC.tactics.distance(state,"hero","enemy:0"),5);return true;}};
   const localHC={bus:{emit:(name,payload)=>events.push({name,payload})}};
   attachTactical(localHC,env);const localRules=attachCombatRules(localHC,env);
   localRules.beginEncounter(state,{enemyKey:"wolf",enemyDex:-20,roll:()=>20});
