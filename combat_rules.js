@@ -115,9 +115,9 @@
       if (!s || !s.fight) return null;
       opts = opts || {};
       const key=opts.enemyKey||s.fight.key||"enemy",foes=enemyList(s);
-      const enemies=foes.map((e,i)=>{e.id=e.id||"enemy:"+i;e.key=e.key||key;e.n=e.n||e.name||key;e.max=Number(e.max)||Number(e.hp)||1;e.defeated=!!e.defeated;const edex=Number.isFinite(e.dexterity)?mod(e.dexterity):(Number.isFinite(opts.enemyDex)?opts.enemyDex:(ENEMY_DEX[e.key]||0));return {id:e.id,name:e.n,initiative:roll20(opts.roll)+edex,dexterity:edex};}).filter((a,i)=>!foes[i].defeated&&Number(foes[i].hp)>0);
-      const order=[{id:"hero",name:s.name||"You",initiative:roll20(opts.roll)+dex(s),dexterity:dex(s)},...companionActors(s,opts),...enemies]
-        .sort((a,b)=>b.initiative-a.initiative||b.dexterity-a.dexterity||(a.id==="hero"?-1:(b.id==="hero"?1:a.id.localeCompare(b.id))));
+      const hero={id:"hero",name:s.name||"You",initiative:roll20(opts.roll)+dex(s),dexterity:dex(s)},companions=companionActors(s,opts);
+      const enemies=foes.map((e,i)=>{e.id=e.id||"enemy:"+i;e.key=e.key||key;e.n=e.n||e.name||key;e.max=Number(e.max)||Number(e.hp)||1;e.defeated=!!e.defeated;const edex=Number.isFinite(e.dexterity)?mod(e.dexterity):(Object.prototype.hasOwnProperty.call(ENEMY_DEX,e.key)?ENEMY_DEX[e.key]:(Number.isFinite(opts.enemyDex)?opts.enemyDex:0));return {id:e.id,name:e.n,initiative:roll20(opts.roll)+edex,dexterity:edex};}).filter((a,i)=>!foes[i].defeated&&Number(foes[i].hp)>0);
+      const order=[hero,...companions,...enemies].sort((a,b)=>b.initiative-a.initiative||b.dexterity-a.dexterity||(a.id==="hero"?-1:(b.id==="hero"?1:a.id.localeCompare(b.id))));
       const c = {
         version:2,round:1,turnNumber:0,order:order,turnIndex:0,currentActor:order[0].id,
         resources:null,actorResources:{},helpAdvantageFor:{},reactionQueued:null,
@@ -467,7 +467,7 @@
       spellActionReserved=!!(data.SP && data.SP[action]);
       try {
         const result=typeof legacyTurn==="function"?legacyTurn(action):false;
-        if(s.fight){syncTarget(s);finishDefeated(s);if(s.fight&&typeof env.save==="function")env.save();}
+        if(s.fight){syncTarget(s);finishDefeated(s);if(s.fight&&typeof env.save==="function")env.save();if(typeof env.draw==="function")env.draw();}
         return result;
       } finally {spellActionReserved=false;}
     };
