@@ -304,7 +304,7 @@ function makeConcentrationRuntime(rolls=[15,5],classSaves=[2]) {
     LIST:{Wizard:"Moonbeam,Spirit Guardians,Fire Bolt"},C:{Wizard:[0,0,0,0,0,classSaves,[],5]},
     FOES:{wolf:["Wolf",11,13,4,1,6,0,50]}};
   const queue=rolls.slice(),events=[],env={document:{},S:state,HC_COMBAT_DATA:data,d:()=>queue.shift()??10,
-    roll:()=>4,sm:()=>3,prof:()=>2,ac:()=>10,say:()=>{},save:()=>{},draw:()=>{},enemy:()=>{}};
+    roll:()=>4,sm:()=>3,prof:()=>2,ac:()=>10,say:()=>{},save:()=>{},draw:()=>{},turn:action=>env.cast(action),enemy:()=>{}};
   const local=attachCombatRules({bus:{emit:(name,payload)=>events.push({name,payload})},spells:{slotsFor:()=>[2,2,2]}},env);
   local.beginEncounter(state,{enemyKey:"wolf",enemyDex:-20,roll:()=>20});
   return {state,env,rules:local,events,queue};
