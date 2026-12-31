@@ -799,4 +799,81 @@ test("Cover classification distinguishes clear, half, and three-quarters lines",
   m.cover=[{x:7,y:2},{x:8,y:2}];assert.strictEqual(HC.tactics.coverTo(state,"hero","enemy:0"),"three-quarters");
 });
 
+
+function makeOpportunityRuntime() {
+  const state={name:"Test Hero",at:"Emberford",cls:"Fighter",st:[12,14,10,10,10,10],hp:24,max:24,
+    fight:{key:"wolf",n:"Wolf",hp:18,max:18,ac:13}};
+  const events=[],env={document:{},S:state,HC_COMBAT_DATA:{FOES:{wolf:["Wolf",11,13,4,1,6,0,50]},C:{Fighter:[1,2,8,10,10,[0,1],[],5]}},
+    d:()=>15,roll:()=>4,sm:()=>2,prof:()=>2,ac:()=>13,say:()=>{},save:()=>{},draw:()=>{},
+    hit:()=>{const enemy=localHC.tactics.unit(state,"enemy:0");assert.ok(enemy);assert.strictEqual(localHC.tactics.distance(state,"hero","enemy:0"),5);return true;}};
+  const localHC={bus:{emit:(name,payload)=>events.push({name,payload})}};
+  attachTactical(localHC,env);const localRules=attachCombatRules(localHC,env);
+  localRules.beginEncounter(state,{enemyKey:"wolf",enemyDex:-20,roll:()=>20});
+  const map=state.fight.combat.tacticalMap;map.units.hero.x=1;map.units.hero.y=4;map.units["enemy:0"].x=2;map.units["enemy:0"].y=4;
+  state.fight.combat.currentActor="enemy:0";state.fight.combat.resources=state.fight.combat.actorResources["enemy:0"];
+  state.fight.combat.actorResources["enemy:0"].movement=30;
+  return {state,env,rules:localRules,HC:localHC,events};
+}
+test("Leaving a threatened square opens a player opportunity-attack decision",()=>{
+  const r=makeOpportunityRuntime(),c=r.state.fight.combat;
+  const moved=r.HC.tactics.moveTo(r.state,4,4,"enemy:0");
+  assert.strictEqual(moved.ok,true);assert.ok(c.pendingOpportunityAttack);
+  assert.strictEqual(c.pendingOpportunityAttack.moverId,"enemy:0");
+  assert.strictEqual(c.actorResources.hero.reaction,true);
+  assert.ok(r.HC.tactics.renderHtml(r.state).includes("data-hc-opportunity-prompt"));
+  assert.ok(r.events.some(e=>e.name==="combat:opportunity_attack_pending"));
+  assert.strictEqual(r.HC.tactics.moveTo(r.state,5,4,"enemy:0").ok,false);
+});
+test("Accepting an opportunity attack consumes exactly one reaction and attacks before the enemy escapes reach",()=>{
+  const r=makeOpportunityRuntime(),c=r.state.fight.combat;
+  r.HC.tactics.moveTo(r.state,4,4,"enemy:0");
+  const result=r.rules.resolveOpportunityAttack(r.state,true);
+  assert.strictEqual(result.ok,true);assert.strictEqual(result.hit,true);
+  assert.strictEqual(c.actorResources.hero.reaction,false);
+  assert.strictEqual(c.pendingOpportunityAttack,null);
+  assert.strictEqual(r.HC.tactics.distance(r.state,"hero","enemy:0"),15);
+  assert.strictEqual(r.events.filter(e=>e.name==="combat:opportunity_attack").length,1);
+});
+test("Declining an opportunity attack preserves the unused reaction",()=>{
+  const r=makeOpportunityRuntime(),c=r.state.fight.combat;
+  r.HC.tactics.moveTo(r.state,4,4,"enemy:0");
+  const result=r.rules.resolveOpportunityAttack(r.state,false);
+  assert.strictEqual(result.declined,true);assert.strictEqual(c.actorResources.hero.reaction,true);
+  assert.strictEqual(c.pendingOpportunityAttack,null);
+});
+test("Disengage spends the action and prevents opportunity attacks for that movement",()=>{
+  const r=makeOpportunityRuntime(),c=r.state.fight.combat;
+  assert.strictEqual(r.rules.disengage(r.state,"enemy:0"),true);
+  assert.strictEqual(c.actorResources["enemy:0"].action,false);
+  r.HC.tactics.moveTo(r.state,4,4,"enemy:0");
+  assert.strictEqual(c.pendingOpportunityAttack,null);
+  assert.ok(r.events.some(e=>e.name==="combat:disengage"));
+});
+test("A hero reaction refreshes at the start of the hero's next turn",()=>{
+  const r=makeOpportunityRuntime(),c=r.state.fight.combat;
+  c.actorResources.hero.reaction=false;
+  assert.strictEqual(r.rules.beginHeroTurn(r.state),true);
+  assert.strictEqual(c.actorResources.hero.reaction,true);
+});
+
+test("Hostile creature spends its reaction when the hero leaves its reach",()=>{
+  const r=makeOpportunityRuntime(),c=r.state.fight.combat;
+  c.currentActor="hero";c.resources=c.actorResources.hero;
+  const hp=r.state.hp;
+  const moved=r.HC.tactics.moveTo(r.state,1,6,"hero");
+  assert.strictEqual(moved.ok,true);
+  assert.strictEqual(c.actorResources["enemy:0"].reaction,false);
+  assert.strictEqual(r.state.hp,hp-4);
+  assert.ok(r.events.some(e=>e.name==="combat:enemy_opportunity_attack"&&e.payload.hit));
+});
+test("Hero Disengage prevents hostile opportunity attacks",()=>{
+  const r=makeOpportunityRuntime(),c=r.state.fight.combat;
+  c.currentActor="hero";c.resources=c.actorResources.hero;
+  assert.strictEqual(r.rules.disengage(r.state,"hero"),true);
+  const hp=r.state.hp;
+  r.HC.tactics.moveTo(r.state,4,4,"hero");
+  assert.strictEqual(c.actorResources["enemy:0"].reaction,true);
+  assert.strictEqual(r.state.hp,hp);
+  assert.strictEqual(r.events.some(e=>e.name==="combat:enemy_opportunity_attack"),false);
+});
 console.log("\nAll " + passed + " shared combat rules test(s) passed.");

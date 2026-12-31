@@ -54,6 +54,7 @@
       actor=actor||c.currentActor||"hero";const r={action:true,bonusAction:true,reaction:true,movement:30,objectInteraction:true};
       c.actorResources=c.actorResources||{};c.actorResources[actor]=r;c.resources=r;
       if(actor==="hero"){c.reactionQueued=null;c.leveledSpellCast=false;c.bonusActionSpellCast=false;}
+      if(c.disengagedActors)delete c.disengagedActors[actor];
       c.turnNumber=(c.turnNumber||0)+1;return r;
     }
     function companionActors(s,opts) {
@@ -143,7 +144,7 @@
       const order=[hero,...companions,...enemies].sort((a,b)=>b.initiative-a.initiative||b.dexterity-a.dexterity||(a.id==="hero"?-1:(b.id==="hero"?1:a.id.localeCompare(b.id))));
       const c = {
         version:2,round:1,turnNumber:0,order:order,turnIndex:0,currentActor:order[0].id,
-        resources:null,actorResources:{},helpAdvantageFor:{},reactionQueued:null,
+        resources:null,actorResources:{},helpAdvantageFor:{},reactionQueued:null,pendingOpportunityAttack:null,disengagedActors:{},
         location:(function(){
           const underground=!!(s.core && s.core.delve && s.core.delve.active);
           const detail=underground && HC.delve && HC.delve.currentLocationLabel ? HC.delve.currentLocationLabel(s) : null;
@@ -181,11 +182,34 @@
     function interact(s) { return consume(s,"objectInteraction"); }
     function useReaction(s,kind) {
       const c=active(s);
-      if (!canUse(s,"reaction") || c.reactionQueued) return false;
-      c.resources.reaction=false;
-      c.reactionQueued=kind || "brace";
-      emit("combat:reaction_readied",{kind:c.reactionQueued,round:c.round});
-      return true;
+      if (!canUse(s,"reaction") || c.reactionQueued || c.pendingOpportunityAttack) return false;
+      c.resources.reaction=false;c.reactionQueued=kind || "brace";
+      emit("combat:reaction_readied",{kind:c.reactionQueued,round:c.round});return true;
+    }
+    function disengage(s,actorId) {
+      const c=active(s),actor=actorId||"hero",r=c&&c.actorResources&&c.actorResources[actor];
+      if(!c||c.currentActor!==actor||!r||!r.action||c.pendingOpportunityAttack)return false;
+      r.action=false;c.disengagedActors=c.disengagedActors||{};c.disengagedActors[actor]=true;
+      emit("combat:disengage",{actor,round:c.round});say((actor==="hero"?"You":actor)+" takes the Disengage action.");return true;
+    }
+    function resolveOpportunityAttack(s,accept) {
+      const c=active(s),pending=c&&c.pendingOpportunityAttack;
+      if(!c||!pending||pending.reactorId!=="hero")return false;
+      c.pendingOpportunityAttack=null;
+      if(!accept){emit("combat:opportunity_attack_declined",{reactor:"hero",mover:pending.moverId,round:c.round});if(typeof env.draw==="function")env.draw();return {ok:true,declined:true};}
+      const resource=c.actorResources&&c.actorResources.hero,unit=HC.tactics&&HC.tactics.unit(s,pending.moverId);
+      if(!resource||resource.reaction!==true||!unit||typeof env.hit!=="function")return {ok:false,reason:"Your reaction or target is no longer available."};
+      const original={x:unit.x,y:unit.y},previous=c.targetEnemyId||s.fight.targetEnemyId;
+      resource.reaction=false;c.reactionQueued=null;unit.x=pending.from.x;unit.y=pending.from.y;selectEnemy(s,pending.moverId);
+      let result;
+      try {const cls=data.C&&data.C[s.cls],die=cls?cls[2]:8,bonus=cls&&typeof env.sm==="function"?env.sm(cls[1]):0;result=env.hit(die,bonus,"Opportunity Attack");}
+      finally {
+        const current=HC.tactics.unit(s,pending.moverId);if(current){current.x=original.x;current.y=original.y;}
+        if(s.fight&&previous)selectEnemy(s,previous);
+      }
+      emit("combat:opportunity_attack",{reactor:"hero",mover:pending.moverId,hit:result!==false,round:c.round});
+      if(typeof env.save==="function")env.save();if(typeof env.draw==="function")env.draw();
+      return {ok:true,hit:result!==false};
     }
     function applyCondition(s,target,name,rounds,data) {
       const c=active(s);
@@ -256,6 +280,21 @@
     function endTurn(s,enemyTurn) {
       const c=active(s);if(!c||c.currentActor!=="hero")return false;advanceActor(c);return runNonHeroActors(s,enemyTurn);
     }
+    function enemyOpportunityAttack(s,enemyId) {
+      const c=active(s),enemy=enemyList(s).find(e=>e.id===enemyId&&!e.defeated&&Number(e.hp)>0),resource=c&&c.actorResources&&c.actorResources[enemyId];
+      if(!c||!enemy||!resource||resource.reaction!==true)return false;
+      const conditions=c.conditions&&c.conditions[enemyId]||{};
+      if(["incapacitated","paralyzed","petrified","stunned","unconscious"].some(k=>conditions[k]))return false;
+      resource.reaction=false;
+      const foe=data.FOES&&data.FOES[enemy.key],bonus=foe?Number(foe[3])||0:Number(enemy.atk)||0;
+      const first=roll20(),disadvantage=!!(c.conditions.hero&&c.conditions.hero.prone)||!!c.dodgeDisadvantage,second=disadvantage?roll20():first,natural=disadvantage?Math.min(first,second):first;
+      const heroAC=typeof env.ac==="function"?(Number(env.ac())||10):10,hit=natural===20||(natural!==1&&natural+bonus>=heroAC);
+      let damage=0;
+      if(hit){const dice=Math.max(1,foe?Number(foe[4])||1:Number(enemy.damageDice)||1)*(natural===20?2:1),sides=Math.max(2,foe?Number(foe[5])||6:Number(enemy.damageSides)||6),extra=foe?Number(foe[6])||0:Number(enemy.damageBonus)||0;damage=(typeof env.roll==="function"?env.roll(dice,sides):dice)+extra;if(s.rage)damage=Math.floor(damage/2);takeDamage(s,damage,"opportunity:"+enemy.key);if(Number(s.hp)<=0&&typeof env.dying==="function")env.dying();}
+      emit("combat:enemy_opportunity_attack",{actor:enemyId,rolls:disadvantage?[first,second]:[first],disadvantage,attackBonus:bonus,heroAC,hit,damage});
+      say(enemy.n+(hit?" strikes you as you retreat for "+damage+" damage.":" misses its opportunity attack."));
+      return {hit,damage};
+    }
     const FOE_ABILITIES = {
       goblin:{str:8,dex:14}, wolf:{str:12,dex:15}, skeleton:{str:10,dex:14},
       bandit:{str:11,dex:12}, orc:{str:16,dex:12}, ogre:{str:19,dex:8},
@@ -291,7 +330,7 @@
     }
     const rules = {
       __sharedRules:true, BONUS_ACTIONS, SAVE_ABILITIES, CONCENTRATION_SPELLS, abilityMod:mod,
-      start,current:active,canUse,consume,useReaction,move,interact,applyCondition,removeCondition,tickConditions,endTurn,
+      start,current:active,canUse,consume,useReaction,disengage,resolveOpportunityAttack,move,interact,applyCondition,removeCondition,tickConditions,endTurn,
       startConcentration,endConcentration,checkConcentration,takeDamage,
       selectTarget(s,id){const e=selectEnemy(s,id);if(!e)return false;emit("combat:target_selected",{target:e.id,name:e.n});return e;},
       enemies(s){return enemyList(s).map(e=>Object.assign({},e));},
@@ -337,6 +376,35 @@
       }
     };
     HC.combatRules=rules;
+    if(HC.tactics&&typeof HC.tactics.moveTo==="function"&&!HC.tactics.__opportunityWrapped){
+      const tacticalMove=HC.tactics.moveTo;
+      HC.tactics.moveTo=function(s,x,y,actorId){
+        const c=active(s),actor=actorId||"hero";
+        if(c&&c.pendingOpportunityAttack)return {ok:false,reason:"Resolve the pending opportunity attack first."};
+        const mover=HC.tactics.unit(s,actor),before=mover?{x:mover.x,y:mover.y}:null;
+        const threatened=actor.indexOf("enemy:")===0&&mover&&HC.tactics.unit(s,"hero")&&HC.tactics.distance(s,"hero",actor)<=5;
+        const heroThreats=actor==="hero"&&mover?c.order.filter(a=>a.id.indexOf("enemy:")===0&&HC.tactics.unit(s,a.id)&&HC.tactics.distance(s,a.id,"hero")<=5).map(a=>a.id):[];
+        const moved=tacticalMove(s,x,y,actorId);
+        if(!moved||!moved.ok||!before||!s.fight||!s.fight.combat)return moved;
+        const live=active(s),after=HC.tactics.unit(s,actor),hero=HC.tactics.unit(s,"hero");
+        if(threatened){
+          const leftReach=after&&hero&&HC.tactics.distance(s,"hero",actor)>5;
+          const conditions=live.conditions&&live.conditions.hero||{};
+          const incapacitated=["incapacitated","paralyzed","petrified","stunned","unconscious"].some(k=>conditions[k]);
+          const heroResource=live.actorResources&&live.actorResources.hero;
+          if(leftReach&&!(live.disengagedActors&&live.disengagedActors[actor])&&heroResource&&heroResource.reaction===true&&!incapacitated){
+            live.pendingOpportunityAttack={reactorId:"hero",moverId:actor,name:(live.order.find(a=>a.id===actor)||{}).name||s.fight.n||"the enemy",from:before,to:{x:after.x,y:after.y}};
+            emit("combat:opportunity_attack_pending",{reactor:"hero",mover:actor,name:live.pendingOpportunityAttack.name,round:live.round});
+            if(typeof env.draw==="function")env.draw();
+          }
+        }
+        if(actor==="hero"&&!(live.disengagedActors&&live.disengagedActors.hero)){
+          heroThreats.forEach(enemyId=>{if(s.fight&&HC.tactics.distance(s,enemyId,"hero")>5)enemyOpportunityAttack(s,enemyId);});
+        }
+        return moved;
+      };
+      HC.tactics.moveTo.__opportunityWrapped=true;
+    }
     if (!env.document || env.__hcCombatRulesWired) return rules;
     env.__hcCombatRulesWired=true;
 
