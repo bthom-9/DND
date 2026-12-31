@@ -116,7 +116,7 @@
       opts = opts || {};
       const key=opts.enemyKey||s.fight.key||"enemy",foes=enemyList(s);
       const hero={id:"hero",name:s.name||"You",initiative:roll20(opts.roll)+dex(s),dexterity:dex(s)},companions=companionActors(s,opts);
-      const enemies=foes.map((e,i)=>{e.id=e.id||"enemy:"+i;e.key=e.key||key;e.n=e.n||e.name||key;e.max=Number(e.max)||Number(e.hp)||1;e.defeated=!!e.defeated;const edex=Number.isFinite(e.dexterity)?mod(e.dexterity):(Object.prototype.hasOwnProperty.call(ENEMY_DEX,e.key)?ENEMY_DEX[e.key]:(Number.isFinite(opts.enemyDex)?opts.enemyDex:0));return {id:e.id,name:e.n,initiative:roll20(opts.roll)+edex,dexterity:edex};}).filter((a,i)=>!foes[i].defeated&&Number(foes[i].hp)>0);
+      const enemies=foes.map((e,i)=>{e.id=e.id||"enemy:"+i;e.key=e.key||key;e.n=e.n||e.name||key;e.max=Number(e.max)||Number(e.hp)||1;e.defeated=!!e.defeated;const edex=Number.isFinite(opts.enemyDex)?opts.enemyDex:(Number.isFinite(e.dexterity)?mod(e.dexterity):(ENEMY_DEX[e.key]||0));return {id:e.id,name:e.n,initiative:roll20(opts.roll)+edex,dexterity:edex};}).filter((a,i)=>!foes[i].defeated&&Number(foes[i].hp)>0);
       const order=[hero,...companions,...enemies].sort((a,b)=>b.initiative-a.initiative||b.dexterity-a.dexterity||(a.id==="hero"?-1:(b.id==="hero"?1:a.id.localeCompare(b.id))));
       const c = {
         version:2,round:1,turnNumber:0,order:order,turnIndex:0,currentActor:order[0].id,
