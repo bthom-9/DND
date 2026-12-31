@@ -51,7 +51,7 @@
       opts=opts||{};
       const attacker=conditionsFor(s,attackerId),target=conditionsFor(s,targetId),distance=Number(opts.distance)||0,ranged=!!opts.ranged;
       let advantage=Array.from(ATTACK_ADVANTAGE_CONDITIONS).some(name=>!!target[name]);
-      let disadvantage=Array.from(ATTACK_DISADVANTAGE_CONDITIONS).some(name=>!!attacker[name]);
+      let disadvantage=Array.from(ATTACK_DISADVANTAGE_CONDITIONS).some(name=>!!attacker[name])||!!attacker.prone;
       if(target.prone){if(ranged&&distance>5)disadvantage=true;else if(!ranged&&distance<=5)advantage=true;}
       if(opts.advantage)advantage=true;if(opts.disadvantage)disadvantage=true;
       const critical=!!(!ranged&&distance<=5&&(target.paralyzed||target.unconscious));
@@ -717,11 +717,12 @@
           const foe=data.FOES && data.FOES[F.key];
           const dodging=!!c.dodgeDisadvantage;
           const enemyConditions=c.conditions[actorId]||c.conditions.enemy||{},targetConditions=c.conditions[combatTarget.id]||{};
-          const prone=!!enemyConditions.prone,hiddenTarget=!!targetConditions.hidden;
+          const hiddenTarget=!!targetConditions.hidden;
           const targetDistance=HC.tactics&&typeof HC.tactics.distance==="function"?HC.tactics.distance(s,actorId,combatTarget.id):0;
           const rangeDisadvantage=profile.ranged&&(targetDistance<=5||targetDistance>profile.normalRange);
-          const disadvantage=dodging||prone||hiddenTarget||rangeDisadvantage;
-          const first=roll20(), second=disadvantage?roll20():first, natural=Math.min(first,second);
+          const mode=conditionAttackMode(s,actorId,combatTarget.id,{ranged:profile.ranged,distance:targetDistance,disadvantage:dodging||hiddenTarget||rangeDisadvantage});
+          const advantage=mode.advantage,disadvantage=mode.disadvantage;
+          const first=roll20(), second=advantage||disadvantage?roll20():first, natural=mode.critical? (advantage?Math.max(first,second):disadvantage?Math.min(first,second):first) : advantage?Math.max(first,second):disadvantage?Math.min(first,second):first;
           c.dodgeDisadvantage=false; F.dodging=false;
           const targetBaseAC=combatTarget.id==="hero"?(typeof env.ac==="function"?(Number(env.ac())||10):10):(Number(combatTarget.member&&combatTarget.member.ac)||12);
           const coverType=HC.tactics&&typeof HC.tactics.coverTo==="function"?HC.tactics.coverTo(s,actorId,combatTarget.id):"none";
@@ -735,9 +736,9 @@
           const sides=Math.max(2,foe?Number(foe[5])||6:Number(F.damageSides)||6);
           const baseDamageBonus=foe?Number(foe[6])||0:Number(F.damageBonus)||0;
           const damageBonus=baseDamageBonus+(phaseTwo?2:0);
-          emit("combat:enemy_attack",{rolls:disadvantage?[first,second]:[first],disadvantage,natural,attackBonus,heroAC,hit,phase:phaseTwo?2:1,heavyBlow,damageDice,sides,damageBonus,targetId:combatTarget.id,targetName:combatTarget.name,cover:coverType,coverBonus,attackType:profile.type,range:profile.normalRange,longRange:profile.longRange,distance:targetDistance});
+          emit("combat:enemy_attack",{rolls:advantage||disadvantage?[first,second]:[first],advantage,disadvantage,critical:mode.critical,natural,attackBonus,heroAC,hit,phase:phaseTwo?2:1,heavyBlow,damageDice,sides,damageBonus,targetId:combatTarget.id,targetName:combatTarget.name,cover:coverType,coverBonus,attackType:profile.type,range:profile.normalRange,longRange:profile.longRange,distance:targetDistance});
           if (hit) {
-            const dice=damageDice*(natural===20?2:1);
+            const dice=damageDice*(natural===20||mode.critical?2:1);
             let damage=(typeof env.roll==="function"?env.roll(dice,sides):dice)+damageBonus;
             if (combatTarget.id==="hero") {
               if (s.rage) damage=Math.floor(damage/2);
